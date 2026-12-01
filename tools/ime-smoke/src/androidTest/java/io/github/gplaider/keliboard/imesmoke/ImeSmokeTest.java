@@ -26,6 +26,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 @RunWith(AndroidJUnit4.class)
 public final class ImeSmokeTest {
@@ -49,6 +51,77 @@ public final class ImeSmokeTest {
         assertTrue("Cannot create evidence directory", dir.isDirectory() || dir.mkdirs());
         device.dumpWindowHierarchy(new File(dir, name + ".xml"));
         assertTrue("Screenshot failed", device.takeScreenshot(new File(dir, name + ".png")));
+    }
+
+    private String label(Resources resources, String target, String name) {
+        int id = resources.getIdentifier(name, "string", target);
+        assertTrue("Cannot resolve settings label: " + name, id != 0);
+        return resources.getString(id);
+    }
+
+    private Pattern localeName(Locale locale, Resources resources) {
+        return Pattern.compile(Pattern.quote(locale.getDisplayName(resources.getConfiguration().locale)),
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    }
+
+    // HeliBorg/HeliBoard#2969: each bundled Cyrillic dictionary has exactly one other
+    // compatible dictionary. That remaining language must still be selectable.
+    private void verifyCyrillicMultilingualTyping(String target, Resources resources) throws Exception {
+        Locale[] locales = {new Locale("ru"), new Locale("bg")};
+        for (int i = 0; i < locales.length; i++) {
+            Locale main = locales[i];
+            Locale secondary = locales[1 - i];
+            step("Verify multilingual typing for " + main + " with " + secondary);
+            context.startActivity(new Intent().setComponent(new ComponentName(target,
+                    "helium314.keyboard.settings.SettingsActivity"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            UiObject2 languages = device.wait(Until.findObject(By.pkg(target).text(
+                    label(resources, target, "language_and_layouts_title"))), TIMEOUT);
+            assertNotNull("Language settings menu missing", languages);
+            languages.click();
+            UiObject2 search = device.wait(Until.findObject(By.pkg(target).desc(
+                    label(resources, target, "label_search_key"))), TIMEOUT);
+            assertNotNull("Language search button missing", search);
+            search.click();
+            UiObject2 searchInput = device.wait(Until.findObject(By.pkg(target)
+                    .clazz("android.widget.EditText").focused(true)), TIMEOUT);
+            assertNotNull("Language search field did not gain focus", searchInput);
+            searchInput.setText(main.getDisplayName(resources.getConfiguration().locale));
+            UiObject2 language = device.wait(Until.findObject(By.pkg(target)
+                    .clazz("android.widget.TextView")
+                    .text(localeName(main, resources))), TIMEOUT);
+            assertNotNull("Language not found: " + main, language);
+            language.click();
+            UiObject2 title = device.wait(Until.findObject(By.pkg(target).text(
+                    label(resources, target, "secondary_locale"))), TIMEOUT);
+            assertNotNull("Multilingual typing hidden with one secondary language: " + main, title);
+            evidence("03-multilingual-" + main);
+            UiObject2 selection = title.getParent().findObject(By.text(
+                    label(resources, target, "action_none")));
+            assertNotNull("Fresh subtype must have no secondary language", selection);
+            selection.click();
+            UiObject2 choice = device.wait(Until.findObject(By.pkg(target)
+                    .text(localeName(secondary, resources))), TIMEOUT);
+            assertNotNull("Compatible secondary dictionary missing: " + secondary, choice);
+            choice.click();
+            UiObject2 confirm = device.wait(Until.findObject(By.pkg(target)
+                    .text(resources.getString(android.R.string.ok))), TIMEOUT);
+            assertNotNull("Secondary language confirmation missing", confirm);
+            confirm.click();
+            UiObject2 saved = device.wait(Until.findObject(By.pkg(target)
+                    .text(localeName(secondary, resources))), TIMEOUT);
+            assertNotNull("Selected secondary language was not saved", saved);
+            saved.click();
+            assertTrue("Secondary language picker did not reopen", device.wait(Until.hasObject(
+                    By.pkg(target).text(label(resources, target, "locales_with_dict"))), TIMEOUT));
+            UiObject2 savedChoice = device.findObject(By.pkg(target).text(localeName(secondary, resources)));
+            assertNotNull("Saved secondary language is missing from picker", savedChoice);
+            UiObject2 selected = savedChoice.getParent().findObject(By.checkable(true).checked(true));
+            assertNotNull("Reopened picker lost its secondary language selection", selected);
+            evidence("04-multilingual-saved-" + main);
+            device.pressBack();
+            step("PASS: " + main + " can select and retain " + secondary);
+        }
     }
 
     @Test
@@ -103,6 +176,7 @@ public final class ImeSmokeTest {
                     Until.hasObject(By.pkg(target).text(resources.getString(titleId))), TIMEOUT));
             evidence("02-settings");
             step("PASS: main settings screen is visible");
+            verifyCyrillicMultilingualTyping(target, resources);
         } catch (Throwable failure) {
             step("FAIL: " + failure);
             try {

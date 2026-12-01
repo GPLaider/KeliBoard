@@ -1,4 +1,33 @@
-# Validation record — 2026-11-09 (Asia/Seoul)
+# IME smoke validation
+
+## Multilingual typing — 2026-12-01 (Asia/Seoul)
+
+Base: `93bebce6ed52b844ed71ddcf07e270ef7afe27d6`, plus the fix for
+[HeliBoard #2969](https://github.com/HeliBorg/HeliBoard/issues/2969) and its
+cross-app UI regression. Raw evidence is retained locally in
+`build/upstream-triage-20261201/`.
+
+On a dedicated Android 16 / API 36 x86_64 emulator, the same fixture and test
+APKs failed before the fix because Russian subtype settings hid Multilingual
+typing. The corrected build passed actual q/w/e keyboard touches, main settings,
+Russian selecting Bulgarian, and Bulgarian selecting Russian. Both selections
+were saved and remained checked when their pickers were reopened. Screenshots
+and UI hierarchies were inspected. Each run restored the original IME settings
+and removed its three temporary packages without cleanup errors.
+
+All 304 `:app:testRunTestsUnitTest` tests passed, with no failures, errors or
+skips; the x86_64 smoke APK and instrumentation builds also passed.
+Before APK SHA-256: `d8e5dfa80ddf580030a255e9998b39ab2963afd1bae500981e86e4926ae85d53`.
+Fixed APK SHA-256: `fcfaf6aa1ad38c0e887284d51bf54cc682d817a91c6ccc7796b0a37e365f99a3`.
+
+The valid comparison runs are `before-emulator-selector-corrected/` and
+`after-emulator/`. Earlier diagnostic runs are retained separately: physical
+devices were blocked by system alerts/keyguard, and the initial emulator test
+selected the language search field instead of its result row. Those runs do
+not establish a product regression or a physical-device pass. Hosted API 35 CI
+has not been run for this change.
+
+## Earlier validation — 2026-11-09 (Asia/Seoul)
 
 Current base: merged `main` at `baf52651e66985eaff0ba000be1683f27fcd6a66`
 (PRs #9–#13), plus this smoke-test change. PR #8 remains open and unchanged;

@@ -2,10 +2,15 @@
 
 This small cross-app test enables KeliBoard, touches its actual on-screen `q`,
 `w`, `e` keys in a disposable editor, asserts the exact text `qwe`, and opens the
-main settings screen and checks its language/layout menu. UI Automator locates
+main settings screen and checks its language/layout menu. It also opens Russian
+and Bulgarian subtype settings, selects the other bundled Cyrillic dictionary
+for multilingual typing, and reopens the picker to verify the saved selection.
+This catches HeliBoard #2969, where the option disappeared when only one
+compatible secondary language remained. UI Automator locates
 virtual keys by package and accessibility description, so there are no fixed
-screen coordinates. It does not inject text, send letter keycodes, set editor
-text, or call `InputConnection.commitText` to manufacture the result.
+screen coordinates. The keyboard input check does not inject text, send letter
+keycodes, set editor text, or call `InputConnection.commitText` to manufacture
+the result.
 
 The test exposed stale accessibility key coordinates when the keyboard's root
 was queried before layout. `KeyboardAccessibilityNodeProvider` now refreshes the
