@@ -96,6 +96,14 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             }
         }
 
+        // Add space above the completed keyboard without reducing any row height.
+        // Popup and emoji/clipboard bottom rows keep their own geometry.
+        if (!params.mId.element.isBottomRow && keysInRows.isNotEmpty()) {
+            val extraTop = (params.mBaseHeight.toFloat() / keysInRows.size *
+                    Settings.getValues().mTopPaddingScale.coerceIn(0f, 1f)).roundToInt()
+            params.mTopPadding += extraTop
+            params.mOccupiedHeight += extraTop
+        }
         return keysInRows
     }
 

@@ -2,6 +2,7 @@
 
 package helium314.keyboard.latin
 
+import android.app.AlertDialog
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipDescription
@@ -23,12 +24,15 @@ import android.util.Size
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.ContextCompat
 import androidx.core.os.UserHandleCompat
 import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.latin.utils.getPlatformDialogThemeContext
 import helium314.keyboard.keyboard.KeyboardTypeface
 import helium314.keyboard.compat.ClipboardManagerCompat
 import helium314.keyboard.event.Event
@@ -57,6 +61,7 @@ class ClipboardHistoryManager(
     private lateinit var clipboardManager: ClipboardManager
     private var clipboardSuggestionView: View? = null
     private var clipboardDao: ClipboardDao? = null
+    private var clearHistoryDialog: AlertDialog? = null
     private var tempPrimaryClip = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refreshScreenshotSuggestion = Runnable {
@@ -83,6 +88,8 @@ class ClipboardHistoryManager(
     }
 
     fun onDestroy() {
+        clearHistoryDialog?.dismiss()
+        clearHistoryDialog = null
         clipboardManager.removePrimaryClipChangedListener(this)
         if (screenshotObserverRegistered)
             latinIME.contentResolver.unregisterContentObserver(screenshotObserver)
@@ -102,6 +109,8 @@ class ClipboardHistoryManager(
     }
 
     fun onInputViewHidden() {
+        clearHistoryDialog?.dismiss()
+        clearHistoryDialog = null
         setScreenshotObserverEnabled(false)
     }
 
@@ -179,6 +188,15 @@ class ClipboardHistoryManager(
 
     fun toggleClipPinned(id: Long) {
         clipboardDao?.togglePinned(id)
+    }
+
+    fun requestClearHistory() {
+        if (clearHistoryDialog?.isShowing == true) return
+        val token = KeyboardSwitcher.getInstance().mainKeyboardView?.windowToken ?: return
+        clearHistoryDialog = createClipboardClearDialog(latinIME, token) { clearHistory() }.also {
+            it.setOnDismissListener { clearHistoryDialog = null }
+            it.show()
+        }
     }
 
     fun clearHistory() {
@@ -470,4 +488,22 @@ class ClipboardHistoryManager(
             }
         }
     }
+}
+
+/** Attached to the IME window, so no overlay permission or activity launch is needed. */
+internal fun createClipboardClearDialog(context: Context, token: android.os.IBinder?, onConfirmed: () -> Unit): AlertDialog {
+    val dialog = AlertDialog.Builder(getPlatformDialogThemeContext(context))
+        .setTitle(R.string.clear_clipboard)
+        .setMessage(R.string.clear_clipboard_confirmation)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok) { _, _ -> onConfirmed() }
+        .create()
+    dialog.window?.apply {
+        attributes = attributes.apply {
+            this.token = token
+            type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
+        }
+        addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+    }
+    return dialog
 }

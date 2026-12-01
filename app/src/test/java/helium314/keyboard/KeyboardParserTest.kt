@@ -1084,6 +1084,93 @@ f""", // no newline at the end
         }
     }
 
+    // #2741/#2958: compare complete parsed keyboards, including real key geometry.
+    @Test fun horizontalAndVerticalGapsCanChangeIndependently() {
+        withAppearancePreferences {
+            val baseline = appearanceKeyboard()
+            setAppearanceFloat("horizontal_key_gap_scale", 2f)
+            val horizontal = appearanceKeyboard()
+            assertTrue(horizontal.getKey('q'.code)!!.width < baseline.getKey('q'.code)!!.width)
+            assertEquals(baseline.getKey('q'.code)!!.height, horizontal.getKey('q'.code)!!.height)
+            assertEquals(baseline.mVerticalGap, horizontal.mVerticalGap)
+            setAppearanceFloat("horizontal_key_gap_scale", 1f)
+            setAppearanceFloat("vertical_key_gap_scale", 2f)
+            val vertical = appearanceKeyboard()
+            assertEquals(baseline.getKey('q'.code)!!.width, vertical.getKey('q'.code)!!.width)
+            assertTrue(vertical.mVerticalGap > baseline.mVerticalGap)
+            assertTrue(vertical.getKey('q'.code)!!.height < baseline.getKey('q'.code)!!.height)
+        }
+    }
+
+    @Test fun extraTopPaddingAddsSpaceWithoutShrinkingKeys() {
+        withAppearancePreferences {
+            val baseline = appearanceKeyboard()
+            setAppearanceFloat("top_padding_scale", 1f)
+            val padded = appearanceKeyboard()
+            val delta = padded.mTopPadding - baseline.mTopPadding
+            assertTrue(delta >= baseline.getKey('q'.code)!!.height)
+            assertEquals(delta, padded.mOccupiedHeight - baseline.mOccupiedHeight)
+            for (key in baseline.sortedKeys.filter { it.code > 0 }) {
+                val shifted = padded.getKey(key.code)!!
+                assertEquals(key.width, shifted.width)
+                assertEquals(key.height, shifted.height)
+                assertEquals(key.y + delta, shifted.y)
+            }
+        }
+    }
+
+    @Test fun maximumBottomPaddingKeepsAllKeySizesPositive() {
+        withAppearancePreferences {
+            setAppearanceFloat("bottom_padding_scale", 10f)
+            for (element in listOf(KeyboardElement.ALPHABET, KeyboardElement.SYMBOLS)) {
+                val keyboard = buildKeyboard(EditorInfo(), SubtypeSettings.getResourceSubtypesForLocale(Locale.US).first(), element).first
+                assertTrue(keyboard.sortedKeys.all { it.width > 0 && it.height > 0 })
+                assertTrue(keyboard.sortedKeys.all { it.y >= 0 && it.y + it.height <= keyboard.mOccupiedHeight })
+            }
+        }
+    }
+
+    @Test fun axisGapPreferencesInheritEachLegacyVariant() {
+        withAppearancePreferences {
+            val prefs = latinIME.prefs()
+            for (landscape in listOf(false, true)) for (folded in listOf(false, true)) {
+                val index = helium314.keyboard.latin.settings.findIndexOfDefaultSetting(landscape, folded)
+                val legacy = 1.1f + index * 0.1f
+                val key = helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(Settings.PREF_KEY_GAP_SCALE_PREFIX, index, 2)
+                prefs.edit().putFloat(key, legacy).commit()
+                assertEquals(legacy, Settings.readHorizontalKeyGapScale(prefs, landscape, folded))
+                assertEquals(legacy, Settings.readVerticalKeyGapScale(prefs, landscape, folded))
+                val horizontal = helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(Settings.PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX, index, 2)
+                prefs.edit().putFloat(horizontal, 2.2f).commit()
+                assertEquals(2.2f, Settings.readHorizontalKeyGapScale(prefs, landscape, folded))
+                assertEquals(legacy, Settings.readVerticalKeyGapScale(prefs, landscape, folded))
+                prefs.edit().remove(horizontal).commit()
+                assertEquals(legacy, Settings.readHorizontalKeyGapScale(prefs, landscape, folded))
+            }
+        }
+    }
+
+    private fun appearanceKeyboard() = buildKeyboard(EditorInfo(),
+        SubtypeSettings.getResourceSubtypesForLocale(Locale.US).first(), KeyboardElement.ALPHABET).first
+
+    private fun setAppearanceFloat(prefix: String, value: Float) {
+        latinIME.prefs().edit().putFloat(helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(prefix, 0, 2), value).commit()
+        Settings.getInstance().onSharedPreferenceChanged(latinIME.prefs(), null)
+    }
+
+    private fun withAppearancePreferences(block: () -> Unit) {
+        val preferences = latinIME.prefs()
+        val old = preferences.all.toMap()
+        try {
+            preferences.edit().clear().putBoolean(Settings.PREF_THEME_KEY_BORDERS, true).commit()
+            Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+            block()
+        } finally {
+            helium314.keyboard.settings.preferences.restorePreferenceSnapshot(preferences, old)
+            Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+        }
+    }
+
     private fun buildKeyboard(
         editorInfo: EditorInfo,
         subtype: InputMethodSubtype,

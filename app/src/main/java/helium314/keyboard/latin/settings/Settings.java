@@ -105,6 +105,9 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_BOTTOM_PADDING_SCALE_PREFIX = "bottom_padding_scale";
     public static final String PREF_SIDE_PADDING_SCALE_PREFIX = "side_padding_scale";
     public static final String PREF_KEY_GAP_SCALE_PREFIX = "key_gap_scale";
+    public static final String PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX = "horizontal_key_gap_scale";
+    public static final String PREF_VERTICAL_KEY_GAP_SCALE_PREFIX = "vertical_key_gap_scale";
+    public static final String PREF_TOP_PADDING_SCALE_PREFIX = "top_padding_scale";
     public static final String PREF_FLOATING_HEIGHT_PREFIX = "floating_height";
     public static final String PREF_FLOATING_WIDTH_PREFIX = "floating_width";
     public static final String PREF_FLOATING_ENABLED_PREFIX = "floating_enabled";
@@ -489,6 +492,26 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
         int index = SettingsKt.findIndexOfDefaultSetting(landscape, folded);
         float defaultValue = Defaults.PREF_KEY_GAP_SCALE[index];
         return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_KEY_GAP_SCALE_PREFIX, index, 2), defaultValue);
+    }
+
+    public static float readHorizontalKeyGapScale(SharedPreferences prefs, boolean landscape, boolean folded) {
+        return readAxisKeyGapScale(prefs, PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX, landscape, folded);
+    }
+
+    public static float readVerticalKeyGapScale(SharedPreferences prefs, boolean landscape, boolean folded) {
+        return readAxisKeyGapScale(prefs, PREF_VERTICAL_KEY_GAP_SCALE_PREFIX, landscape, folded);
+    }
+
+    private static float readAxisKeyGapScale(SharedPreferences prefs, String prefix, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, folded);
+        // Preserve every existing orientation/fold variant until its axis is customized.
+        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(prefix, index, 2),
+                readKeyGapScale(prefs, landscape, folded));
+    }
+
+    public static float readTopPaddingScale(SharedPreferences prefs, boolean landscape, boolean folded) {
+        int index = SettingsKt.findIndexOfDefaultSetting(landscape, folded);
+        return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_TOP_PADDING_SCALE_PREFIX, index, 2), 0f);
     }
 
     public static boolean readHasHardwareKeyboard(final Configuration conf) {

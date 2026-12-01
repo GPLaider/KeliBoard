@@ -1332,4 +1332,8 @@ New dictionary:
     <string name="gesture_data_swipe_o_scope">Tool for visualizing gesture data: &lt;a href=%s&gt;Swipe-O-Scope&lt;/a&gt;</string>
 
     <!-- new strings should go above the section for gesture data gathering -->
+    <string name="prefs_horizontal_key_gap_scale">Horizontal key gap scale</string>
+    <string name="prefs_vertical_key_gap_scale">Vertical key gap scale</string>
+    <string name="prefs_top_padding_scale">Extra space above keys</string>
+    <string name="clear_clipboard_confirmation">Clear unpinned history and the current clipboard? Pinned entries will be kept.</string>
 </resources>

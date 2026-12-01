@@ -33,6 +33,7 @@ class RegressionSetupActivity : Activity() {
         val settingsSubtype = when (scenario) {
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
+            "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "clipboard-clear",
             "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default" ->
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
@@ -72,6 +73,22 @@ class RegressionSetupActivity : Activity() {
             putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
             putString(Settings.PREF_LANGUAGE_SWITCH_KEY, "internal")
             putBoolean(Settings.PREF_CLIPBOARD_SINGLE_COLUMN, scenario == "clipboard-list")
+            for (prefix in listOf(Settings.PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX,
+                    Settings.PREF_VERTICAL_KEY_GAP_SCALE_PREFIX, Settings.PREF_KEY_GAP_SCALE_PREFIX,
+                    Settings.PREF_TOP_PADDING_SCALE_PREFIX, Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX))
+                for (index in 0..3) remove(helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(prefix, index, 2))
+            putBoolean(Settings.PREF_THEME_KEY_BORDERS, scenario?.startsWith("appearance-") == true)
+            if (scenario?.startsWith("appearance-") == true) {
+                val prefix = when (scenario) {
+                    "appearance-horizontal" -> Settings.PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX
+                    "appearance-vertical" -> Settings.PREF_VERTICAL_KEY_GAP_SCALE_PREFIX
+                    "appearance-top" -> Settings.PREF_TOP_PADDING_SCALE_PREFIX
+                    "appearance-bottom" -> Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX
+                    else -> null
+                }
+                if (prefix != null) putFloat(helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(prefix, 0, 2),
+                    when (scenario) { "appearance-top" -> 1f; "appearance-bottom" -> 10f; else -> 2f })
+            }
             remove(Settings.PREF_TOOLBAR_MODE)
             remove(Settings.PREF_TOOLBAR_KEYS)
             remove(Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES)

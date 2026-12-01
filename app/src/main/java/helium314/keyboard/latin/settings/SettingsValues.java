@@ -99,7 +99,9 @@ public class SettingsValues {
     public final boolean mOneHandedModeEnabled;
     public final int mOneHandedModeGravity;
     public final float mOneHandedModeScale;
-    public final float mKeyGapScale;
+    public final float mHorizontalKeyGapScale;
+    public final float mVerticalKeyGapScale;
+    public final float mTopPaddingScale;
     public final String mShowMorePopupKeys;
     public final List<String> mPopupKeyOrder;
     public final List<String> mPopupKeyHintOrder;
@@ -316,7 +318,9 @@ public class SettingsValues {
         mUseContactsDictionary = SettingsValues.readUseContactsEnabled(prefs, context);
         mUseAppsDictionary = prefs.getBoolean(Settings.PREF_USE_APPS, Defaults.PREF_USE_APPS);
         mCustomNavBarColor = prefs.getBoolean(Settings.PREF_NAVBAR_COLOR, Defaults.PREF_NAVBAR_COLOR);
-        mKeyGapScale = Settings.readKeyGapScale(prefs, isLandscape, isFolded);
+        mHorizontalKeyGapScale = Settings.readHorizontalKeyGapScale(prefs, isLandscape, isFolded);
+        mVerticalKeyGapScale = Settings.readVerticalKeyGapScale(prefs, isLandscape, isFolded);
+        mTopPaddingScale = Settings.readTopPaddingScale(prefs, isLandscape, isFolded);
         mSettingsValuesForSuggestion = new SettingsValuesForSuggestion(
                 mBlockPotentiallyOffensive,
                 prefs.getBoolean(Settings.PREF_GESTURE_SPACE_AWARE, Defaults.PREF_GESTURE_SPACE_AWARE)

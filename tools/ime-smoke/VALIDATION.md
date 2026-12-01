@@ -304,3 +304,20 @@ repeated merge, failure preservation, restored long shortcut input, and the
 backup checkbox UI. Only UUID-prefixed fixture words are exported; exact
 inserted URIs are tracked and cleaned. Both actual device storage roots were
 distinct; alias coverage is provided by unit tests.
+
+
+### Separate gaps, top space and clipboard confirmation (#2741, #2958, #2273, #2241/#930)
+
+`appearance-clipboard-<serial>/` passes both methods on both physical phones.
+Actual key bounds prove horizontal and vertical gaps change independently.
+Top padding adds up to one row above the keys without shrinking them; keys
+remain touchable. The bottom-padding dialog reaches 1000%, with actual typing
+at that value. Legacy gap values remain the fallback for each axis and each
+orientation/fold variant. Clipboard and emoji layouts use the matching axis.
+
+Actual cancel and Back preserve clipboard history; confirmation removes
+unpinned history/current clipboard while keeping pinned entries. Both phones
+had empty/text ClipData eligible for exact content restoration; the test
+restores the saved ClipData in finally. URI/intent clipboard confirmation is
+excluded from device tests to preserve grants. Six focused unit tests pass;
+pre-implementation geometry failures are retained in `appearance-before.xml`.

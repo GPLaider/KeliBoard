@@ -78,7 +78,10 @@ fun AppearanceScreen(
             )
             Settings.PREF_SPLIT_SPACER_SCALE_PREFIX else null,
         if (prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS))
-            Settings.PREF_KEY_GAP_SCALE_PREFIX else null,
+            Settings.PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX else null,
+        if (prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS))
+            Settings.PREF_VERTICAL_KEY_GAP_SCALE_PREFIX else null,
+        Settings.PREF_TOP_PADDING_SCALE_PREFIX,
         Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX,
         Settings.PREF_BOTTOM_ROW_SCALE_PREFIX,
         Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX,
@@ -250,13 +253,31 @@ fun createAppearanceSettings(context: Context) = listOf(
             description = { "${(100 * it).toInt()}%" }
         ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
-    Setting(context, Settings.PREF_KEY_GAP_SCALE_PREFIX, R.string.prefs_key_gap_scale) { setting ->
+    *listOf(
+        Settings.PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX to R.string.prefs_horizontal_key_gap_scale,
+        Settings.PREF_VERTICAL_KEY_GAP_SCALE_PREFIX to R.string.prefs_vertical_key_gap_scale,
+    ).map { (key, title) ->
+        Setting(context, key, title) { setting ->
+            val prefs = LocalContext.current.prefs()
+            KeyboardScalePreference(
+                name = setting.title,
+                baseKey = setting.key,
+                dimensions = listOf(stringResource(R.string.landscape), stringResource(R.string.folded)),
+                defaults = Array(4) { index -> prefs.getFloat(
+                    helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(Settings.PREF_KEY_GAP_SCALE_PREFIX, index, 2),
+                    Defaults.PREF_KEY_GAP_SCALE[index]) },
+                range = 0.5f..2.5f,
+                description = { "${(100 * it).toInt()}%" }
+            ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+        }
+    }.toTypedArray(),
+    Setting(context, Settings.PREF_TOP_PADDING_SCALE_PREFIX, R.string.prefs_top_padding_scale) { setting ->
         KeyboardScalePreference(
             name = setting.title,
             baseKey = setting.key,
             dimensions = listOf(stringResource(R.string.landscape), stringResource(R.string.folded)),
-            defaults = Defaults.PREF_KEY_GAP_SCALE,
-            range = 0.5f..2.5f,
+            defaults = Array(4) { 0f },
+            range = 0f..1f,
             description = { "${(100 * it).toInt()}%" }
         ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
@@ -286,7 +307,7 @@ fun createAppearanceSettings(context: Context) = listOf(
             baseKey = setting.key,
             dimensions = listOf(stringResource(R.string.landscape), stringResource(R.string.folded)),
             defaults = Defaults.PREF_BOTTOM_PADDING_SCALE,
-            range = 0f..5f,
+            range = 0f..10f,
             description = { "${(100 * it).toInt()}%" }
         ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },

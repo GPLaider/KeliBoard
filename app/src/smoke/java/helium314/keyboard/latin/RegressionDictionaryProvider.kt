@@ -158,6 +158,22 @@ class RegressionDictionaryProvider : ContentProvider() {
                         putBoolean("drawableActivated", button?.drawable?.state?.contains(android.R.attr.state_activated) == true)
                     }
                 }
+                "seed-clear-clipboard" -> onMain {
+                    val dao = checkNotNull(ClipboardDao.getInstance(ctx))
+                    dao.listener = null
+                    dao.clear()
+                    val now = System.currentTimeMillis()
+                    dao.insertNewEntry(now, false, "KeliBoard unpinned fixture", null, null, null)
+                    dao.insertNewEntry(now - 1, true, "KeliBoard pinned fixture", null, null, null)
+                    Bundle.EMPTY
+                }
+                "clipboard-clear-state" -> onMain {
+                    val entries = checkNotNull(ClipboardDao.getInstance(ctx)).getAll()
+                    Bundle().apply {
+                        putBoolean("unpinned", entries.any { it.text == "KeliBoard unpinned fixture" })
+                        putBoolean("pinned", entries.any { it.text == "KeliBoard pinned fixture" && it.isPinned })
+                    }
+                }
                 "seed-clipboard" -> onMain {
                     val dao = checkNotNull(ClipboardDao.getInstance(ctx))
                     dao.listener = null

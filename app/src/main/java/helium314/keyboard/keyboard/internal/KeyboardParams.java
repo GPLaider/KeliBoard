@@ -241,9 +241,9 @@ public class KeyboardParams {
             mAbsolutePopupKeyWidth = (int) (alphaSymbolKeyWidth * mBaseWidth);
 
             mRelativeHorizontalGap = keyboardAttr.getFraction(
-                    R.styleable.Keyboard_horizontalGap, 1, 1, 0) * sv.mKeyGapScale;
+                    R.styleable.Keyboard_horizontalGap, 1, 1, 0) * sv.mHorizontalKeyGapScale;
             mRelativeVerticalGap = keyboardAttr.getFraction(
-                    R.styleable.Keyboard_verticalGap, 1, 1, 0) * sv.mKeyGapScale;
+                    R.styleable.Keyboard_verticalGap, 1, 1, 0) * sv.mVerticalKeyGapScale;
             mHorizontalGap = (int) (mRelativeHorizontalGap * width);
             mVerticalGap = (int) (mRelativeVerticalGap * height);
 

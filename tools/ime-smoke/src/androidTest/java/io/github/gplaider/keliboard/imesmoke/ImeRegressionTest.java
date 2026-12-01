@@ -263,6 +263,105 @@ public final class ImeRegressionTest {
         step("PASS #2779/#1782/#2951: language switch, hide and autocorrect toolbar actions");
     }
 
+    @Test public void independentKeyGapsAndPaddingRemainTouchable() throws Exception {
+        scenario("appearance-default");
+        Rect originalKey = key("q").getVisibleBounds();
+        Rect originalView = device.findObject(By.res(target, "keyboard_view")).getVisibleBounds();
+        int originalTop = originalKey.top - originalView.top;
+        key("q").click(); text("q");
+        evidence("28-appearance-default");
+        scenario("appearance-horizontal");
+        Rect horizontal = key("q").getVisibleBounds();
+        assertTrue(horizontal.width() < originalKey.width());
+        assertEquals(originalKey.height(), horizontal.height());
+        key("q").click(); text("q");
+        evidence("29-appearance-horizontal");
+        scenario("appearance-vertical");
+        Rect vertical = key("q").getVisibleBounds();
+        assertEquals(originalKey.width(), vertical.width());
+        assertTrue(vertical.height() < originalKey.height());
+        key("q").click(); text("q");
+        evidence("30-appearance-vertical");
+        scenario("appearance-top");
+        Rect paddedKey = key("q").getVisibleBounds();
+        Rect paddedView = device.findObject(By.res(target, "keyboard_view")).getVisibleBounds();
+        assertEquals(originalKey.width(), paddedKey.width());
+        assertEquals(originalKey.height(), paddedKey.height());
+        int extra = paddedKey.top - paddedView.top - originalTop;
+        assertTrue("Extra top gap must reach one key height", extra >= originalKey.height());
+        assertEquals(extra, paddedView.height() - originalView.height());
+        key("q").click(); text("q");
+        evidence("31-appearance-top");
+        scenario("appearance-bottom");
+        key("q").click(); key("a").click(); key(".").click(); text("qa.");
+        evidence("32-appearance-bottom");
+        openSetting("prefs_bottom_padding_scale");
+        assertTrue(device.wait(Until.hasObject(By.pkg(target).text("1000%")), TIMEOUT));
+        evidence("33-bottom-padding-options");
+        device.pressBack();
+        step("PASS #2741/#2958/#2273: independent real key bounds, full-row top gap, 1000% bottom padding and actual typing");
+    }
+
+    private void openSetting(String title) throws Exception {
+        context.startActivity(new Intent().setComponent(new ComponentName(target,
+                "helium314.keyboard.settings.SettingsActivity"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        device.waitForIdle();
+        UiObject2 search = device.wait(Until.findObject(By.pkg(target).desc(keyboardString("label_search_key"))), TIMEOUT);
+        assertNotNull(search); search.click();
+        UiObject2 query = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.EditText").focused(true)), TIMEOUT);
+        assertNotNull(query); query.setText(keyboardString(title));
+        UiObject2 preference = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.TextView")
+                .text(keyboardString(title))), TIMEOUT);
+        assertNotNull(preference); preference.click();
+        device.waitForIdle();
+    }
+
+    @Test public void clipboardClearRequiresConfirmationAndPreservesPinnedItems() throws Exception {
+        scenario("clipboard-clear");
+        final android.content.ClipboardManager clipboard = context.getSystemService(android.content.ClipboardManager.class);
+        final android.content.ClipData[] original = {null};
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> original[0] = clipboard.getPrimaryClip());
+        boolean safeToRestore = original[0] == null;
+        if (original[0] != null) {
+            safeToRestore = true;
+            for (int i = 0; i < original[0].getItemCount(); i++) {
+                android.content.ClipData.Item item = original[0].getItemAt(i);
+                if (item.getUri() != null || item.getIntent() != null || item.getText() == null) safeToRestore = false;
+            }
+        }
+        dictionaryFixture("seed-clear-clipboard");
+        toolbarKey("clipboard").click();
+        toolbarKey("clear_clipboard").click();
+        assertTrue(device.wait(Until.hasObject(By.pkg(target).text(keyboardString("clear_clipboard_confirmation"))), TIMEOUT));
+        assertTrue(dictionaryFixture("clipboard-clear-state").getBoolean("unpinned"));
+        device.findObject(By.res("android", "button2")).click();
+        assertTrue(dictionaryFixture("clipboard-clear-state").getBoolean("unpinned"));
+        evidence("34-clipboard-clear-cancel");
+        toolbarKey("clear_clipboard").click();
+        assertTrue(device.wait(Until.hasObject(By.res("android", "button1")), TIMEOUT));
+        device.pressBack();
+        assertTrue(dictionaryFixture("clipboard-clear-state").getBoolean("unpinned"));
+        if (safeToRestore) {
+            try {
+                toolbarKey("clear_clipboard").click();
+                UiObject2 confirm = device.wait(Until.findObject(By.res("android", "button1")), TIMEOUT);
+                assertNotNull(confirm);
+                evidence("35-clipboard-clear-confirm");
+                confirm.click(); device.waitForIdle();
+                Bundle state = dictionaryFixture("clipboard-clear-state");
+                assertFalse(state.getBoolean("unpinned")); assertTrue(state.getBoolean("pinned"));
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> assertFalse(clipboard.hasPrimaryClip()));
+                evidence("36-clipboard-cleared-pinned-kept");
+            } finally {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                    if (original[0] == null) clipboard.clearPrimaryClip(); else clipboard.setPrimaryClip(original[0]);
+                });
+            }
+        } else step("Confirm path covered by unit tests; leave original URI/intent clipboard untouched on this phone");
+        step("PASS #2241/#930: actual cancel/back preserve history, confirmed=" + safeToRestore + ", pinned entries kept");
+    }
+
     @Test public void clipboardColumnModesAndLongRetentionWork() throws Exception {
         scenario("clipboard-list");
         Bundle retention = dictionaryFixture("check-clipboard-retention");

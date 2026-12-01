@@ -704,4 +704,8 @@
     <string name="emoji_search_title">이모지 검색</string>
     <string name="search_field_placeholder">검색</string>
     <string name="ask_later">나중에 묻기</string>
+    <string name="prefs_horizontal_key_gap_scale">가로 키 간격 배율</string>
+    <string name="prefs_vertical_key_gap_scale">세로 키 간격 배율</string>
+    <string name="prefs_top_padding_scale">키 위쪽 추가 여백</string>
+    <string name="clear_clipboard_confirmation">고정하지 않은 기록과 현재 클립보드를 지우시겠습니까? 고정된 항목은 유지됩니다.</string>
 </resources>
