@@ -210,7 +210,7 @@ are removed in the runner's cleanup on success and failure.
 ### Long personal dictionary phrases (#1673)
 
 The old `UserBinaryDictionary` from `d345318a`, rebuilt with the fixed smoke
-provider fixture, failed on both phones: no suggestion for the 77-character
+provider fixture, failed on both phones: no suggestion for the 79-character
 test phrase (`long-shortcut-<serial>-native-baseline/`). The Java-side exact
 shortcut overlay passes on both: `long-shortcut-<serial>-buffer-final/`.
 The actual editor buffer matches the entire phrase including its newline;
@@ -225,3 +225,20 @@ exact row URI. The test deletes that row in `finally`; the host runner also
 calls its fixed cleanup method before removing packages, and records the
 receipt. It exposes no arbitrary query or word-writing interface. Both passing
 runs report empty cleanup and diagnostic error lists.
+
+### Toolbar and clipboard (#2779, #1782, #2951, #2591/#1941, #2577)
+
+`toolbar-clipboard-<serial>/` passes on both physical phones. Touches switch
+English → Russian → English, hide the keyboard, and toggle autocorrect. The
+autocorrect icon has an underline only while activated, including Holo,
+Material and Rounded styles; the state update runs on the UI thread. New
+language/hide actions are optional and existing toolbar order/enabled choices
+are preserved by preference upgrade.
+
+The same runs compare actual clipboard card bounds in one- and two-column
+modes. They also exercise the production SQLite retention code: two-day-old
+unpinned data expires with one-day retention, while recent and pinned entries
+survive. This uses only the disposable smoke database and leaves Android's
+clipboard unchanged. Retention retains minute choices and the legacy
+121/unlimited value while adding 12 hours, 1 day, 7 days and 30 days. Five
+focused unit regressions pass. Screenshots and cleanup receipts are retained.

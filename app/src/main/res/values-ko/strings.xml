@@ -143,6 +143,11 @@
 
     <!-- KeliBoard: complete Korean coverage for the regular settings UI. -->
     <string name="abbreviation_unit_mb">%s MB</string>
+    <string name="clipboard_single_column">클립보드 기록을 한 열로 표시</string>
+    <string name="abbreviation_unit_hours">%s시간</string>
+    <string name="abbreviation_unit_days">%s일</string>
+    <string name="language_switch">언어 전환</string>
+    <string name="hide_keyboard">키보드 숨기기</string>
     <string name="about_community_links">커뮤니티 링크</string>
     <string name="about_community_links_description">테마, 배열 편집기, 토론 등</string>
     <string name="about_github_link">GitHub에서 보기</string>

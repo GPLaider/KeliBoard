@@ -7,8 +7,15 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.UserDictionary.Words
 import androidx.core.content.edit
+import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 
 /** Fixed test data only. Android 16 restricts the system provider to enabled IME UIDs. */
 class RegressionDictionaryProvider : ContentProvider() {
@@ -43,11 +50,54 @@ class RegressionDictionaryProvider : ContentProvider() {
                     Bundle().apply { putString("row", uri.toString()) }
                 }
                 "cleanup" -> Bundle().apply { putInt("removed", cleanup()) }
+                "toolbar-state" -> Bundle().apply {
+                    putBoolean("autocorrect", Settings.getValues().mAutoCorrectionEnabledPerUserSettings)
+                }
+                "seed-clipboard" -> onMain {
+                    val dao = checkNotNull(ClipboardDao.getInstance(ctx))
+                    dao.listener = null
+                    dao.clear() // disposable .smoke database only; never clear Android's clipboard
+                    val now = System.currentTimeMillis()
+                    dao.insertNewEntry(now, true, "KeliBoard clip alpha", null, null, null)
+                    dao.insertNewEntry(now - 1, true, "KeliBoard clip beta", null, null, null)
+                    Bundle.EMPTY
+                }
+                "check-clipboard-retention" -> onMain {
+                    val dao = checkNotNull(ClipboardDao.getInstance(ctx))
+                    dao.listener = null
+                    dao.clear()
+                    val key = Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME
+                    val original = ctx.prefs().getInt(key, 10)
+                    try {
+                        ctx.prefs().edit(commit = true) { putInt(key, 1440) }
+                        Settings.getInstance().onSharedPreferenceChanged(ctx.prefs(), key)
+                        val now = System.currentTimeMillis()
+                        dao.insertNewEntry(now - 2 * 86400000L, false, "expired", null, null, null)
+                        dao.insertNewEntry(now - 6 * 3600000L, false, "recent", null, null, null)
+                        dao.insertNewEntry(now - 2 * 86400000L, true, "pinned", null, null, null)
+                        dao.clearOldClips(true)
+                        val texts = dao.getAll().map { it.text }
+                        Bundle().apply {
+                            putBoolean("expiredRemoved", "expired" !in texts)
+                            putBoolean("recentKept", "recent" in texts)
+                            putBoolean("pinnedKept", "pinned" in texts)
+                        }
+                    } finally {
+                        ctx.prefs().edit(commit = true) { putInt(key, original) }
+                    }
+                }
                 else -> error("Unknown fixed dictionary fixture: $method")
             }
         } finally {
             Binder.restoreCallingIdentity(identity)
         }
+    }
+
+    private fun onMain(block: () -> Bundle): Bundle {
+        if (Looper.myLooper() == Looper.getMainLooper()) return block()
+        val task = FutureTask(block)
+        Handler(Looper.getMainLooper()).post(task)
+        return task.get(15, TimeUnit.SECONDS)
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null

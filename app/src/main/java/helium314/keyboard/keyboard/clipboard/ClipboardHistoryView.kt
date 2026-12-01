@@ -30,6 +30,7 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.createToolbarKey
@@ -93,8 +94,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         }
         placeholderView = findViewById(R.id.clipboard_empty_view)
         clipboardRecyclerView = findViewById<ClipboardHistoryRecyclerView>(R.id.clipboard_list).apply {
-            val colCount = resources.getInteger(R.integer.config_clipboard_keyboard_col_count)
-            layoutManager = StaggeredGridLayoutManager(colCount, StaggeredGridLayoutManager.VERTICAL)
+            layoutManager = StaggeredGridLayoutManager(clipboardColumnCount(context), StaggeredGridLayoutManager.VERTICAL)
             @Suppress("deprecation") // "no cache" should be fine according to warning in https://developer.android.com/reference/android/view/ViewGroup#setPersistentDrawingCache(int)
             persistentDrawingCache = PERSISTENT_NO_CACHE
             clipboardLayoutParams.setListProperties(this)
@@ -152,6 +152,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     ) {
         clipboardHistoryManager = historyManager
         initialize()
+        (clipboardRecyclerView.layoutManager as StaggeredGridLayoutManager).spanCount = clipboardColumnCount(context)
         setupToolbarKeys()
         historyManager.prepareClipboardHistory()
         historyManager.setHistoryChangeListener(this)
@@ -248,6 +249,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences?, key: String?) {
         setToolbarButtonsActivatedStateOnPrefChange(KeyboardSwitcher.getInstance().clipboardStrip, key)
+        if (key == Settings.PREF_CLIPBOARD_SINGLE_COLUMN && ::clipboardRecyclerView.isInitialized)
+            (clipboardRecyclerView.layoutManager as StaggeredGridLayoutManager).spanCount = clipboardColumnCount(context)
 
         // The setting can only be changed from a settings screen, but adding it to this listener seems necessary: https://github.com/HeliBorg/HeliBoard/pull/1903#issuecomment-3478424606
         if (::clipboardHistoryManager.isInitialized && key == Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST) {
@@ -258,3 +261,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         }
     }
 }
+
+internal fun clipboardColumnCount(context: Context): Int =
+    if (context.prefs().getBoolean(Settings.PREF_CLIPBOARD_SINGLE_COLUMN, Defaults.PREF_CLIPBOARD_SINGLE_COLUMN)) 1
+    else context.resources.getInteger(R.integer.config_clipboard_keyboard_col_count)

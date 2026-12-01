@@ -79,6 +79,20 @@ public final class ImeRegressionTest {
         return key;
     }
 
+    private UiObject2 toolbarKey(String name) throws Exception {
+        Context keyboardContext = context.createPackageContext(target, 0);
+        int id = keyboardContext.getResources().getIdentifier(name, "string", target);
+        assertTrue("Toolbar label resource missing: " + name, id != 0);
+        UiObject2 button = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.ImageButton")
+                .desc(keyboardContext.getString(id))), TIMEOUT);
+        assertNotNull("Toolbar action missing: " + name, button);
+        return button;
+    }
+
+    private Bundle dictionaryFixture(String method) {
+        return context.getContentResolver().call(Uri.parse("content://" + target + ".regressiondictionary"), method, null, null);
+    }
+
     private void text(String expected) {
         assertTrue("Expected actual editor text: " + expected, device.wait(Until.hasObject(
                 By.res(FIXTURE, "smoke_editor").text(expected)), TIMEOUT));
@@ -163,6 +177,47 @@ public final class ImeRegressionTest {
             assertEquals("Remove only the fixture's dictionary row", 1,
                     context.getContentResolver().call(fixtureProvider, "cleanup", null, null).getInt("removed"));
         }
+    }
+
+    @Test public void toolbarLanguageHideAndAutocorrectActionsWork() throws Exception {
+        scenario("toolbar-actions");
+        assertFalse(dictionaryFixture("toolbar-state").getBoolean("autocorrect"));
+        evidence("16-autocorrect-off");
+        toolbarKey("autocorrect").click();
+        assertTrue(dictionaryFixture("toolbar-state").getBoolean("autocorrect"));
+        evidence("17-autocorrect-on");
+        toolbarKey("autocorrect").click();
+        assertFalse(dictionaryFixture("toolbar-state").getBoolean("autocorrect"));
+        toolbarKey("language_switch").click();
+        key("й").click(); text("й");
+        toolbarKey("language_switch").click();
+        key("q").click(); text("йq");
+        evidence("18-toolbar-language");
+        toolbarKey("hide_keyboard").click();
+        assertTrue("Hide keyboard toolbar action must hide the input view", device.wait(
+                Until.gone(By.res(target, "keyboard_view")), TIMEOUT));
+        evidence("19-toolbar-hide");
+        step("PASS #2779/#1782/#2951: language switch, hide and autocorrect toolbar actions");
+    }
+
+    @Test public void clipboardColumnModesAndLongRetentionWork() throws Exception {
+        scenario("clipboard-list");
+        Bundle retention = dictionaryFixture("check-clipboard-retention");
+        assertTrue(retention.getBoolean("expiredRemoved"));
+        assertTrue(retention.getBoolean("recentKept"));
+        assertTrue(retention.getBoolean("pinnedKept"));
+        for (String scenarioName : new String[]{"clipboard-list", "clipboard-grid"}) {
+            scenario(scenarioName);
+            dictionaryFixture("seed-clipboard");
+            toolbarKey("clipboard").click();
+            UiObject2 first = device.wait(Until.findObject(By.pkg(target).text("KeliBoard clip alpha")), TIMEOUT);
+            UiObject2 second = device.wait(Until.findObject(By.pkg(target).text("KeliBoard clip beta")), TIMEOUT);
+            assertNotNull(first); assertNotNull(second);
+            boolean sameColumn = first.getVisibleBounds().left == second.getVisibleBounds().left;
+            assertEquals("Actual clipboard card columns for " + scenarioName, scenarioName.endsWith("list"), sameColumn);
+            evidence(scenarioName.endsWith("list") ? "20-clipboard-list" : "21-clipboard-grid");
+        }
+        step("PASS #2591/#1941/#2577: actual one/two-column clipboard cards and day retention with pinned preservation");
     }
 
     @Test public void popupModifierLocksRemainActive() throws Exception {

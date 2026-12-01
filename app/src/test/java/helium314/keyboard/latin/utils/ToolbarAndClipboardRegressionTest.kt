@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin.utils
+
+import android.app.Activity
+import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.keyboard.clipboard.clipboardColumnCount
+import helium314.keyboard.keyboard.internal.KeyboardIconsSet
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.settings.preferences.clipboardRetentionValues
+import org.junit.Before
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
+import kotlin.test.assertTrue
+
+@RunWith(RobolectricTestRunner::class)
+class ToolbarAndClipboardRegressionTest {
+    private val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    private val prefs = activity.prefs()
+
+    @Before fun setup() {
+        Robolectric.setupService(LatinIME::class.java)
+        ClipboardDao.getInstance(activity)!!.apply { listener = null; clear() }
+    }
+
+    @After fun cleanup() {
+        ClipboardDao.getInstance(activity)!!.apply { listener = null; clear() }
+        activity.finish()
+    }
+
+    @Test fun newToolbarActionsDispatchAndRemainOptInAfterUpgrade() {
+        for ((key, expected) in listOf(ToolbarKey.LANGUAGE_SWITCH to KeyCode.LANGUAGE_SWITCH,
+                ToolbarKey.HIDE_KEYBOARD to KeyCode.IME_HIDE_UI)) {
+            val button = createToolbarKey(activity, key)
+            var code = 0
+            onClickToolbarKey(button) { code = it }
+            assertEquals(expected, code)
+            assertFalse(key in getEnabledToolbarKeys(prefs))
+        }
+        assertEquals(KeyCode.SYSTEM_INPUT_METHOD_PICKER, getCodeForToolbarKeyLongClick(ToolbarKey.LANGUAGE_SWITCH))
+        prefs.edit().putString(Settings.PREF_PINNED_TOOLBAR_KEYS, "COPY:true").commit()
+        upgradeToolbarPrefs(prefs)
+        assertEquals(listOf(ToolbarKey.COPY), getPinnedToolbarKeys(prefs))
+        assertTrue(prefs.getString(Settings.PREF_PINNED_TOOLBAR_KEYS, "")!!.contains("LANGUAGE_SWITCH"))
+    }
+
+    @Test fun autocorrectIconChangesWithActivationInEveryIconStyle() {
+        for (style in listOf(KeyboardTheme.STYLE_HOLO, KeyboardTheme.STYLE_MATERIAL, KeyboardTheme.STYLE_ROUNDED)) {
+            prefs.edit().putString(Settings.PREF_ICON_STYLE, style).commit()
+            KeyboardIconsSet.instance.loadIcons(activity)
+            val button = createToolbarKey(activity, ToolbarKey.AUTOCORRECT)
+            assertTrue(button.drawable.isStateful)
+            button.isActivated = false
+            val off = button.drawable.current
+            button.isActivated = true
+            assertNotSame(off, button.drawable.current)
+        }
+    }
+
+    @Test fun singleColumnKeepsTheConfiguredGridAsTheDefault() {
+        val original = activity.resources.getInteger(R.integer.config_clipboard_keyboard_col_count)
+        assertEquals(original, clipboardColumnCount(activity))
+        prefs.edit().putBoolean(Settings.PREF_CLIPBOARD_SINGLE_COLUMN, true).commit()
+        assertEquals(1, clipboardColumnCount(activity))
+        prefs.edit().putBoolean(Settings.PREF_CLIPBOARD_SINGLE_COLUMN, false).commit()
+        assertEquals(original, clipboardColumnCount(activity))
+    }
+
+    @Test fun dayRetentionDeletesExpiredClipsAndKeepsRecentAndPinnedClips() {
+        val dao = ClipboardDao.getInstance(activity)!!
+        dao.listener = null
+        val now = System.currentTimeMillis()
+        dao.insertNewEntry(now - 2 * 86400000L, false, "expired", null, null, null)
+        dao.insertNewEntry(now - 6 * 3600000L, false, "recent", null, null, null)
+        dao.insertNewEntry(now - 2 * 86400000L, true, "pinned", null, null, null)
+        prefs.edit().putInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 1440).commit()
+        Settings.getInstance().onSharedPreferenceChanged(prefs, Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME)
+        dao.clearOldClips(true)
+        assertEquals(setOf("recent", "pinned"), dao.getAll().map { it.text }.toSet())
+    }
+
+    @Test fun unlimitedRetentionInExistingBackupsStillKeepsOldClips() {
+        val dao = ClipboardDao.getInstance(activity)!!
+        dao.insertNewEntry(System.currentTimeMillis() - 90 * 86400000L, false, "old", null, null, null)
+        prefs.edit().putInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 121).commit()
+        Settings.getInstance().onSharedPreferenceChanged(prefs, Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME)
+        dao.clearOldClips(true)
+        assertEquals(listOf("old"), dao.getAll().map { it.text })
+        assertTrue(clipboardRetentionValues.containsAll(listOf(1, 120, 720, 1440, 10080, 43200, 121)))
+        assertEquals(121, clipboardRetentionValues.last())
+    }
+}

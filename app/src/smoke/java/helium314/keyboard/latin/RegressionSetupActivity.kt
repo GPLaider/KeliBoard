@@ -14,6 +14,8 @@ import helium314.keyboard.latin.settings.SettingsSubtype
 import helium314.keyboard.latin.utils.LayoutType
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.ToolbarMode
+import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.utils.prefs
 import java.util.Locale
 
@@ -24,7 +26,8 @@ class RegressionSetupActivity : Activity() {
         check(packageName.endsWith(".smoke"))
         val scenario = intent.getStringExtra("scenario")
         val settingsSubtype = when (scenario) {
-            "long-shortcuts" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
+            "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid" ->
+                SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
                 .withLayout(LayoutType.MAIN, "azerbaijani")
             "unicode-popup", "modifier-popups" -> {
@@ -48,17 +51,31 @@ class RegressionSetupActivity : Activity() {
             }
             else -> error("Unknown regression fixture: $scenario")
         }
+        val enabled = if (scenario == "toolbar-actions") listOf(settingsSubtype,
+            SettingsSubtype(Locale.forLanguageTag("ru"), "").withLayout(LayoutType.MAIN, "russian"))
+        else listOf(settingsSubtype)
+        val enabledString = enabled.joinToString(Separators.SETS) { it.toPref() }
         val preferences = prefs()
         preferences.edit(commit = true) {
-            putString(Settings.PREF_ADDITIONAL_SUBTYPES, settingsSubtype.toPref())
-            putString(Settings.PREF_ENABLED_SUBTYPES, settingsSubtype.toPref())
+            putString(Settings.PREF_ADDITIONAL_SUBTYPES, enabledString)
+            putString(Settings.PREF_ENABLED_SUBTYPES, enabledString)
             putString(Settings.PREF_SELECTED_SUBTYPE, settingsSubtype.toPref())
             putBoolean(Settings.PREF_AUTO_CAP, false)
             putBoolean(Settings.PREF_AUTO_CORRECTION, false)
             putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
+            putString(Settings.PREF_LANGUAGE_SWITCH_KEY, "internal")
+            putBoolean(Settings.PREF_CLIPBOARD_SINGLE_COLUMN, scenario == "clipboard-list")
+            remove(Settings.PREF_TOOLBAR_MODE)
+            remove(Settings.PREF_TOOLBAR_KEYS)
+            if (scenario == "toolbar-actions" || scenario?.startsWith("clipboard-") == true) {
+                putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name)
+                putString(Settings.PREF_TOOLBAR_KEYS, if (scenario == "toolbar-actions")
+                    "AUTOCORRECT:true|LANGUAGE_SWITCH:true|HIDE_KEYBOARD:true" else "CLIPBOARD:true")
+            }
         }
         SubtypeSettings.init(this)
         RichInputMethodManager.getInstance().refreshSubtypeCaches()
+        KeyboardSwitcher.getInstance().setThemeNeedsReload()
         KeyboardSwitcher.getInstance().switchToSubtype(settingsSubtype.toAdditionalSubtype())
         startActivity(Intent().setComponent(ComponentName("io.github.gplaider.keliboard.imesmoke",
             "io.github.gplaider.keliboard.imesmoke.EditorActivity"))
