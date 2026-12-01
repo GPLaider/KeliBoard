@@ -75,10 +75,14 @@ public final class ImeSmokeTest {
             context.startActivity(new Intent().setComponent(new ComponentName(target,
                     "helium314.keyboard.settings.SettingsActivity"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            device.waitForIdle();
             UiObject2 languages = device.wait(Until.findObject(By.pkg(target).text(
                     label(resources, target, "language_and_layouts_title"))), TIMEOUT);
             assertNotNull("Language settings menu missing", languages);
             languages.click();
+            assertTrue("Language list did not open", device.wait(Until.hasObject(By.pkg(target)
+                    .text(label(resources, target, "text_tap_languages"))), TIMEOUT));
+            device.waitForIdle();
             UiObject2 search = device.wait(Until.findObject(By.pkg(target).desc(
                     label(resources, target, "label_search_key"))), TIMEOUT);
             assertNotNull("Language search button missing", search);

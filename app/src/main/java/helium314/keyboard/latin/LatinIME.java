@@ -88,6 +88,7 @@ import helium314.keyboard.latin.utils.StatsUtils;
 import helium314.keyboard.latin.utils.StatsUtilsManager;
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
 import helium314.keyboard.latin.utils.SubtypeSettings;
+import helium314.keyboard.latin.utils.ScriptUtils;
 import helium314.keyboard.latin.utils.SubtypeState;
 import helium314.keyboard.latin.utils.ToolbarMode;
 import helium314.keyboard.settings.SettingsActivity2;
@@ -1435,11 +1436,19 @@ public class LatinIME extends InputMethodService implements
         if (rawText == null) return;
         // TODO: have the keyboard pass the correct key code when we need it.
         Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
-        InputTransaction completeInputTransaction = mInputLogic.onTextInput(mSettings.getCurrent(),
-            event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
-        updateStateAfterInputTransaction(completeInputTransaction);
-        mInputLogic.restartSuggestionsOnWordTouchedByCursor(mSettings.getCurrent(), mKeyboardSwitcher.getCurrentKeyboardScript());
-        mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        // Keep committing the text and resuming its composition in one editor transaction.
+        // Otherwise a delayed selection update from the commit can clear the new composition.
+        mInputLogic.mConnection.beginBatchEdit();
+        try {
+            InputTransaction completeInputTransaction = mInputLogic.onTextInput(mSettings.getCurrent(),
+                event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
+            updateStateAfterInputTransaction(completeInputTransaction);
+            // A text key or popup can output letters outside the primary layout's script.
+            mInputLogic.restartSuggestionsOnWordTouchedByCursor(mSettings.getCurrent(), ScriptUtils.SCRIPT_UNKNOWN);
+            mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        } finally {
+            mInputLogic.mConnection.endBatchEdit();
+        }
     }
 
     public void onStartBatchInput() {

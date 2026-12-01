@@ -113,6 +113,23 @@ class InputLogicTest {
         assertEquals("east", text)
     }
 
+    // https://github.com/HeliBorg/HeliBoard/issues/2917
+    @Test fun multiCharacterTextKeysKeepComposingOutsideTheKeyboardScript() {
+        for (word in listOf("\u3057\u3083", "\u0436\u0443", "\u0628\u0627", "\u09ac\u09be")) {
+            reset()
+            input(word)
+            assertEquals(word, composingText)
+            assertEquals(word, composer.typedWord)
+        }
+    }
+
+    @Test fun multiCharacterPopupContinuesTheExistingUnicodeWord() {
+        input('\u3057')
+        input("\u3083\u3044")
+        assertEquals("\u3057\u3083\u3044", composingText)
+        assertEquals("\u3057\u3083\u3044", composer.typedWord)
+    }
+
     @Test fun delete() {
         setText("hello there ")
         functionalKeyPress(KeyCode.DELETE)

@@ -34,6 +34,7 @@ import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
+import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -66,6 +67,24 @@ class ParserTest {
         params.mPopupKeyOrder.add(POPUP_KEYS_LAYOUT)
         params.mPopupKeyHintOrder.add(POPUP_KEYS_LAYOUT)
         LocaleKeyboardInfos.addLocaleKeyTextsToParams(latinIME, params, LocaleKeyboardInfos.POPUP_KEYS_NORMAL)
+    }
+
+    // https://github.com/HeliBorg/HeliBoard/issues/2957
+    @Test fun azerbaijaniDefaultLayoutIncludesItsAlphabetAndCasePairs() {
+        val subtype = SubtypeSettings.getResourceSubtypesForLocale(Locale.forLanguageTag("az-AZ")).first()
+        val (lower, _) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET)
+        val lowerCodes = lower.sortedKeys.map { it.code }.toSet()
+        for (letter in "\u00fc\u00f6\u011f\u0131\u0259\u00e7\u015f")
+            assertTrue(letter.code in lowerCodes, "Missing Azerbaijani primary key: $letter")
+        val (upper, _) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET_MANUAL_SHIFTED)
+        val upperCodes = upper.sortedKeys.map { it.code }.toSet()
+        for (letter in "\u00dc\u00d6\u011eI\u0130\u018f\u00c7\u015e")
+            assertTrue(letter.code in upperCodes, "Missing Azerbaijani uppercase key: $letter")
+        assertTrue(lower.sortedKeys.all { it.width > 0 && it.x >= 0 && it.x + it.width <= lower.mOccupiedWidth + 1 })
+    }
+
+    @Test fun azerbaijaniCurrencyKeyUsesManat() {
+        assertEquals("\u20bc", LocaleKeyboardInfos(null, Locale.forLanguageTag("az-AZ")).currencyKey.first)
     }
 
     @Test fun simpleParser() {

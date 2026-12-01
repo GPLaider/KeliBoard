@@ -93,6 +93,47 @@ class InputTest {
         keyboardSwitcher.reloadMainKeyboard()
     }
 
+    // https://github.com/HeliBorg/HeliBoard/issues/2285
+    @Test fun popupModifierLocksPersistUntilExplicitlyToggledOff() {
+        val listener = latinIME.mKeyboardActionListener
+        for ((code, flag) in listOf(KeyCode.CTRL_LOCK to KeyEvent.META_CTRL_ON,
+                KeyCode.ALT_LOCK to KeyEvent.META_ALT_ON, KeyCode.META_LOCK to KeyEvent.META_META_ON)) {
+            dispatchPopupLock(code)
+            repeat(2) {
+                listener.onCodeInput(KeyCode.ARROW_RIGHT, 0, 0, false)
+                assertTrue(ShadowInputMethodService.lastKeyEvent!!.metaState and flag != 0)
+            }
+            dispatchPopupLock(code)
+            listener.onCodeInput(KeyCode.ARROW_RIGHT, 0, 0, false)
+            assertEquals(0, ShadowInputMethodService.lastKeyEvent!!.metaState and flag)
+        }
+    }
+
+    @Test fun popupCapsLockTogglesTheAlphabetLockState() {
+        val listener = latinIME.mKeyboardActionListener
+        dispatchPopupLock(KeyCode.CAPS_LOCK)
+        assertEquals(KeyboardElement.ALPHABET_SHIFT_LOCKED, keyboardSwitcher.keyboard?.mId?.element)
+        dispatchPopupLock(KeyCode.CAPS_LOCK)
+        assertEquals(KeyboardElement.ALPHABET, keyboardSwitcher.keyboard?.mId?.element)
+    }
+
+    @Test fun modifierLockCanBeActivatedAfterResettingInputState() {
+        val listener = latinIME.mKeyboardActionListener
+        dispatchPopupLock(KeyCode.CTRL_LOCK)
+        listener.resetMetaState()
+        dispatchPopupLock(KeyCode.CTRL_LOCK)
+        listener.onCodeInput(KeyCode.ARROW_RIGHT, 0, 0, false)
+        assertTrue(ShadowInputMethodService.lastKeyEvent!!.metaState and KeyEvent.META_CTRL_ON != 0)
+    }
+
+    private fun dispatchPopupLock(code: Int) {
+        // Match PopupKeysKeyboardView.onKeyInput, including its existing lifecycle fix.
+        val listener = latinIME.mKeyboardActionListener
+        listener.onPressKey(code, 0, 1, HapticEvent.NO_HAPTICS)
+        listener.onCodeInput(code, 0, 0, false)
+        listener.onReleaseKey(code, false)
+    }
+
     @Test fun pressShift() {
         assertEquals(KeyboardElement.ALPHABET, keyboardSwitcher.keyboard?.mId?.element)
         touchKey(KeyCode.SHIFT, MotionEvent.ACTION_DOWN)

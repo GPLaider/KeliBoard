@@ -180,7 +180,9 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
             return null
         }
         val keyDescription = getKeyDescription(key)
-        val boundsInParent = key.hitBox
+        // Edge hit boxes may extend across empty padding in sparse custom rows. Their
+        // centers can lie outside the key, so expose the actual key bounds to touch clients.
+        val boundsInParent = Rect(key.x, key.y, key.x + key.width, key.y + key.height)
         // Calculate the key's in-screen bounds.
         // The host may have been queried before layout or moved since the root was cached.
         updateParentLocation()

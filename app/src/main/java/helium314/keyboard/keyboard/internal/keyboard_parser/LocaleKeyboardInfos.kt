@@ -257,7 +257,7 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
                 return euro
             if (locale.language.matches("ca|eu|lb|mt|pms".toRegex()))
                 return euro
-            if (locale.language.matches("ak|dag|ee|fa|gaa|ha|he|ig|iw|lo|ko|km|mn|ne|si|th|uk|vi|yo".toRegex()))
+            if (locale.language.matches("ak|az|dag|ee|fa|gaa|ha|he|ig|iw|lo|ko|km|mn|ne|si|th|uk|vi|yo".toRegex()))
                 return genericCurrencyKey(getCurrency(locale))
             if (locale.language == "hy")
                 return dram
@@ -284,6 +284,7 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
             if (locale.country == "LK") return "රු"
             return when (locale.language) {
                 "ak" -> "¢"
+                "az" -> "₼"
                 "dag" -> "¢"
                 "ee" -> "¢"
                 "fa" -> "﷼"

@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.gplaider.keliboard.imesmoke;
+
+import static org.junit.Assert.*;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.graphics.Rect;
+import android.text.Editable;
+import android.view.KeyEvent;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.inputmethod.BaseInputConnection;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.*;
+import org.junit.Test;
+import org.junit.Rule;
+import org.junit.rules.TestWatcher;
+import org.junit.runner.Description;
+import org.junit.runner.RunWith;
+import java.io.File;
+import java.io.FileWriter;
+import java.util.ArrayList;
+import java.util.regex.Pattern;
+
+@RunWith(AndroidJUnit4.class)
+public final class ImeRegressionTest {
+    private static final long TIMEOUT = 15000;
+    private static final String FIXTURE = "io.github.gplaider.keliboard.imesmoke";
+    private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private final UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+    private final String target = InstrumentationRegistry.getArguments().getString("targetPackage");
+    @Rule public TestWatcher failureEvidence = new TestWatcher() {
+        @Override protected void failed(Throwable error, Description description) {
+            try { evidence("99-" + description.getMethodName()); }
+            catch (Exception captureError) { android.util.Log.e("ImeSmoke", "Evidence capture failed", captureError); }
+        }
+    };
+
+    private void step(String text) {
+        Bundle status = new Bundle(); status.putString("stream", "[IME REGRESSION] " + text + "\n");
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, status);
+    }
+
+    private void evidence(String name) throws Exception {
+        String run = InstrumentationRegistry.getArguments().getString("evidenceRun");
+        assertTrue(run != null && run.matches("[0-9a-f]{32}"));
+        File directory = new File(context.getExternalFilesDir(null), "evidence/" + run);
+        assertTrue(directory.isDirectory() || directory.mkdirs());
+        device.dumpWindowHierarchy(new File(directory, name + ".xml"));
+        assertTrue(device.takeScreenshot(new File(directory, name + ".png")));
+        ArrayList<String> events = new ArrayList<>();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> events.addAll(EditorActivity.connectionEvents));
+        try (FileWriter writer = new FileWriter(new File(directory, name + "-input-connection.txt"))) {
+            for (String event : events) writer.write(event + "\n");
+        }
+    }
+
+    private void scenario(String name) {
+        step("Prepare " + name);
+        device.pressHome();
+        assertTrue(device.wait(Until.gone(By.res(FIXTURE, "smoke_editor")), TIMEOUT));
+        context.startActivity(new Intent().setComponent(new ComponentName(target,
+                "helium314.keyboard.latin.RegressionSetupActivity"))
+                .putExtra("scenario", name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        UiObject2 editor = device.wait(Until.findObject(By.res(FIXTURE, "smoke_editor").focused(true)), TIMEOUT);
+        assertNotNull("Regression editor missing for " + name, editor);
+        editor.click();
+    }
+
+    private UiObject2 key(String label) {
+        UiObject2 key = device.wait(Until.findObject(By.pkg(target).clazz("helium314.keyboard.keyboard.Key").desc(Pattern.compile(
+                Pattern.quote(label), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE))), TIMEOUT);
+        assertNotNull("Visible keyboard key missing: " + label, key);
+        return key;
+    }
+
+    private void text(String expected) {
+        assertTrue("Expected actual editor text: " + expected, device.wait(Until.hasObject(
+                By.res(FIXTURE, "smoke_editor").text(expected)), TIMEOUT));
+    }
+
+    private void touch(int action, long downTime, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        try {
+            assertTrue(InstrumentationRegistry.getInstrumentation().getUiAutomation().injectInputEvent(event, true));
+        } finally { event.recycle(); }
+    }
+
+    private void popup(String source, String description) throws Exception {
+        Rect bounds = key(source).getVisibleBounds();
+        long down = SystemClock.uptimeMillis();
+        float x = bounds.exactCenterX(), y = bounds.exactCenterY();
+        touch(MotionEvent.ACTION_DOWN, down, x, y);
+        boolean released = false;
+        try {
+            UiObject2 choice = device.wait(Until.findObject(By.pkg(target).desc(description)), TIMEOUT);
+            assertNotNull("Long press popup missing: " + description, choice);
+            Rect popup = choice.getVisibleBounds();
+            x = popup.exactCenterX(); y = popup.exactCenterY();
+            touch(MotionEvent.ACTION_MOVE, down, x, y);
+            touch(MotionEvent.ACTION_UP, down, x, y);
+            released = true;
+        } finally {
+            if (!released) {
+                evidence("98-popup-not-selected");
+                touch(MotionEvent.ACTION_CANCEL, down, x, y);
+            }
+        }
+    }
+
+    @Test public void unicodePopupKeepsItsComposition() throws Exception {
+            scenario("unicode-popup");
+            popup("し", "しゃ");
+            text("しゃ");
+            final int[] composition = {-1, -1};
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                Editable editable = EditorActivity.currentEditor.getText();
+                composition[0] = BaseInputConnection.getComposingSpanStart(editable);
+                composition[1] = BaseInputConnection.getComposingSpanEnd(editable);
+            });
+            assertEquals("Unicode popup must keep its composing region", 0, composition[0]);
+            assertEquals(2, composition[1]);
+            key("い").click(); text("しゃい");
+            evidence("11-unicode-popup");
+            step("PASS #2917: real kana popup remains composing and accepts continuation");
+    }
+
+    @Test public void azerbaijaniPrimaryLettersAreAvailable() throws Exception {
+            scenario("azerbaijani");
+            for (String letter : new String[]{"ü", "ö", "ğ", "ı", "ə", "ç", "ş"}) key(letter).click();
+            text("üöğıəçş");
+            evidence("12-azerbaijani");
+            step("PASS #2957: all missing Azerbaijani letters are available as primary keys");
+    }
+
+    @Test public void popupModifierLocksRemainActive() throws Exception {
+            scenario("modifier-popups");
+            popup("a", "caps_lock");
+            key("a").click(); key("a").click(); text("AA");
+            popup("a", "caps_lock"); key("a").click(); text("AAa");
+            evidence("13-caps-lock-popup");
+            step("PASS #2285: actual Caps Lock popup toggles persistent capitalization");
+            String[] modifiers = {"c", "l", "m"};
+            String[] descriptions = {"ctrl_lock", "alt_lock", "meta_lock"};
+            int[] flags = {KeyEvent.META_CTRL_ON, KeyEvent.META_ALT_ON, KeyEvent.META_META_ON};
+            for (int index = 0; index < modifiers.length; index++) {
+                final int flag = flags[index];
+                popup(modifiers[index], descriptions[index]);
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(EditorActivity.keyDownEvents::clear);
+                key("a").click(); key("a").click();
+                ArrayList<KeyEvent> events = new ArrayList<>();
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> events.addAll(EditorActivity.keyDownEvents));
+                assertEquals("Two real modified key events required", 2, events.size());
+                for (KeyEvent event : events) assertTrue("Popup modifier lost its lock", (event.getMetaState() & flag) != 0);
+                popup(modifiers[index], descriptions[index]);
+            }
+            evidence("14-modifier-lock-popups");
+            step("PASS #2285: Ctrl, Alt and Meta popup locks survive two actual letter taps");
+    }
+}

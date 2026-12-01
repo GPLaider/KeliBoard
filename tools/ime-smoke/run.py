@@ -46,6 +46,9 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "build/ime-smoke" /
                         datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
     parser.add_argument("--keep-installed", action="store_true", help="Retain newly installed smoke packages")
+    parser.add_argument("--test-class", default=FIXTURE + ".ImeSmokeTest",
+                        help="Fixture instrumentation class or class#method")
+    parser.add_argument("--expected-tests", type=int, default=1)
     args = parser.parse_args()
     if not args.adb:
         for name in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
@@ -117,6 +120,8 @@ def main():
         if args.serial not in ready:
             raise RuntimeError(f"Device {args.serial} is not ready/authorized; ready devices: {ready}")
         result["serial"] = args.serial
+        result["instrumentation_class"] = args.test_class
+        result["expected_test_count"] = args.expected_tests
         result["device"] = {key: shell("getprop", key) for key in
                             ("ro.product.model", "ro.build.version.sdk", "ro.build.fingerprint")}
         if int(result["device"]["ro.build.version.sdk"]) < 23:
@@ -132,6 +137,7 @@ def main():
         snapshot = {"user": user}
         snapshot["default_input_method"] = setting("default_input_method")
         snapshot["show_ime_with_hard_keyboard"] = setting("show_ime_with_hard_keyboard")
+        snapshot["selected_input_method_subtype"] = setting("selected_input_method_subtype")
         snapshot["enabled"] = shell("ime", "list", "-s", "--user", user).splitlines()
         result["original_settings"] = snapshot.copy()
         if snapshot["default_input_method"] in ("", "null"):
@@ -162,14 +168,17 @@ def main():
         instrumentation_started = True
         _, instrumentation = adb("shell", "am", "instrument", "--user", user, "-w", "-r",
                                  "-e", "targetPackage", KEYBOARD, "-e", "class",
-                                 FIXTURE + ".ImeSmokeTest", "-e", "evidenceRun", result["run_id"],
+                                 args.test_class, "-e", "evidenceRun", result["run_id"],
                                  RUNNER, timeout=180, output_file=args.output / "instrumentation.txt")
         log(instrumentation)
         # am instrument can exit 0 even when assertions fail or the runner crashes.
-        if not re.search(r"OK \(1 test\)", instrumentation) or any(marker in instrumentation for marker in
+        if not re.search(r"OK \(" + str(args.expected_tests) + r" tests?\)", instrumentation) or any(marker in instrumentation for marker in
                 ("FAILURES!!!", "INSTRUMENTATION_FAILED", "shortMsg=", "INSTRUMENTATION_STATUS_CODE: -2")):
-            raise RuntimeError("Instrumentation did not report exactly one passing test")
-        result["checks"] += ["Visible q/w/e key touches produced exactly qwe", "Main settings content visible"]
+            raise RuntimeError(f"Instrumentation did not report exactly {args.expected_tests} passing tests")
+        if args.test_class == FIXTURE + ".ImeSmokeTest":
+            result["checks"] += ["Visible q/w/e key touches produced exactly qwe", "Main settings content visible"]
+        else:
+            result["checks"].append(f"{args.expected_tests} assertions tests passed in {args.test_class}")
         result["status"] = "PASS"
     except (Exception, KeyboardInterrupt) as error:
         result["error"] = str(error) or type(error).__name__
@@ -191,7 +200,14 @@ def main():
                     if code or "pulled" not in output:
                         raise RuntimeError("Could not pull this run's screenshots and UI hierarchies")
                     if result["status"] == "PASS":
-                        for name in ("01-keyboard-input", "02-settings"):
+                        directory = args.output / "device-evidence"
+                        if args.test_class == FIXTURE + ".ImeSmokeTest":
+                            names = ("01-keyboard-input", "02-settings")
+                        else:
+                            names = [path.stem for path in directory.glob("*.png")]
+                            if len(names) < args.expected_tests:
+                                raise RuntimeError("Missing per-test screenshots for passing assertions")
+                        for name in names:
                             for extension in ("png", "xml"):
                                 evidence = args.output / "device-evidence" / f"{name}.{extension}"
                                 if not evidence.is_file() or not evidence.stat().st_size:
@@ -224,6 +240,10 @@ def main():
             restore_commands.append(("settings", "--user", user, "delete", "secure", "show_ime_with_hard_keyboard")
                                     if hardware == "null" else ("settings", "--user", user, "put", "secure",
                                                                "show_ime_with_hard_keyboard", hardware))
+            subtype = snapshot["selected_input_method_subtype"]
+            restore_commands.append(("settings", "--user", user, "delete", "secure", "selected_input_method_subtype")
+                                    if subtype == "null" else ("settings", "--user", user, "put", "secure",
+                                                              "selected_input_method_subtype", subtype or "''"))
             for command in restore_commands:
                 try:
                     shell(*command)
@@ -232,6 +252,8 @@ def main():
             try:
                 if setting("default_input_method") != original or setting("show_ime_with_hard_keyboard") != hardware:
                     raise RuntimeError("Original IME/settings were not restored")
+                if setting("selected_input_method_subtype") != subtype:
+                    raise RuntimeError("Original IME subtype was not restored")
                 if set(shell("ime", "list", "-s", "--user", user).splitlines()) != set(snapshot["enabled"]):
                     raise RuntimeError("Enabled IME list was not restored")
             except Exception as error:

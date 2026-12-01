@@ -303,6 +303,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun resetMetaState() {
         metaState = 0
+        metaPressStates.forEach { key, _ -> keyboardSwitcher.mainKeyboardView?.updateLockState(key, false) }
+        metaPressStates.clear()
     }
 
     private fun onLanguageSlide(steps: Int): Boolean {

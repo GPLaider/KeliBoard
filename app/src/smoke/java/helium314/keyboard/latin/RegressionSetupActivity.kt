@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin
+
+import android.app.Activity
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Bundle
+import androidx.core.content.edit
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.internal.keyboard_parser.LayoutParser
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.SettingsSubtype
+import helium314.keyboard.latin.utils.LayoutType
+import helium314.keyboard.latin.utils.LayoutUtilsCustom
+import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.prefs
+import java.util.Locale
+
+/** Fixed test fixtures, compiled only into the disposable .smoke application. */
+class RegressionSetupActivity : Activity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        check(packageName.endsWith(".smoke"))
+        val scenario = intent.getStringExtra("scenario")
+        val settingsSubtype = when (scenario) {
+            "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
+                .withLayout(LayoutType.MAIN, "azerbaijani")
+            "unicode-popup", "modifier-popups" -> {
+                val layoutName = "custom.regression-$scenario"
+                val layout = if (scenario == "unicode-popup") """
+                    [[{"label":"し","popup":{"main":{"label":"しゃ"}}},{"label":"ゃ"},{"label":"い"}],
+                     [{"label":"x"},{"label":"y"},{"label":"z"}],
+                     [{"label":"a"},{"label":"b"},{"label":"c"}]]
+                """ else """
+                    [[{"label":"a","popup":{"main":{"label":"caps_lock","code":${KeyCode.CAPS_LOCK},"labelFlags":65536}}},
+                      {"label":"c","popup":{"main":{"label":"ctrl_lock","code":${KeyCode.CTRL_LOCK},"labelFlags":65536}}},
+                      {"label":"l","popup":{"main":{"label":"alt_lock","code":${KeyCode.ALT_LOCK},"labelFlags":65536}}},
+                      {"label":"m","popup":{"main":{"label":"meta_lock","code":${KeyCode.META_LOCK},"labelFlags":65536}}}],
+                     [{"label":"x"},{"label":"y"},{"label":"z"}],
+                     [{"label":"q"},{"label":"w"},{"label":"e"}]]
+                """
+                LayoutUtilsCustom.getLayoutFile(layoutName, LayoutType.MAIN, this).writeText(layout)
+                LayoutUtilsCustom.onLayoutFileChanged()
+                LayoutParser.clearCache()
+                SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, layoutName)
+            }
+            else -> error("Unknown regression fixture: $scenario")
+        }
+        val preferences = prefs()
+        preferences.edit(commit = true) {
+            putString(Settings.PREF_ADDITIONAL_SUBTYPES, settingsSubtype.toPref())
+            putString(Settings.PREF_ENABLED_SUBTYPES, settingsSubtype.toPref())
+            putString(Settings.PREF_SELECTED_SUBTYPE, settingsSubtype.toPref())
+            putBoolean(Settings.PREF_AUTO_CAP, false)
+            putBoolean(Settings.PREF_AUTO_CORRECTION, false)
+            putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
+        }
+        SubtypeSettings.init(this)
+        RichInputMethodManager.getInstance().refreshSubtypeCaches()
+        KeyboardSwitcher.getInstance().switchToSubtype(settingsSubtype.toAdditionalSubtype())
+        startActivity(Intent().setComponent(ComponentName("io.github.gplaider.keliboard.imesmoke",
+            "io.github.gplaider.keliboard.imesmoke.EditorActivity"))
+            .putExtra("plainText", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        setResult(RESULT_OK)
+        finish()
+    }
+}

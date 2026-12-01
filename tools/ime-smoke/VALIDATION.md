@@ -146,11 +146,8 @@ APK hashes are recorded in that run's `result.json`.
 
 ## Limits
 
-- Physical A063/API 36 runs enabled and selected the isolated IME, but system
-  emergency-alert dialogs blocked the editor focus. These runs failed clearly
-  and restored the original IMEs/settings; physical typing/settings success is
-  **not verified**. The other connected phone was locked and was not tested.
-  Existing production and `.debug` app data was preserved.
+- The original physical runs were blocked by emergency-alert dialogs. The
+  December 1 continuation below supersedes that limitation for both phones.
 - GitHub Actions was implemented and statically checked; no commit was pushed
   and no hosted workflow was dispatched. The configured API 35/default x86_64
   CI image has **not** been executed in this session. Runtime success here is
@@ -170,3 +167,42 @@ evidence were retained for reproduction. Duplicate JDK/actionlint installer ZIPs
 were removed through the host's Safe-Cleanup harness: 207,900,346 file bytes;
 the observed D: free-space increase was 207,904,768 bytes (about 198 MiB).
 `build/ime-smoke-validation/cleanup.json` records the measurement.
+
+## Upstream issue batch, December 1, 2026
+
+Source branch: `work/upstream-issues-batch-20261201`, based on `b1dd2e9c`.
+Evidence root: `build/upstream-batch-20261201/` (ignored generated evidence).
+Fetched 862 open upstream issues with their descriptions/comments for triage.
+
+- #2969: the Russian/Bulgarian multilingual option, save and reopen, and normal
+  `qwe` typing/settings checks passed on physical A063 `b49e1c7e` and A142
+  `000501423003390`: `physical-<serial>-transition-fixed/`.
+- #2917: Unicode multi-character popups now resume composition regardless of
+  the primary keyboard script. The entire commit/resume operation uses one
+  balanced editor batch; real-device traces exposed stale selection updates
+  that the unit input connection did not reproduce. Both devices preserve the
+  composing region for `しゃ` and accept the next `い`.
+- #2957: Azerbaijani has its own default layout with `ü ö ğ ı ə ç ş` primary
+  keys and manat currency. Parser tests check default selection, upper/lower
+  case, currency and key geometry. Both phones entered `üöğıəçş` using touches.
+- Sparse custom rows exposed accessibility hit boxes spanning empty padding.
+  Virtual nodes now report actual key rectangles; their centers can be touched.
+  The unit regression fails with the previous geometry, and physical sparse
+  popup tests now select the requested keys.
+- Modifier reset now clears stale lock states so a lock can be activated in
+  the next editor. Popup modifier lifecycle handling for #2285 was **already
+  fixed** in `8bab229b`; this batch adds regression coverage rather than
+  claiming that upstream issue as a new fix.
+
+Full Robolectric suite: **312 tests, zero failures/errors**,
+`batch-one-final-unit.log`. Physical regression results are recorded under
+`batch-one-<serial>-evidence-final/`, including screenshots, input-connection traces,
+artifact hashes and restoration receipts. The separate smoke source set's
+setup activity installs only fixed private fixtures and is excluded from
+production variants. The runner saves/restores the original selected subtype
+as well as default/enabled IMEs and hardware-keyboard visibility.
+
+The device alert backlog was acknowledged through its visible dismiss buttons
+(A063: 91, A142: 18); alert settings and history were not modified. Existing
+production/`.debug` application data was preserved. Disposable smoke packages
+are removed in the runner's cleanup on success and failure.

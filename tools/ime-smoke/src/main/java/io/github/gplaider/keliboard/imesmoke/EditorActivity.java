@@ -4,13 +4,28 @@ package io.github.gplaider.keliboard.imesmoke;
 import android.app.Activity;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputConnectionWrapper;
+import android.view.inputmethod.BaseInputConnection;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
 
 /** A disposable editor, so the smoke test never types into a user's app. */
 public final class EditorActivity extends Activity {
+    public static EditText currentEditor;
+    public static final ArrayList<KeyEvent> keyDownEvents = new ArrayList<>();
+    public static final ArrayList<String> connectionEvents = new ArrayList<>();
+
+    private static void recordConnection(EditText editor, String operation) {
+        connectionEvents.add(operation + " editor=" + System.identityHashCode(editor)
+                + " text=" + editor.getText() + " composing="
+                + BaseInputConnection.getComposingSpanStart(editor.getText()) + ":"
+                + BaseInputConnection.getComposingSpanEnd(editor.getText()));
+    }
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -21,13 +36,51 @@ public final class EditorActivity extends Activity {
         TextView title = new TextView(this);
         title.setText("KeliBoard IME smoke editor");
         layout.addView(title);
-        EditText editor = new EditText(this);
+        EditText editor = new EditText(this) {
+            @Override public InputConnection onCreateInputConnection(EditorInfo info) {
+                InputConnection connection = super.onCreateInputConnection(info);
+                if (connection == null) return null;
+                EditText owner = this;
+                recordConnection(owner, "create inputType=" + info.inputType + " imeOptions=" + info.imeOptions);
+                return new InputConnectionWrapper(connection, false) {
+                    @Override public boolean commitText(CharSequence text, int position) {
+                        boolean result = super.commitText(text, position);
+                        recordConnection(owner, "commitText(" + text + ")=" + result);
+                        return result;
+                    }
+                    @Override public boolean setComposingText(CharSequence text, int position) {
+                        boolean result = super.setComposingText(text, position);
+                        recordConnection(owner, "setComposingText(" + text + ")=" + result);
+                        return result;
+                    }
+                    @Override public boolean setComposingRegion(int start, int end) {
+                        boolean result = super.setComposingRegion(start, end);
+                        recordConnection(owner, "setComposingRegion(" + start + "," + end + ")=" + result);
+                        return result;
+                    }
+                    @Override public boolean finishComposingText() {
+                        boolean result = super.finishComposingText();
+                        recordConnection(owner, "finishComposingText=" + result);
+                        return result;
+                    }
+                };
+            }
+            @Override public boolean onKeyDown(int code, KeyEvent event) {
+                keyDownEvents.add(new KeyEvent(event));
+                return super.onKeyDown(code, event);
+            }
+        };
+        currentEditor = editor;
+        keyDownEvents.clear();
+        connectionEvents.clear();
         editor.setId(R.id.smoke_editor);
         editor.setSingleLine(true);
-        editor.setInputType(InputType.TYPE_CLASS_TEXT
+        editor.setInputType(getIntent().getBooleanExtra("plainText", false)
+                ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+                : InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        editor.setImeOptions(EditorInfo.IME_FLAG_FORCE_ASCII
+        editor.setImeOptions((getIntent().getBooleanExtra("plainText", false) ? 0 : EditorInfo.IME_FLAG_FORCE_ASCII)
                 | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         layout.addView(editor, new LinearLayout.LayoutParams(-1, -2));
         setContentView(layout);
