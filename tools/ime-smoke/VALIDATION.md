@@ -242,3 +242,20 @@ survive. This uses only the disposable smoke database and leaves Android's
 clipboard unchanged. Retention retains minute choices and the legacy
 121/unlimited value while adding 12 hours, 1 day, 7 days and 30 days. Five
 focused unit regressions pass. Screenshots and cleanup receipts are retained.
+
+### Popup variants and live autocorrect state (#2867, #2951 follow-up)
+
+`pinyin-toolbar-immediate-<serial>/` passes on both phones. Pinyin popups now
+include the requested caron and umlaut tone variants, including combining
+`ê̄` and `ê̌`; real touches enter `ǚê̄`. Parser coverage checks output in both
+cases, and the locale-text cache keys on the requested popup mode.
+
+The stronger autocorrect check found a real stale-state problem after the
+first toolbar batch: the preference changed while the button stayed inactive
+on A142. The earlier off/on screenshots were identical. The pressed button
+now updates immediately from the saved preference, and preference callbacks
+also read that value rather than a potentially older SettingsValues snapshot.
+Tests assert actual button activation and drawable activation on both phones.
+The new A063 off/on icon regions differ by 615 pixels and the underline is
+visibly present only when on. Eight focused unit tests pass; the deterministic
+old-state failure is retained in `autocorrect-state-before.xml`.

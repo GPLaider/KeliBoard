@@ -197,7 +197,7 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
 
         fun addLocaleKeyTextsToParams(context: Context, params: KeyboardParams, popupKeysSetting: String) {
             val locales = params.mSecondaryLocales + params.mId.locale
-            params.mLocaleKeyboardInfos = localeKeyboardInfosCache.getOrPut(locales.joinToString { it.toString() } + Settings.getValues().mShowMorePopupKeys) {
+            params.mLocaleKeyboardInfos = localeKeyboardInfosCache.getOrPut(locales.joinToString { it.toString() } + popupKeysSetting) {
                 createLocaleKeyTexts(context, params, popupKeysSetting)
             }
         }

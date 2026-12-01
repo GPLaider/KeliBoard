@@ -87,6 +87,45 @@ class ParserTest {
         assertEquals("\u20bc", LocaleKeyboardInfos(null, Locale.forLanguageTag("az-AZ")).currencyKey.first)
     }
 
+    // https://github.com/HeliBorg/HeliBoard/issues/2867
+    @Test fun allPopupVariantsIncludePinyinTonesInBothCases() {
+        val selected = SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
+            .with(Constants.Subtype.ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
+        val subtype = selected.toAdditionalSubtype()
+        val preferences = latinIME.prefs()
+        val original = preferences.getString(Settings.PREF_SELECTED_SUBTYPE, "")
+        val originalAdditional = preferences.getString(Settings.PREF_ADDITIONAL_SUBTYPES, "")
+        preferences.edit().putString(Settings.PREF_SELECTED_SUBTYPE, selected.toPref())
+            .putString(Settings.PREF_ADDITIONAL_SUBTYPES, selected.toPref()).commit()
+        Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+        try {
+            val expected = mapOf('a' to listOf("ǎ"), 'e' to listOf("ê̄", "ế", "ê̌", "ề"),
+                'i' to listOf("ǐ"), 'o' to listOf("ǒ"), 'u' to listOf("ǘ", "ǚ", "ǖ", "ǜ", "ǔ"))
+            for (upper in listOf(false, true)) {
+                val (keyboard, _) = buildKeyboard(EditorInfo(), subtype,
+                    if (upper) KeyboardElement.ALPHABET_MANUAL_SHIFTED else KeyboardElement.ALPHABET)
+                for ((letter, variants) in expected) {
+                    val key = keyboard.sortedKeys.first { it.code == (if (upper) letter.uppercaseChar() else letter).code }
+                    val outputs = key.popupKeys.orEmpty().map { it.mOutputText ?: String(Character.toChars(it.mCode)) }
+                    for (variant in variants)
+                        assertTrue((if (upper) variant.uppercase(Locale.US) else variant) in outputs, "Missing Pinyin popup $variant, uppercase=$upper")
+                }
+            }
+        } finally {
+            preferences.edit().putString(Settings.PREF_SELECTED_SUBTYPE, original)
+                .putString(Settings.PREF_ADDITIONAL_SUBTYPES, originalAdditional).commit()
+            Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+        }
+    }
+
+    @Test fun localePopupCacheKeepsDifferentRequestedModesSeparate() {
+        LocaleKeyboardInfos.addLocaleKeyTextsToParams(latinIME, params, LocaleKeyboardInfos.POPUP_KEYS_NORMAL)
+        val normal = params.mLocaleKeyboardInfos
+        LocaleKeyboardInfos.addLocaleKeyTextsToParams(latinIME, params, LocaleKeyboardInfos.POPUP_KEYS_ALL)
+        assertTrue("ǎ" in params.mLocaleKeyboardInfos.getPopupKeys("a").orEmpty())
+        assertTrue("ǎ" !in normal.getPopupKeys("a").orEmpty())
+    }
+
     @Test fun simpleParser() {
         val layoutStrings = listOf(
 """

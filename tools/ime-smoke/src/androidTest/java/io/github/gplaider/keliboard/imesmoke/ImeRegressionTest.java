@@ -145,6 +145,14 @@ public final class ImeRegressionTest {
             step("PASS #2917: real kana popup remains composing and accepts continuation");
     }
 
+    @Test public void pinyinPopupToneMarksCanBeEntered() throws Exception {
+        scenario("pinyin-popups");
+        popup("u", "ǚ"); text("ǚ");
+        popup("e", "ê̄"); text("ǚê̄");
+        evidence("22-pinyin-popup-tones");
+        step("PASS #2867: actual Pinyin popup touches enter precomposed and combining tone marks");
+    }
+
     @Test public void azerbaijaniPrimaryLettersAreAvailable() throws Exception {
             scenario("azerbaijani");
             for (String letter : new String[]{"ü", "ö", "ğ", "ı", "ə", "ç", "ş"}) key(letter).click();
@@ -184,7 +192,10 @@ public final class ImeRegressionTest {
         assertFalse(dictionaryFixture("toolbar-state").getBoolean("autocorrect"));
         evidence("16-autocorrect-off");
         toolbarKey("autocorrect").click();
+        device.waitForIdle();
         assertTrue(dictionaryFixture("toolbar-state").getBoolean("autocorrect"));
+        assertTrue("Actual toolbar button must activate", dictionaryFixture("toolbar-state").getBoolean("activated"));
+        assertTrue("Actual toolbar drawable must activate", dictionaryFixture("toolbar-state").getBoolean("drawableActivated"));
         evidence("17-autocorrect-on");
         toolbarKey("autocorrect").click();
         assertFalse(dictionaryFixture("toolbar-state").getBoolean("autocorrect"));

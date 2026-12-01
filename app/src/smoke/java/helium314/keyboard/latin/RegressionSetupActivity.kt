@@ -16,6 +16,8 @@ import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.common.Constants.Separators
+import helium314.keyboard.latin.common.Constants.Subtype.ExtraValue
+import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
 import helium314.keyboard.latin.utils.prefs
 import java.util.Locale
 
@@ -26,6 +28,8 @@ class RegressionSetupActivity : Activity() {
         check(packageName.endsWith(".smoke"))
         val scenario = intent.getStringExtra("scenario")
         val settingsSubtype = when (scenario) {
+            "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
+                .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
             "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid" ->
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")

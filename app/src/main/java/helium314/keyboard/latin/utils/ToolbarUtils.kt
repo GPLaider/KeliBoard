@@ -74,7 +74,9 @@ private fun setToolbarButtonActivatedState(button: ImageButton) {
         INCOGNITO -> button.context.prefs().getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE)
         ONE_HANDED -> Settings.getValues().mOneHandedModeEnabled
         SPLIT -> Settings.getValues().mIsSplitKeyboardEnabled
-        AUTOCORRECT -> Settings.getValues().mAutoCorrectionEnabledPerUserSettings
+        // Preference listeners can run before SettingsValues reloads. Read the committed
+        // user choice directly, as for incognito, so this callback cannot leave a stale icon.
+        AUTOCORRECT -> button.context.prefs().getBoolean(Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION)
         BACKGROUND_GATHERING -> useBackgroundGathering
         else -> true
     }
@@ -277,6 +279,8 @@ fun onClickToolbarKey(view: View, onCodeInput: (Int) -> Unit) {
     val code = getCodeForToolbarKey(view.tag as ToolbarKey)
     if (code != KeyCode.UNSPECIFIED) {
         onCodeInput(code)
+        // Reflect this tap immediately; preference-listener delivery can lag the setting.
+        if (view is ImageButton && view.tag == AUTOCORRECT) setToolbarButtonActivatedState(view)
     }
 }
 

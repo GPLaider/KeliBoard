@@ -16,6 +16,9 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.latin.utils.ToolbarKey
+import android.widget.ImageButton
 
 /** Fixed test data only. Android 16 restricts the system provider to enabled IME UIDs. */
 class RegressionDictionaryProvider : ContentProvider() {
@@ -50,8 +53,14 @@ class RegressionDictionaryProvider : ContentProvider() {
                     Bundle().apply { putString("row", uri.toString()) }
                 }
                 "cleanup" -> Bundle().apply { putInt("removed", cleanup()) }
-                "toolbar-state" -> Bundle().apply {
-                    putBoolean("autocorrect", Settings.getValues().mAutoCorrectionEnabledPerUserSettings)
+                "toolbar-state" -> onMain {
+                    val button = KeyboardSwitcher.getInstance().mainKeyboardView?.rootView
+                        ?.findViewWithTag<ImageButton>(ToolbarKey.AUTOCORRECT)
+                    Bundle().apply {
+                        putBoolean("autocorrect", Settings.getValues().mAutoCorrectionEnabledPerUserSettings)
+                        putBoolean("activated", button?.isActivated == true)
+                        putBoolean("drawableActivated", button?.drawable?.state?.contains(android.R.attr.state_activated) == true)
+                    }
                 }
                 "seed-clipboard" -> onMain {
                     val dao = checkNotNull(ClipboardDao.getInstance(ctx))

@@ -2,6 +2,8 @@
 package helium314.keyboard.latin.utils
 
 import android.app.Activity
+import android.os.Looper
+import android.widget.LinearLayout
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.clipboard.clipboardColumnCount
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
@@ -17,6 +19,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
@@ -64,6 +68,24 @@ class ToolbarAndClipboardRegressionTest {
             button.isActivated = true
             assertNotSame(off, button.drawable.current)
         }
+    }
+
+    @Test fun autocorrectActivationReadsUpdatedPreferenceBeforeGlobalReload() {
+        prefs.edit().putBoolean(Settings.PREF_AUTO_CORRECTION, false).commit()
+        Settings.getInstance().onSharedPreferenceChanged(prefs, Settings.PREF_AUTO_CORRECTION)
+        val button = createToolbarKey(activity, ToolbarKey.AUTOCORRECT)
+        val group = LinearLayout(activity).apply { addView(button) }
+        activity.setContentView(group)
+        Settings.getInstance().stopListener()
+        try {
+            onClickToolbarKey(button) { prefs.edit().putBoolean(Settings.PREF_AUTO_CORRECTION, true).commit() }
+            assertTrue(button.isActivated)
+            assertFalse(Settings.getValues().mAutoCorrectionEnabledPerUserSettings)
+            button.isActivated = false
+            setToolbarButtonsActivatedStateOnPrefChange(group, Settings.PREF_AUTO_CORRECTION)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+            assertTrue(button.isActivated)
+        } finally { Settings.getInstance().startListener() }
     }
 
     @Test fun singleColumnKeepsTheConfiguredGridAsTheDefault() {
