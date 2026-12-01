@@ -259,3 +259,22 @@ Tests assert actual button activation and drawable activation on both phones.
 The new A063 off/on icon regions differ by 615 pixels and the underline is
 visibly present only when on. Eight focused unit tests pass; the deterministic
 old-state failure is retained in `autocorrect-state-before.xml`.
+
+### Independent hold delays and Enter popups (#2968, #2511, #2596)
+
+`independent-longpress-<serial>/` passes on both phones. With letter delay set
+to 700 ms, actual period popups and toolbar hold actions configured to 50 ms
+fire before 600 ms; the toolbar release does not also dispatch a tap. Zero
+inherits the original letter delay. Default behavior remains unchanged.
+The Enter clipboard shortcut can be disabled while retaining emoji/navigation
+popups and correct popup column counts. Clipboard popups now have a spoken
+name instead of being announced as unknown. Four focused unit tests pass;
+the three feature failures before implementation are retained in
+`independent-longpress-before.xml` and `enter-clipboard-toggle-before.xml`.
+
+The cumulative December 2 run passes **330 unit tests with zero failures or
+errors** (`cumulative-unit-20261202.log`, archived JUnit XML in the matching
+ZIP) and **all 8 physical regression methods on each phone**:
+`cumulative-regression-<serial>-20261202/`. Both runners restore the original
+IME/subtype/settings and remove all disposable packages without cleanup or
+diagnostic errors.

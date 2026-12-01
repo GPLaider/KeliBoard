@@ -18,6 +18,9 @@ import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.common.Constants.Subtype.ExtraValue
 import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
+import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.writeCustomKeyCodes
+import java.util.EnumMap
 import helium314.keyboard.latin.utils.prefs
 import java.util.Locale
 
@@ -30,7 +33,7 @@ class RegressionSetupActivity : Activity() {
         val settingsSubtype = when (scenario) {
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
-            "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid" ->
+            "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default" ->
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
                 .withLayout(LayoutType.MAIN, "azerbaijani")
@@ -71,12 +74,29 @@ class RegressionSetupActivity : Activity() {
             putBoolean(Settings.PREF_CLIPBOARD_SINGLE_COLUMN, scenario == "clipboard-list")
             remove(Settings.PREF_TOOLBAR_MODE)
             remove(Settings.PREF_TOOLBAR_KEYS)
+            remove(Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES)
+            remove(Settings.PREF_KEY_LONGPRESS_TIMEOUT)
+            remove(Settings.PREF_PERIOD_LONGPRESS_TIMEOUT)
+            remove(Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT)
+            putBoolean(Settings.PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD, true)
             if (scenario == "toolbar-actions" || scenario?.startsWith("clipboard-") == true) {
                 putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name)
                 putString(Settings.PREF_TOOLBAR_KEYS, if (scenario == "toolbar-actions")
                     "AUTOCORRECT:true|LANGUAGE_SWITCH:true|HIDE_KEYBOARD:true" else "CLIPBOARD:true")
             }
+            if (scenario == "longpress-options") {
+                putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name)
+                putString(Settings.PREF_TOOLBAR_KEYS, "AUTOCORRECT:true")
+                putInt(Settings.PREF_KEY_LONGPRESS_TIMEOUT, 700)
+                putInt(Settings.PREF_PERIOD_LONGPRESS_TIMEOUT, 50)
+                putInt(Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT, 50)
+                putBoolean(Settings.PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD, false)
+            }
         }
+        if (scenario == "longpress-options") writeCustomKeyCodes(preferences,
+            EnumMap<ToolbarKey, Pair<Int?, Int?>>(ToolbarKey::class.java).apply {
+                put(ToolbarKey.AUTOCORRECT, null to KeyCode.TOGGLE_AUTOCORRECT)
+            })
         SubtypeSettings.init(this)
         RichInputMethodManager.getInstance().refreshSubtypeCaches()
         KeyboardSwitcher.getInstance().setThemeNeedsReload()

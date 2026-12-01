@@ -61,6 +61,9 @@ fun AdvancedSettingsScreen(
     val items = listOf(
         Settings.PREF_ALWAYS_INCOGNITO_MODE,
         Settings.PREF_KEY_LONGPRESS_TIMEOUT,
+        Settings.PREF_PERIOD_LONGPRESS_TIMEOUT,
+        Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT,
+        Settings.PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD,
         Settings.PREF_SPACE_HORIZONTAL_SWIPE,
         Settings.PREF_SPACE_VERTICAL_SWIPE,
         if (Settings.readHorizontalSpaceSwipe(prefs) == KeyboardActionListener.SwipeAction.SWITCH_LANGUAGE
@@ -112,6 +115,25 @@ fun createAdvancedSettings(context: Context) = listOf(
             range = 100f..700f,
             description = { stringResource(R.string.abbreviation_unit_milliseconds, it.toString()) }
         )
+    },
+    Setting(context, Settings.PREF_PERIOD_LONGPRESS_TIMEOUT, R.string.period_longpress_timeout) { setting ->
+        SliderPreference(
+            name = setting.title, key = setting.key, default = Defaults.PREF_PERIOD_LONGPRESS_TIMEOUT,
+            range = 0f..700f, stepSize = 50,
+            description = { if (it == 0) stringResource(R.string.same_as_letter_keys)
+                else stringResource(R.string.abbreviation_unit_milliseconds, it.toString()) }
+        )
+    },
+    Setting(context, Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT, R.string.toolbar_longpress_timeout) { setting ->
+        SliderPreference(
+            name = setting.title, key = setting.key, default = Defaults.PREF_TOOLBAR_LONGPRESS_TIMEOUT,
+            range = 0f..700f, stepSize = 50,
+            description = { if (it == 0) stringResource(R.string.same_as_letter_keys)
+                else stringResource(R.string.abbreviation_unit_milliseconds, it.toString()) }
+        )
+    },
+    Setting(context, Settings.PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD, R.string.long_press_enter_for_clipboard) {
+        SwitchPreference(it, Defaults.PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
     Setting(context, Settings.PREF_SPACE_HORIZONTAL_SWIPE, R.string.show_horizontal_space_swipe) {
         val items = listOf(

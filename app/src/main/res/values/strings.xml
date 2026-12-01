@@ -217,6 +217,10 @@
     <string name="abbreviation_unit_days">%s d</string>
     <string name="language_switch" tools:keep="@string/language_switch">Switch language</string>
     <string name="hide_keyboard" tools:keep="@string/hide_keyboard">Hide keyboard</string>
+    <string name="period_longpress_timeout">Period key long-press delay</string>
+    <string name="toolbar_longpress_timeout">Toolbar long-press delay</string>
+    <string name="same_as_letter_keys">Same as letter keys</string>
+    <string name="long_press_enter_for_clipboard">Clipboard shortcut on Enter</string>
     <!-- Preferences item for showing pinned clipboard items first -->
     <string name="clipboard_history_pinned_first">Show pinned items on top</string>
     <!-- Preferences item for extending the clipboard history to files (images or others) -->

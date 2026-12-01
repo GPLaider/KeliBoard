@@ -93,6 +93,13 @@ public final class ImeRegressionTest {
         return context.getContentResolver().call(Uri.parse("content://" + target + ".regressiondictionary"), method, null, null);
     }
 
+    private String keyboardString(String name) throws Exception {
+        Context keyboardContext = context.createPackageContext(target, 0);
+        int id = keyboardContext.getResources().getIdentifier(name, "string", target);
+        assertTrue("Keyboard string missing: " + name, id != 0);
+        return keyboardContext.getString(id);
+    }
+
     private void text(String expected) {
         assertTrue("Expected actual editor text: " + expected, device.wait(Until.hasObject(
                 By.res(FIXTURE, "smoke_editor").text(expected)), TIMEOUT));
@@ -229,6 +236,72 @@ public final class ImeRegressionTest {
             evidence(scenarioName.endsWith("list") ? "20-clipboard-list" : "21-clipboard-grid");
         }
         step("PASS #2591/#1941/#2577: actual one/two-column clipboard cards and day retention with pinned preservation");
+    }
+
+    @Test public void independentLongPressDelaysAndEnterClipboardToggleWork() throws Exception {
+        scenario("longpress-options");
+        long oldIdle = Configurator.getInstance().getWaitForIdleTimeout();
+        Configurator.getInstance().setWaitForIdleTimeout(0);
+        try {
+            Rect bounds = key(".").getVisibleBounds();
+            long down = SystemClock.uptimeMillis();
+            float x = bounds.exactCenterX(), y = bounds.exactCenterY();
+            touch(MotionEvent.ACTION_DOWN, down, x, y);
+            boolean released = false;
+            try {
+                UiObject2 question = null;
+                while (SystemClock.uptimeMillis() - down < 500) {
+                    question = device.findObject(By.pkg(target).clazz("helium314.keyboard.keyboard.Key").desc("?"));
+                    if (question != null) break;
+                    SystemClock.sleep(10);
+                }
+                assertNotNull("50 ms period popup must open before the 700 ms letter delay", question);
+                assertTrue(SystemClock.uptimeMillis() - down < 600);
+                Rect choice = question.getVisibleBounds();
+                x = choice.exactCenterX(); y = choice.exactCenterY();
+                touch(MotionEvent.ACTION_MOVE, down, x, y);
+                touch(MotionEvent.ACTION_UP, down, x, y);
+                released = true;
+            } finally { if (!released) touch(MotionEvent.ACTION_CANCEL, down, x, y); }
+            text("?");
+
+            bounds = toolbarKey("autocorrect").getVisibleBounds();
+            down = SystemClock.uptimeMillis(); x = bounds.exactCenterX(); y = bounds.exactCenterY();
+            touch(MotionEvent.ACTION_DOWN, down, x, y);
+            released = false;
+            try {
+                boolean changed = false;
+                while (SystemClock.uptimeMillis() - down < 500) {
+                    changed = dictionaryFixture("toolbar-state").getBoolean("autocorrect");
+                    if (changed) break;
+                    SystemClock.sleep(10);
+                }
+                assertTrue("50 ms toolbar hold must fire before the 700 ms letter delay", changed);
+                assertTrue(SystemClock.uptimeMillis() - down < 600);
+                touch(MotionEvent.ACTION_UP, down, x, y); released = true;
+                assertTrue("Long press must not also dispatch a tap", dictionaryFixture("toolbar-state").getBoolean("autocorrect"));
+            } finally { if (!released) touch(MotionEvent.ACTION_CANCEL, down, x, y); }
+        } finally { Configurator.getInstance().setWaitForIdleTimeout(oldIdle); }
+        evidence("23-independent-longpress-delays");
+
+        String enter = keyboardString("label_done_key");
+        String emoji = keyboardString("spoken_description_emoji");
+        String clipboard = keyboardString("spoken_description_mode_clipboard");
+        for (boolean enabled : new boolean[]{false, true}) {
+            if (enabled) scenario("enter-clipboard-default");
+            Rect bounds = key(enter).getVisibleBounds();
+            long down = SystemClock.uptimeMillis();
+            float x = bounds.exactCenterX(), y = bounds.exactCenterY();
+            touch(MotionEvent.ACTION_DOWN, down, x, y);
+            try {
+                assertNotNull("Enter must retain its emoji popup", device.wait(
+                        Until.findObject(By.pkg(target).clazz("helium314.keyboard.keyboard.Key").desc(emoji)), TIMEOUT));
+                assertEquals("Enter clipboard shortcut setting", enabled, device.hasObject(
+                        By.pkg(target).clazz("helium314.keyboard.keyboard.Key").desc(clipboard)));
+                evidence(enabled ? "25-enter-clipboard-default" : "24-enter-no-clipboard");
+            } finally { touch(MotionEvent.ACTION_CANCEL, down, x, y); }
+        }
+        step("PASS #2968/#2511/#2596: actual independent hold delays and optional Enter clipboard shortcut");
     }
 
     @Test public void popupModifierLocksRemainActive() throws Exception {

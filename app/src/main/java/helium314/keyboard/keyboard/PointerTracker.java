@@ -1316,6 +1316,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
     private int getLongPressTimeout(int code) {
         int longpressTimeout = Settings.getValues().mKeyLongpressTimeout;
+        if (code == Constants.CODE_PERIOD && Settings.getValues().mPeriodLongpressTimeout > 0)
+            longpressTimeout = Settings.getValues().mPeriodLongpressTimeout;
         return switch (code) {
             case Constants.CODE_SPACE, KeyCode.SHIFT, KeyCode.SYMBOL_ALPHA
                 // We use slightly longer timeout for space, shift-lock, and the numpad long-press.

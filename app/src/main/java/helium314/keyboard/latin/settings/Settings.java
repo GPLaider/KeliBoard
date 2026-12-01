@@ -134,6 +134,9 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_VIBRATION_DURATION_SETTINGS = "vibration_duration_settings";
     public static final String PREF_KEYPRESS_SOUND_VOLUME = "keypress_sound_volume";
     public static final String PREF_KEY_LONGPRESS_TIMEOUT = "key_longpress_timeout";
+    public static final String PREF_PERIOD_LONGPRESS_TIMEOUT = "period_longpress_timeout";
+    public static final String PREF_TOOLBAR_LONGPRESS_TIMEOUT = "toolbar_longpress_timeout";
+    public static final String PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD = "long_press_enter_for_clipboard";
     public static final String PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY = "enable_emoji_alt_physical_key";
     public static final String PREF_GESTURE_PREVIEW_TRAIL = "gesture_preview_trail";
     public static final String PREF_GESTURE_FLOATING_PREVIEW_TEXT = "gesture_floating_preview_text";

@@ -126,6 +126,30 @@ class ParserTest {
         assertTrue("ǎ" !in normal.getPopupKeys("a").orEmpty())
     }
 
+    @Test fun enterClipboardPopupCanBeDisabledWithoutRemovingOtherActions() {
+        val preferences = latinIME.prefs()
+        val key = "long_press_enter_for_clipboard"
+        val original = preferences.all[key] as Boolean?
+        fun popups(enabled: Boolean, options: Int): List<Int> {
+            preferences.edit().putBoolean(key, enabled).commit()
+            Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+            val editor = EditorInfo().apply { imeOptions = options }
+            val (keyboard, _) = buildKeyboard(editor, SettingsSubtype.fallbackSubtype.toAdditionalSubtype(), KeyboardElement.ALPHABET)
+            return keyboard.sortedKeys.first { it.code == Constants.CODE_ENTER }.popupKeys.orEmpty().map { it.mCode }
+        }
+        try {
+            for (options in listOf(0, EditorInfo.IME_FLAG_NAVIGATE_NEXT,
+                    EditorInfo.IME_FLAG_NAVIGATE_NEXT or EditorInfo.IME_FLAG_NAVIGATE_PREVIOUS)) {
+                val originalPopups = popups(true, options)
+                assertTrue(KeyCode.CLIPBOARD in originalPopups)
+                assertEquals(originalPopups.filterNot { it == KeyCode.CLIPBOARD }, popups(false, options))
+            }
+        } finally {
+            preferences.edit().apply { if (original == null) remove(key) else putBoolean(key, original) }.commit()
+            Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+        }
+    }
+
     @Test fun simpleParser() {
         val layoutStrings = listOf(
 """

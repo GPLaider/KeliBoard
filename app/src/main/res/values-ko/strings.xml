@@ -148,6 +148,10 @@
     <string name="abbreviation_unit_days">%s일</string>
     <string name="language_switch">언어 전환</string>
     <string name="hide_keyboard">키보드 숨기기</string>
+    <string name="period_longpress_timeout">마침표 키 길게 누르기 지연</string>
+    <string name="toolbar_longpress_timeout">도구모음 길게 누르기 지연</string>
+    <string name="same_as_letter_keys">글자 키와 동일</string>
+    <string name="long_press_enter_for_clipboard">Enter 키의 클립보드 바로가기</string>
     <string name="about_community_links">커뮤니티 링크</string>
     <string name="about_community_links_description">테마, 배열 편집기, 토론 등</string>
     <string name="about_github_link">GitHub에서 보기</string>

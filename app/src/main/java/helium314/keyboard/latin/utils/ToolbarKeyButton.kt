@@ -30,7 +30,9 @@ class ToolbarKeyButton(context: Context) : ImageButton(context, null, R.attr.sug
                 isPressed = true
                 drawableHotspotChanged(event.x, event.y)
                 if (isLongClickable) {
-                    val timeout = context.prefs().getInt(
+                    val prefs = context.prefs()
+                    val configured = prefs.getInt(Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT, Defaults.PREF_TOOLBAR_LONGPRESS_TIMEOUT)
+                    val timeout = if (configured > 0) configured else prefs.getInt(
                         Settings.PREF_KEY_LONGPRESS_TIMEOUT, Defaults.PREF_KEY_LONGPRESS_TIMEOUT)
                     postDelayed(longPress, timeout.toLong())
                 }

@@ -115,6 +115,8 @@ public class SettingsValues {
     public final int mGestureTrailFadeoutDuration;
     public final boolean mSlidingKeyInputPreviewEnabled;
     public final int mKeyLongpressTimeout;
+    public final int mPeriodLongpressTimeout;
+    public final boolean mLongPressEnterForClipboard;
     public final boolean mEnableEmojiAltPhysicalKey;
     public final boolean mIsSplitKeyboardEnabled;
     public final float mSplitKeyboardSpacerRelativeWidth;
@@ -252,6 +254,8 @@ public class SettingsValues {
 
         // Compute other readable settings
         mKeyLongpressTimeout = prefs.getInt(Settings.PREF_KEY_LONGPRESS_TIMEOUT, Defaults.PREF_KEY_LONGPRESS_TIMEOUT);
+        mPeriodLongpressTimeout = prefs.getInt(Settings.PREF_PERIOD_LONGPRESS_TIMEOUT, Defaults.PREF_PERIOD_LONGPRESS_TIMEOUT);
+        mLongPressEnterForClipboard = prefs.getBoolean(Settings.PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD, Defaults.PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD);
         mKeypressVibrationDuration = prefs.getInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, Defaults.PREF_VIBRATION_DURATION_SETTINGS);
         mKeypressSoundVolume = prefs.getFloat(Settings.PREF_KEYPRESS_SOUND_VOLUME, Defaults.PREF_KEYPRESS_SOUND_VOLUME);
         mEnableEmojiAltPhysicalKey = prefs.getBoolean(Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY, Defaults.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY);
