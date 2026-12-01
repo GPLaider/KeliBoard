@@ -24,6 +24,7 @@ class RegressionSetupActivity : Activity() {
         check(packageName.endsWith(".smoke"))
         val scenario = intent.getStringExtra("scenario")
         val settingsSubtype = when (scenario) {
+            "long-shortcuts" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
                 .withLayout(LayoutType.MAIN, "azerbaijani")
             "unicode-popup", "modifier-popups" -> {

@@ -229,6 +229,15 @@ def main():
                 except Exception as error:
                     result["cleanup_errors"].append("Could not release Android CLI UI automation: " + str(error))
             # Restore each setting independently, even if another restoration fails.
+            if instrumentation_started and ".ImeRegressionTest" in args.test_class:
+                try:
+                    cleanup = shell("content", "call", "--uri", f"content://{KEYBOARD}.regressiondictionary",
+                                    "--method", "cleanup")
+                    if "removed=" not in cleanup:
+                        raise RuntimeError("Could not verify cleanup of the fixed dictionary fixture")
+                    result["fixture_dictionary_cleanup"] = cleanup
+                except Exception as error:
+                    result["cleanup_errors"].append(str(error))
             user = snapshot["user"]
             restore_commands = [("am", "force-stop", "--user", user, FIXTURE)]
             original = snapshot["default_input_method"]

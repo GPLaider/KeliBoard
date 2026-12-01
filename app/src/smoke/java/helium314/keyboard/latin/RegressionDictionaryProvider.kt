@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
+import android.net.Uri
+import android.os.Binder
+import android.os.Bundle
+import android.provider.UserDictionary.Words
+import androidx.core.content.edit
+
+/** Fixed test data only. Android 16 restricts the system provider to enabled IME UIDs. */
+class RegressionDictionaryProvider : ContentProvider() {
+    override fun onCreate() = true
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
+        val ctx = checkNotNull(context)
+        check(ctx.packageName.endsWith(".smoke"))
+        val identity = Binder.clearCallingIdentity()
+        try {
+            val prefs = ctx.getSharedPreferences("regression-provider", 0)
+            fun cleanup(): Int {
+                val saved = prefs.getString("inserted-row", null) ?: return 0
+                val uri = Uri.parse(saved)
+                check(uri.authority == Words.CONTENT_URI.authority && uri.lastPathSegment?.toLongOrNull() != null)
+                val removed = ctx.contentResolver.delete(uri, "${Words.WORD}=? AND ${Words.SHORTCUT}=?",
+                    arrayOf(PHRASE, SHORTCUT))
+                prefs.edit(commit = true) { remove("inserted-row") }
+                return removed
+            }
+            return when (method) {
+                "seed-long-shortcut" -> {
+                    cleanup()
+                    val values = ContentValues().apply {
+                        put(Words.WORD, PHRASE)
+                        put(Words.SHORTCUT, SHORTCUT)
+                        put(Words.LOCALE, "en_US")
+                        put(Words.FREQUENCY, 250)
+                    }
+                    val uri = checkNotNull(ctx.contentResolver.insert(Words.CONTENT_URI, values))
+                    prefs.edit(commit = true) { putString("inserted-row", uri.toString()) }
+                    Bundle().apply { putString("row", uri.toString()) }
+                }
+                "cleanup" -> Bundle().apply { putInt("removed", cleanup()) }
+                else -> error("Unknown fixed dictionary fixture: $method")
+            }
+        } finally {
+            Binder.restoreCallingIdentity(identity)
+        }
+    }
+
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
+
+    companion object {
+        private const val PHRASE = "KeliBoard regression phrase with more than forty-eight characters.\nSecond line."
+        private const val SHORTCUT = "qzxqzx"
+    }
+}

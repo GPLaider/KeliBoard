@@ -5,6 +5,7 @@ import static org.junit.Assert.*;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.graphics.Rect;
@@ -136,6 +137,32 @@ public final class ImeRegressionTest {
             text("üöğıəçş");
             evidence("12-azerbaijani");
             step("PASS #2957: all missing Azerbaijani letters are available as primary keys");
+    }
+
+    @Test public void longPersonalDictionaryShortcutPreservesTheEntirePhrase() throws Exception {
+        String phrase = "KeliBoard regression phrase with more than forty-eight characters.\nSecond line.";
+        String shortcut = "qzxqzx";
+        Uri fixtureProvider = Uri.parse("content://" + target + ".regressiondictionary");
+        Bundle seeded = context.getContentResolver().call(fixtureProvider, "seed-long-shortcut", null, null);
+        assertNotNull("Test dictionary entry was not inserted", seeded);
+        try {
+            scenario("long-shortcuts");
+            for (char letter : shortcut.toCharArray()) key(String.valueOf(letter)).click();
+            // The strip visually ellipsizes long phrases but keeps the complete accessible label.
+            UiObject2 suggestion = device.wait(Until.findObject(By.pkg(target).desc(phrase)), TIMEOUT);
+            assertNotNull("Long personal dictionary phrase must be suggested", suggestion);
+            suggestion.click();
+            assertTrue(device.wait(Until.hasObject(By.res(FIXTURE, "smoke_editor")
+                    .textStartsWith("KeliBoard regression phrase")), TIMEOUT));
+            // A single-line field flattens newlines in accessibility text. Check its actual buffer.
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                    assertEquals(phrase, EditorActivity.currentEditor.getText().toString()));
+            evidence("15-long-personal-shortcut");
+            step("PASS #1673: actual provider shortcut expands beyond 48 characters, preserving newline");
+        } finally {
+            assertEquals("Remove only the fixture's dictionary row", 1,
+                    context.getContentResolver().call(fixtureProvider, "cleanup", null, null).getInt("removed"));
+        }
     }
 
     @Test public void popupModifierLocksRemainActive() throws Exception {

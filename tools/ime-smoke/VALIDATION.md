@@ -206,3 +206,22 @@ The device alert backlog was acknowledged through its visible dismiss buttons
 (A063: 91, A142: 18); alert settings and history were not modified. Existing
 production/`.debug` application data was preserved. Disposable smoke packages
 are removed in the runner's cleanup on success and failure.
+
+### Long personal dictionary phrases (#1673)
+
+The old `UserBinaryDictionary` from `d345318a`, rebuilt with the fixed smoke
+provider fixture, failed on both phones: no suggestion for the 77-character
+test phrase (`long-shortcut-<serial>-native-baseline/`). The Java-side exact
+shortcut overlay passes on both: `long-shortcut-<serial>-buffer-final/`.
+The actual editor buffer matches the entire phrase including its newline;
+the accessibility representation flattens that newline in the single-line
+fixture. Six focused unit tests cover the 48/49-codepoint boundary, supplementary
+characters, duplicates, locale casing, invalid entries and missing shortcut
+columns. Native dictionary and external glide-library limits remain unchanged.
+
+Android 16 permits only enabled IME/spell-checker UIDs to access the system
+user dictionary. A smoke-only provider inserts one fixed phrase and tracks its
+exact row URI. The test deletes that row in `finally`; the host runner also
+calls its fixed cleanup method before removing packages, and records the
+receipt. It exposes no arbitrary query or word-writing interface. Both passing
+runs report empty cleanup and diagnostic error lists.
