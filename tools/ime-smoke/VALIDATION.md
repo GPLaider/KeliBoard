@@ -1,5 +1,56 @@
 # IME smoke validation
 
+## Current broad upstream batch - 2026-12-02 (Asia/Seoul)
+
+Branch: `work/upstream-issues-batch-20261201`. Product changes through
+`9b4ac536`; device-observation follow-up `8be2dc8f`. **28 issue requests are
+implemented and verified**, including duplicate requests sharing a change.
+The previous #2969 change is reverified separately. #1714 has related restore
+improvements but its original Samsung archive is unavailable, so it is excluded
+from the fully fixed count. Earlier baseline fixes are also excluded.
+
+Evidence root: `build/upstream-batch-20261201/`. `per-issue-results.json`
+contains the issue/commit/proof mapping and explicit deferred cases;
+`baseline-triage.json` retains the existing-fix audit. All original raw evidence,
+including failed diagnostic runs, is retained locally.
+
+- Full unit suite: **359 tests, zero failures/errors**, XML archive
+  `cumulative-options-unit.zip`; build log `cumulative-options-device-build.log`.
+- A063: **14 regression methods PASS**, `final-async-regression-b49e1c7e/`.
+  The final dialog/editor synchronization follow-up also passes the two affected
+  methods in `synchronized-actions-b49e1c7e/`.
+- A142: **14 regression methods PASS**,
+  `final-synchronized-regression-000501423003390/`.
+- Original input/settings/multilingual smoke: **PASS on both phones**,
+  `final-original-smoke-<serial>/`.
+- All passing runners restore the original IME, subtype, enabled list and
+  hardware-keyboard preference, remove disposable packages, and report empty
+  cleanup/diagnostic error lists. Existing production and `.debug` apps remain.
+
+Earlier A142 full runs exposed two premature fixture snapshots: an immediate
+key-event read saw only one asynchronous IME-to-editor delivery, and a clipboard
+state read preceded AlertDialog's queued positive callback. Tests now await the
+two editor events and actual dialog dismissal while retaining their exact
+count, modifier, pinned-data and clipboard assertions. Failure evidence remains
+in `final-regression-000501423003390/` and
+`final-async-regression-000501423003390/`. This follow-up changes test observation,
+not product code.
+
+The minified ARM64 `.debug` APK builds, verifies its signature, and excludes the
+smoke-only setup activity/provider. SHA-256:
+`98c457b2e3f8a574332928b0fd144a8ea73ef9bc67cdea1aa86d70d39f01fbef`.
+See `delivery.json` and `final-debug-manifest.txt`. Physical runtime tests use
+the separate unminified `.smoke` APK; `.debug` was not installed over user data.
+Older Android versions, the original landscape tablet and external glide
+libraries were not exercised by this batch.
+
+Completed obsolete Robolectric extraction directories were removed using
+`Safe-Cleanup.ps1`. Receipts: `cleanup-plan.json`, `cleanup-receipt.json`.
+Deleted file lengths total 431,620,077 bytes; observed Windows D: free-space
+increase was **432,271,360 bytes** during device log capture. Current APKs,
+signing material and original logs/screenshots remain available.
+
+
 ## Multilingual typing — 2026-12-01 (Asia/Seoul)
 
 Base: `93bebce6ed52b844ed71ddcf07e270ef7afe27d6`, plus the fix for
