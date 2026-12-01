@@ -99,6 +99,11 @@ public class SettingsValues {
     public final boolean mOneHandedModeEnabled;
     public final int mOneHandedModeGravity;
     public final float mOneHandedModeScale;
+    public final boolean mVibrateOnRepeat;
+    public final boolean mSimpleSymbolsKey;
+    public final float mSuggestionFontScale;
+    public final float mSuggestionHeightScale;
+    public final float mToolbarSidePadding;
     public final float mHorizontalKeyGapScale;
     public final float mVerticalKeyGapScale;
     public final float mTopPaddingScale;
@@ -318,6 +323,11 @@ public class SettingsValues {
         mUseContactsDictionary = SettingsValues.readUseContactsEnabled(prefs, context);
         mUseAppsDictionary = prefs.getBoolean(Settings.PREF_USE_APPS, Defaults.PREF_USE_APPS);
         mCustomNavBarColor = prefs.getBoolean(Settings.PREF_NAVBAR_COLOR, Defaults.PREF_NAVBAR_COLOR);
+        mVibrateOnRepeat = prefs.getBoolean(Settings.PREF_VIBRATE_ON_REPEAT, Defaults.PREF_VIBRATE_ON_REPEAT);
+        mSimpleSymbolsKey = prefs.getBoolean(Settings.PREF_SIMPLE_SYMBOLS_KEY, Defaults.PREF_SIMPLE_SYMBOLS_KEY);
+        mSuggestionFontScale = Math.max(0.75f, Math.min(1.5f, prefs.getFloat(Settings.PREF_SUGGESTION_FONT_SCALE, Defaults.PREF_SUGGESTION_FONT_SCALE)));
+        mSuggestionHeightScale = Math.max(0.75f, Math.min(2f, prefs.getFloat(Settings.PREF_SUGGESTION_HEIGHT_SCALE, Defaults.PREF_SUGGESTION_HEIGHT_SCALE)));
+        mToolbarSidePadding = Math.max(0f, Math.min(0.15f, prefs.getFloat(Settings.PREF_TOOLBAR_SIDE_PADDING, Defaults.PREF_TOOLBAR_SIDE_PADDING)));
         mHorizontalKeyGapScale = Settings.readHorizontalKeyGapScale(prefs, isLandscape, isFolded);
         mVerticalKeyGapScale = Settings.readVerticalKeyGapScale(prefs, isLandscape, isFolded);
         mTopPaddingScale = Settings.readTopPaddingScale(prefs, isLandscape, isFolded);

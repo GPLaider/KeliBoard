@@ -158,6 +158,68 @@ class RegressionDictionaryProvider : ContentProvider() {
                         putBoolean("drawableActivated", button?.drawable?.state?.contains(android.R.attr.state_activated) == true)
                     }
                 }
+                "strip-style" -> onMain {
+                    val view = checkNotNull(KeyboardSwitcher.getInstance().mainKeyboardView?.rootView)
+                        .findViewById<helium314.keyboard.latin.suggestions.SuggestionStripView>(R.id.suggestion_strip_view)
+                    val field = view.javaClass.getDeclaredField("wordViews").apply { isAccessible = true }
+                    val words = field.get(view) as List<*>
+                    Bundle().apply {
+                        putFloat("textSize", (words.first() as android.widget.TextView).textSize)
+                        putInt("height", view.height)
+                        putInt("padding", view.paddingLeft)
+                    }
+                }
+                "symbols-label" -> onMain {
+                    Bundle().apply { putString("label", KeyboardSwitcher.getInstance().mainKeyboardView?.keyboard
+                        ?.getKey(helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.SYMBOL_ALPHA)?.label.toString()) }
+                }
+                "check-clipboard-entry-limit" -> onMain {
+                    val dao = checkNotNull(ClipboardDao.getInstance(ctx))
+                    dao.listener = null
+                    dao.clear()
+                    val original = ctx.prefs().getInt(Settings.PREF_CLIPBOARD_MAX_ENTRIES, 0)
+                    try {
+                        ctx.prefs().edit(commit = true) { putInt(Settings.PREF_CLIPBOARD_MAX_ENTRIES, 3) }
+                        val now = System.currentTimeMillis()
+                        for (i in 1..8) dao.insertNewEntry(now + i, false, "limit $i", null, null, null)
+                        for (i in 1..5) dao.insertNewEntry(now - i, true, "pinned limit $i", null, null, null)
+                        dao.clearOldClips(true)
+                        check(dao.getAll().filter { !it.isPinned }.map { it.text }.toSet() == setOf("limit 6", "limit 7", "limit 8"))
+                        check(dao.getAll().count { it.isPinned } == 5)
+                        Bundle().apply { putBoolean("passed", true) }
+                    } finally { ctx.prefs().edit(commit = true) { putInt(Settings.PREF_CLIPBOARD_MAX_ENTRIES, original) } }
+                }
+                "check-repeat-feedback" -> onMain {
+                    val preferences = ctx.prefs()
+                    val old = preferences.all.toMap()
+                    try {
+                        val feedback = AudioAndHapticFeedbackManager.getInstance()
+                        val counts = mutableListOf<Int>()
+                        for (repeat in listOf(true, false)) {
+                            preferences.edit(commit = true) {
+                                putBoolean(Settings.PREF_VIBRATE_ON, true)
+                                putBoolean(Settings.PREF_VIBRATE_IN_DND_MODE, true)
+                                putBoolean(Settings.PREF_VIBRATE_ON_REPEAT, repeat)
+                                putInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, -1)
+                            }
+                            Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+                            feedback.onSettingsChanged(Settings.getValues())
+                            var count = 0
+                            val probe = object : android.view.View(ctx) {
+                                override fun performHapticFeedback(constant: Int, flags: Int): Boolean { count++; return true }
+                            }
+                            feedback.performHapticFeedback(probe, helium314.keyboard.event.HapticEvent.KEY_PRESS)
+                            feedback.performHapticFeedback(probe, helium314.keyboard.event.HapticEvent.KEY_REPEAT)
+                            counts.add(count)
+                        }
+                        check(counts == listOf(2, 1))
+                        Bundle().apply { putBoolean("passed", true) }
+                    } finally {
+                        helium314.keyboard.settings.preferences.restorePreferenceSnapshot(preferences, old)
+                        Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+                        AudioAndHapticFeedbackManager.getInstance().onSettingsChanged(Settings.getValues())
+                    }
+                }
                 "seed-clear-clipboard" -> onMain {
                     val dao = checkNotNull(ClipboardDao.getInstance(ctx))
                     dao.listener = null

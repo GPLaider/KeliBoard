@@ -1150,6 +1150,31 @@ f""", // no newline at the end
         }
     }
 
+    @Test fun simpleSymbolsLabelPreservesAlphabetLabelAndSwitchCode() {
+        withAppearancePreferences {
+            latinIME.prefs().edit().putBoolean(Settings.PREF_SIMPLE_SYMBOLS_KEY, true).commit()
+            Settings.getInstance().onSharedPreferenceChanged(latinIME.prefs(), null)
+            val alpha = appearanceKeyboard()
+            assertEquals("123", alpha.getKey(KeyCode.SYMBOL_ALPHA)!!.label)
+            val symbols = buildKeyboard(EditorInfo(), SubtypeSettings.getResourceSubtypesForLocale(Locale.US).first(), KeyboardElement.SYMBOLS).first
+            assertEquals("ABC", symbols.getKey(KeyCode.SYMBOL_ALPHA)!!.label)
+        }
+    }
+
+    @Test fun splitSpacerAtSixHundredPercentKeepsPositiveKeyBounds() {
+        withAppearancePreferences {
+            latinIME.prefs().edit().putBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD, true).commit()
+            setAppearanceFloat(Settings.PREF_SPLIT_SPACER_SCALE_PREFIX, 6f)
+            val keyboard = buildKeyboard(EditorInfo(), SubtypeSettings.getResourceSubtypesForLocale(Locale.US).first(),
+                KeyboardElement.ALPHABET, splitLayoutEnabled = true).first
+            assertTrue(keyboard.sortedKeys.all { it.width > 0 && it.height > 0 })
+            assertTrue(keyboard.sortedKeys.all { it.x >= 0 && it.x + it.width <= keyboard.mOccupiedWidth + 1 })
+            val left = keyboard.getKey('t'.code)!!
+            val right = keyboard.getKey('y'.code)!!
+            assertTrue(right.x - left.x - left.width > keyboard.mOccupiedWidth / 3)
+        }
+    }
+
     private fun appearanceKeyboard() = buildKeyboard(EditorInfo(),
         SubtypeSettings.getResourceSubtypesForLocale(Locale.US).first(), KeyboardElement.ALPHABET).first
 
@@ -1178,6 +1203,7 @@ f""", // no newline at the end
         numberRowEnabled: Boolean = false,
         dpadKeyEnabled: Boolean = true,
         secondaryLocales: List<Locale>? = null,
+        splitLayoutEnabled: Boolean = false,
     ): Pair<Keyboard, List<List<KeyParams>>> {
         val layoutParams = KeyboardLayoutSet.Params()
         val editorInfoField = KeyboardLayoutSet.Params::class.java.getDeclaredField("editorInfo").apply { isAccessible = true }
@@ -1190,6 +1216,7 @@ f""", // no newline at the end
         heightField.setInt(layoutParams, 300)
         layoutParams.numberRowEnabled = numberRowEnabled
         layoutParams.dpadKeyEnabled = dpadKeyEnabled
+        layoutParams.isSplitLayoutEnabled = splitLayoutEnabled
 
         val keysInRowsField = KeyboardBuilder::class.java.getDeclaredField("keysInRows").apply { isAccessible = true }
 

@@ -54,6 +54,12 @@ object Defaults {
     const val PREF_CUSTOM_ICON_NAMES = ""
     const val PREF_TOOLBAR_CUSTOM_KEY_CODES = ""
     const val PREF_AUTO_CAP = true
+    const val PREF_VIBRATE_ON_REPEAT = true
+    const val PREF_SIMPLE_SYMBOLS_KEY = false
+    const val PREF_CLIPBOARD_MAX_ENTRIES = 0
+    const val PREF_SUGGESTION_FONT_SCALE = 1f
+    const val PREF_SUGGESTION_HEIGHT_SCALE = 1f
+    const val PREF_TOOLBAR_SIDE_PADDING = 0f
     const val PREF_VIBRATE_ON = false
     const val PREF_VIBRATE_IN_DND_MODE = false
     const val PREF_SOUND_ON = false

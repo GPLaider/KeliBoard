@@ -210,3 +210,5 @@ debug APK workflow still builds `assembleDebug` and uploads the debug APK.
 
 See [VALIDATION.md](VALIDATION.md) for results and execution limits from the
 implementation session.
+
+For larger regression classes, set `--instrumentation-timeout 300`; the default remains 180 seconds.

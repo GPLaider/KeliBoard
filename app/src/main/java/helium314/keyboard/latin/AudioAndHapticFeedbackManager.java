@@ -102,7 +102,8 @@ public final class AudioAndHapticFeedbackManager {
         if (!mSettingsValues.mVibrateOn || (mDoNotDisturb && !mSettingsValues.mVibrateInDndMode)) {
             return;
         }
-        if (hapticEvent == HapticEvent.NO_HAPTICS) {
+        if (hapticEvent == HapticEvent.NO_HAPTICS
+                || (hapticEvent == HapticEvent.KEY_REPEAT && !mSettingsValues.mVibrateOnRepeat)) {
             // Avoid surprises with the handling of HapticFeedbackConstants.NO_HAPTICS
             return;
         }

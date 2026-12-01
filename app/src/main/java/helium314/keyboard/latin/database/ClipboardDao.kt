@@ -22,7 +22,7 @@ import kotlin.collections.joinToString
 
 /** Class providing cached access to the clipboard table */
 // currently we should not need to worry about synchronizing access (though maybe we could addClip in a coroutine, then it might be relevant)
-class ClipboardDao private constructor(private val db: Database) {
+class ClipboardDao private constructor(private val db: Database, private val prefs: SharedPreferences) {
     interface Listener {
         fun onClipInserted(position: Int)
         fun onClipsRemoved(position: Int, count: Int)
@@ -133,6 +133,7 @@ class ClipboardDao private constructor(private val db: Database) {
         cache.add(entry)
         cache.sort()
         listener?.onClipInserted(cache.indexOf(entry))
+        if (listener == null) trimToEntryLimit()
     }
 
     private fun updateTimestampAt(index: Int, timestamp: Long) {
@@ -196,10 +197,18 @@ class ClipboardDao private constructor(private val db: Database) {
         lastClearOldClips = SystemClock.elapsedRealtime()
         val retentionTime = Settings.getValues()?.mClipboardHistoryRetentionTime ?: 121L
         // 121 is the existing backup/preferences value for unlimited retention.
-        if (retentionTime == 121L || retentionTime <= 0) return
-        val minTime = System.currentTimeMillis() - retentionTime * 60 * 1000L
-        val toRemove = cache.filter { it.timeStamp < minTime && !it.isPinned }
-        delete(toRemove)
+        if (retentionTime != 121L && retentionTime > 0) {
+            val minTime = System.currentTimeMillis() - retentionTime * 60 * 1000L
+            delete(cache.filter { it.timeStamp < minTime && !it.isPinned })
+        }
+        trimToEntryLimit()
+    }
+
+    private fun trimToEntryLimit() {
+        val limit = prefs.getInt(Settings.PREF_CLIPBOARD_MAX_ENTRIES, Defaults.PREF_CLIPBOARD_MAX_ENTRIES)
+        if (limit <= 0) return
+        // Pinning and display sort order never consume the unpinned quota.
+        delete(cache.filter { !it.isPinned }.sortedByDescending { it.timeStamp }.drop(limit))
     }
 
     fun clearNonPinned() {
@@ -278,7 +287,7 @@ class ClipboardDao private constructor(private val db: Database) {
         fun getInstance(context: Context): ClipboardDao? {
             if (instance == null)
                 try {
-                    instance = ClipboardDao(Database.getInstance(context))
+                    instance = ClipboardDao(Database.getInstance(context), context.prefs())
                     clipFilesDir = File(context.filesDir, "clipboard")
                     clipFilesDir.mkdirs()
                     instance?.cleanupFiles(context.prefs())

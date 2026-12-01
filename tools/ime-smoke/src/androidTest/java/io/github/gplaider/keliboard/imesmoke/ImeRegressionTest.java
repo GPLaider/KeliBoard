@@ -263,6 +263,65 @@ public final class ImeRegressionTest {
         step("PASS #2779/#1782/#2951: language switch, hide and autocorrect toolbar actions");
     }
 
+    @Test public void suggestionSizingAndToolbarPaddingWorkOnRealViews() throws Exception {
+        scenario("appearance-default"); key("q").click(); text("q");
+        Bundle original = dictionaryFixture("strip-style");
+        assertTrue(original.getFloat("textSize") > 0); assertTrue(original.getInt("height") > 0);
+        scenario("option-scaled"); key("q").click(); text("q");
+        Bundle scaled = dictionaryFixture("strip-style");
+        assertEquals(original.getFloat("textSize") * 1.5f, scaled.getFloat("textSize"), 0.1f);
+        assertEquals(original.getInt("height") * 2, scaled.getInt("height"));
+        evidence("37-scaled-suggestion-strip");
+        scenario("option-toolbar-padding"); key("q").click(); text("q");
+        Rect strip = device.findObject(By.res(target, "suggestion_strip_view")).getVisibleBounds();
+        Rect arrow = device.findObject(By.res(target, "suggestions_strip_toolbar_key")).getVisibleBounds();
+        assertTrue(arrow.left - strip.left >= strip.width() * 0.09f);
+        assertTrue(dictionaryFixture("strip-style").getInt("padding") > 0);
+        device.findObject(By.res(target, "suggestions_strip_toolbar_key")).click();
+        toolbarKey("clipboard").click();
+        assertNotNull(toolbarKey("clear_clipboard"));
+        evidence("38-toolbar-padding");
+        step("PASS #2878/#2615/#1654: actual suggestion text and strip sizing, inset toolbar arrow and clipboard touch");
+    }
+
+    @Test public void simpleSymbolsSplitSpacingAndTabSwipeWork() throws Exception {
+        scenario("option-symbols");
+        assertEquals("123", dictionaryFixture("symbols-label").getString("label"));
+        key(keyboardString("spoken_description_to_symbol")).click();
+        assertEquals("ABC", dictionaryFixture("symbols-label").getString("label"));
+        key(keyboardString("spoken_description_to_alpha")).click(); key("q").click(); text("q");
+        evidence("39-simple-symbols-key");
+        scenario("appearance-split");
+        Rect left = key("t").getVisibleBounds(); Rect right = key("y").getVisibleBounds();
+        Rect view = device.findObject(By.res(target, "keyboard_view")).getVisibleBounds();
+        assertTrue(right.left - left.right > view.width() / 3);
+        key("q").click(); key("p").click(); text("qp");
+        evidence("40-split-six-hundred-percent");
+        scenario("option-tab");
+        Rect space = key(keyboardString("spoken_description_space")).getVisibleBounds();
+        int x = space.centerX(), y = space.centerY();
+        assertTrue(device.swipe(x, y, x, y - space.height() * 2, 25));
+        device.waitForIdle();
+        final int[] tabs = {0};
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            for (KeyEvent event : EditorActivity.keyDownEvents)
+                if (event.getKeyCode() == KeyEvent.KEYCODE_TAB) tabs[0]++;
+        });
+        assertEquals("One vertical gesture sends exactly one Tab", 1, tabs[0]);
+        evidence("41-tab-space-swipe");
+        step("PASS #2559/#2486/#2750: dynamic symbols/letters labels, broad split gap, one-shot actual Tab key event");
+    }
+
+    @Test public void clipboardEntryLimitAndRepeatFeedbackOptionsWork() throws Exception {
+        scenario("option-repeat");
+        assertTrue(dictionaryFixture("check-repeat-feedback").getBoolean("passed"));
+        assertTrue(dictionaryFixture("check-clipboard-entry-limit").getBoolean("passed"));
+        for (int i = 0; i < 6; i++) key("q").click(); text("qqqqqq");
+        key(keyboardString("spoken_description_delete")).longClick(); text("");
+        evidence("42-repeat-delete-options");
+        step("PASS #2419/#2684: production SQLite quota retains newest unpinned and all pinned; feedback dispatch toggle and actual hold-delete");
+    }
+
     @Test public void independentKeyGapsAndPaddingRemainTouchable() throws Exception {
         scenario("appearance-default");
         Rect originalKey = key("q").getVisibleBounds();

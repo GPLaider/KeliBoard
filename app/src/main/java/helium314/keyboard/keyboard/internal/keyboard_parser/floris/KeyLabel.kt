@@ -94,7 +94,7 @@ object KeyLabel {
     fun keyLabelToActualLabel(label: String, params: KeyboardParams): String {
         val newLabel = when (label) {
             SYMBOL_ALPHA -> if (params.mId.element.isAlphabet) {
-                params.mLocaleKeyboardInfos.labelSymbol
+                if (Settings.getValues().mSimpleSymbolsKey) "123" else params.mLocaleKeyboardInfos.labelSymbol
             } else {
                 params.mLocaleKeyboardInfos.labelAlphabet
             }

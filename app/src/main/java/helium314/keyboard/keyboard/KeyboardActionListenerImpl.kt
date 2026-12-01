@@ -218,6 +218,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             toggleLayout(LayoutDirective.Utility.DPAD, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
             true
         }
+        KeyboardActionListener.SwipeAction.TAB -> {
+            onCodeInput(KeyCode.TAB, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+            true
+        }
         KeyboardActionListener.SwipeAction.HIDE_KEYBOARD -> {
             latinIME.requestHideSelf(0)
             true

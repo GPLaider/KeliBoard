@@ -86,6 +86,9 @@ fun AppearanceScreen(
         Settings.PREF_BOTTOM_ROW_SCALE_PREFIX,
         Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX,
         Settings.PREF_SIDE_PADDING_SCALE_PREFIX,
+        Settings.PREF_SUGGESTION_FONT_SCALE,
+        Settings.PREF_SUGGESTION_HEIGHT_SCALE,
+        Settings.PREF_TOOLBAR_SIDE_PADDING,
         Settings.PREF_SPACE_BAR_TEXT,
         SettingsWithoutKey.CUSTOM_FONT,
         Settings.PREF_FONT_SCALE,
@@ -249,7 +252,7 @@ fun createAppearanceSettings(context: Context) = listOf(
             baseKey = setting.key,
             dimensions = listOf(stringResource(R.string.landscape), stringResource(R.string.folded)),
             defaults = Defaults.PREF_SPLIT_SPACER_SCALE,
-            range = 0.5f..2f,
+            range = 0.5f..6f,
             description = { "${(100 * it).toInt()}%" }
         ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
@@ -321,6 +324,18 @@ fun createAppearanceSettings(context: Context) = listOf(
             description = { "${(100 * it).toInt()}%" }
         ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
+    *listOf(
+        Triple(Settings.PREF_SUGGESTION_FONT_SCALE, R.string.prefs_suggestion_font_scale, 0.75f..1.5f),
+        Triple(Settings.PREF_SUGGESTION_HEIGHT_SCALE, R.string.prefs_suggestion_height_scale, 0.75f..2f),
+        Triple(Settings.PREF_TOOLBAR_SIDE_PADDING, R.string.prefs_toolbar_side_padding, 0f..0.15f),
+    ).map { (key, title, range) ->
+        Setting(context, key, title) { setting ->
+            SliderPreference(name = setting.title, key = key,
+                default = if (key == Settings.PREF_TOOLBAR_SIDE_PADDING) 0f else 1f,
+                range = range, description = { "${(100 * it).toInt()}%" }
+            ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+        }
+    }.toTypedArray(),
     Setting(context, Settings.PREF_SPACE_BAR_TEXT, R.string.prefs_space_bar_text) {
         TextInputPreference(it, Defaults.PREF_SPACE_BAR_TEXT)
     },

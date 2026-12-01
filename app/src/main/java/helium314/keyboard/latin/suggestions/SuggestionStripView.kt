@@ -95,6 +95,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         colors.setBackground(this, ColorType.STRIP_BACKGROUND)
         repeat(SuggestedWords.MAX_SUGGESTIONS) {
             val word = TextView(context, null, R.attr.suggestionWordStyle)
+            word.setTextSize(TypedValue.COMPLEX_UNIT_PX, word.textSize * Settings.getValues().mSuggestionFontScale)
             word.contentDescription = resources.getString(R.string.spoken_empty_suggestion)
             word.setOnClickListener(this)
             word.setOnLongClickListener(this)
@@ -313,6 +314,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        val sidePadding = (w * Settings.getValues().mToolbarSidePadding).toInt()
+        if (paddingLeft != sidePadding || paddingRight != sidePadding)
+            setPadding(sidePadding, paddingTop, sidePadding, paddingBottom)
         // Called by the framework when the size is known. Show the important notice if applicable.
         // This may be overridden by showing suggestions later, if applicable.
     }

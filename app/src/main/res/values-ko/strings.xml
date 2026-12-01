@@ -708,4 +708,11 @@
     <string name="prefs_vertical_key_gap_scale">세로 키 간격 배율</string>
     <string name="prefs_top_padding_scale">키 위쪽 추가 여백</string>
     <string name="clear_clipboard_confirmation">고정하지 않은 기록과 현재 클립보드를 지우시겠습니까? 고정된 항목은 유지됩니다.</string>
+    <string name="prefs_vibrate_on_repeat">반복 키 입력 시 진동</string>
+    <string name="prefs_simple_symbols_key">기호 키에 123 표시</string>
+    <string name="prefs_clipboard_max_entries">고정하지 않은 클립보드 항목 수 제한</string>
+    <string name="space_swipe_tab_entry">Tab 키</string>
+    <string name="prefs_suggestion_font_scale">추천 단어 글자 크기</string>
+    <string name="prefs_suggestion_height_scale">추천줄과 도구모음 높이</string>
+    <string name="prefs_toolbar_side_padding">도구모음 좌우 여백</string>
 </resources>

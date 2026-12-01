@@ -1336,4 +1336,11 @@ New dictionary:
     <string name="prefs_vertical_key_gap_scale">Vertical key gap scale</string>
     <string name="prefs_top_padding_scale">Extra space above keys</string>
     <string name="clear_clipboard_confirmation">Clear unpinned history and the current clipboard? Pinned entries will be kept.</string>
+    <string name="prefs_vibrate_on_repeat">Vibrate on repeated keys</string>
+    <string name="prefs_simple_symbols_key">Use 123 on the symbols key</string>
+    <string name="prefs_clipboard_max_entries">Maximum unpinned clipboard entries</string>
+    <string name="space_swipe_tab_entry">Tab key</string>
+    <string name="prefs_suggestion_font_scale">Suggestion text size</string>
+    <string name="prefs_suggestion_height_scale">Suggestion and toolbar height</string>
+    <string name="prefs_toolbar_side_padding">Toolbar side padding</string>
 </resources>

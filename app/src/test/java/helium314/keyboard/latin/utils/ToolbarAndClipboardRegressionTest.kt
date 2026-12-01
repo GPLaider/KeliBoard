@@ -120,4 +120,38 @@ class ToolbarAndClipboardRegressionTest {
         assertTrue(clipboardRetentionValues.containsAll(listOf(1, 120, 720, 1440, 10080, 43200, 121)))
         assertEquals(121, clipboardRetentionValues.last())
     }
+    @Test fun entryLimitKeepsNewestUnpinnedAndAllPinnedWithUnlimitedTime() {
+        val dao = ClipboardDao.getInstance(activity)!!
+        prefs.edit().putInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 121)
+            .putInt(Settings.PREF_CLIPBOARD_MAX_ENTRIES, 3).commit()
+        Settings.getInstance().onSharedPreferenceChanged(prefs, null)
+        val now = System.currentTimeMillis()
+        for (i in 1..8) dao.insertNewEntry(now + i, false, "entry $i", null, null, null)
+        for (i in 1..5) dao.insertNewEntry(now - i, true, "pinned $i", null, null, null)
+        dao.clearOldClips(true)
+        assertEquals(setOf("entry 6", "entry 7", "entry 8"), dao.getAll().filter { !it.isPinned }.map { it.text }.toSet())
+        assertEquals(5, dao.getAll().count { it.isPinned })
+        prefs.edit().putInt(Settings.PREF_CLIPBOARD_MAX_ENTRIES, 0).commit()
+        for (i in 9..14) dao.insertNewEntry(now + i, false, "entry $i", null, null, null)
+        assertEquals(9, dao.getAll().count { !it.isPinned })
+    }
+
+    @Test fun entryLimitWaitsUntilClipboardClosesBeforeRemovingVisibleRows() {
+        val dao = ClipboardDao.getInstance(activity)!!
+        prefs.edit().putInt(Settings.PREF_CLIPBOARD_MAX_ENTRIES, 1).commit()
+        val events = mutableListOf<Int>()
+        dao.listener = object : ClipboardDao.Listener {
+            override fun onClipInserted(position: Int) { events.add(position) }
+            override fun onClipsRemoved(position: Int, count: Int) { }
+            override fun onClipMoved(oldPosition: Int, newPosition: Int) { }
+        }
+        for (i in 1..3) dao.insertNewEntry(System.currentTimeMillis() + i, false, "entry $i", null, null, null)
+        dao.clearOldClips(true)
+        assertEquals(3, dao.count())
+        assertEquals(3, events.size)
+        dao.listener = null
+        dao.clearOldClips(true)
+        assertEquals(listOf("entry 3"), dao.getAll().map { it.text })
+    }
+
 }

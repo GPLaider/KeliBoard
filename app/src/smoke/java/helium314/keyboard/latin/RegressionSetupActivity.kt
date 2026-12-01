@@ -33,6 +33,7 @@ class RegressionSetupActivity : Activity() {
         val settingsSubtype = when (scenario) {
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
+            "option-scaled", "option-toolbar-padding", "option-symbols", "option-tab", "option-repeat", "appearance-split",
             "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "clipboard-clear",
             "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default" ->
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
@@ -89,6 +90,27 @@ class RegressionSetupActivity : Activity() {
                 if (prefix != null) putFloat(helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(prefix, 0, 2),
                     when (scenario) { "appearance-top" -> 1f; "appearance-bottom" -> 10f; else -> 2f })
             }
+            remove(Settings.PREF_SUGGESTION_FONT_SCALE)
+            remove(Settings.PREF_SUGGESTION_HEIGHT_SCALE)
+            remove(Settings.PREF_TOOLBAR_SIDE_PADDING)
+            remove(Settings.PREF_SIMPLE_SYMBOLS_KEY)
+            remove(Settings.PREF_SPACE_VERTICAL_SWIPE)
+            remove(Settings.PREF_VIBRATE_ON_REPEAT)
+            remove(Settings.PREF_VIBRATE_ON)
+            putBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD, scenario == "appearance-split")
+            if (scenario == "appearance-split") putFloat(
+                helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(Settings.PREF_SPLIT_SPACER_SCALE_PREFIX, 0, 2), 6f)
+            if (scenario == "option-symbols") putBoolean(Settings.PREF_SIMPLE_SYMBOLS_KEY, true)
+            if (scenario == "option-tab") putString(Settings.PREF_SPACE_VERTICAL_SWIPE, "TAB")
+            if (scenario == "option-repeat") {
+                putBoolean(Settings.PREF_VIBRATE_ON, true)
+                putBoolean(Settings.PREF_VIBRATE_ON_REPEAT, false)
+            }
+            if (scenario == "option-scaled") {
+                putFloat(Settings.PREF_SUGGESTION_FONT_SCALE, 1.5f)
+                putFloat(Settings.PREF_SUGGESTION_HEIGHT_SCALE, 2f)
+            }
+            if (scenario == "option-toolbar-padding") putFloat(Settings.PREF_TOOLBAR_SIDE_PADDING, 0.1f)
             remove(Settings.PREF_TOOLBAR_MODE)
             remove(Settings.PREF_TOOLBAR_KEYS)
             remove(Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES)

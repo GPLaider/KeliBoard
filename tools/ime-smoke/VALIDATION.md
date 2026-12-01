@@ -321,3 +321,25 @@ had empty/text ClipData eligible for exact content restoration; the test
 restores the saved ClipData in finally. URI/intent clipboard confirmation is
 excluded from device tests to preserve grants. Six focused unit tests pass;
 pre-implementation geometry failures are retained in `appearance-before.xml`.
+
+
+### Additional practical options (#2878/#2615, #1654, #2559, #2486, #2750, #2419, #2684)
+
+`additional-options-<serial>/` passes all 3 methods on both physical phones.
+The production suggestion views reach 150% text size and 200% strip height;
+the toolbar arrow has the configured side inset and still opens clipboard.
+The symbols key displays 123 while preserving ABC and its switch code on the
+symbols layout. A 600% split spacer retains positive key bounds and real typing.
+A real vertical space swipe delivers exactly one Tab key-down event.
+
+The production SQLite entry quota retains the newest unpinned entries and all
+pinned entries, including with unlimited time retention. Removal waits while
+the clipboard is visible. Repeat feedback suppression preserves initial and
+long-press feedback. Unit tests and an on-device View probe check dispatch;
+no subjective vibration-strength claim is made. Actual hold-delete still works.
+The default for every new option preserves previous behavior.
+
+Thirteen focused tests and **359 cumulative unit tests** pass, with zero
+failures/errors (`cumulative-options-device-build.log`, XML archive
+`cumulative-options-unit.zip`). Both focused device runs restore settings and
+remove the disposable packages without cleanup or diagnostic errors.

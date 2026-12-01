@@ -43,6 +43,7 @@ def main():
     parser.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"))
     parser.add_argument("--adb", default=shutil.which("adb"))
     parser.add_argument("--android-cli", help="Optional Android CLI executable for extra layout/screen evidence")
+    parser.add_argument("--instrumentation-timeout", type=int, default=180, help="Seconds allowed for the complete test class")
     parser.add_argument("--output", type=Path, default=ROOT / "build/ime-smoke" /
                         datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
     parser.add_argument("--keep-installed", action="store_true", help="Retain newly installed smoke packages")
@@ -164,12 +165,12 @@ def main():
             # Android CLI layout leaves its own UiAutomation instrumentation running.
             # Android permits only one UiAutomation owner at a time on a device.
             shell("am", "force-stop", "--user", user, CLI_HELPER)
-        log("Running real keyboard touch and settings assertions (up to 180 seconds)")
+        log(f"Running real keyboard touch and settings assertions (up to {args.instrumentation_timeout} seconds)")
         instrumentation_started = True
         _, instrumentation = adb("shell", "am", "instrument", "--user", user, "-w", "-r",
                                  "-e", "targetPackage", KEYBOARD, "-e", "class",
                                  args.test_class, "-e", "evidenceRun", result["run_id"],
-                                 RUNNER, timeout=180, output_file=args.output / "instrumentation.txt")
+                                 RUNNER, timeout=args.instrumentation_timeout, output_file=args.output / "instrumentation.txt")
         log(instrumentation)
         # am instrument can exit 0 even when assertions fail or the runner crashes.
         if not re.search(r"OK \(" + str(args.expected_tests) + r" tests?\)", instrumentation) or any(marker in instrumentation for marker in

@@ -59,11 +59,17 @@ public final class ResourceUtils {
         return windowBounds.width() - insets.left - insets.right;
     }
 
+    public static int getSuggestionStripHeight(final Resources res) {
+        final SettingsValues values = helium314.keyboard.latin.settings.Settings.getValues();
+        final float scale = values == null ? 1f : values.mSuggestionHeightScale;
+        return Math.round(res.getDimension(R.dimen.config_suggestions_strip_height) * scale);
+    }
+
     public static int getSecondaryKeyboardHeight(final Resources res, final SettingsValues settingsValues) {
         final int keyboardHeight = getKeyboardHeight(res, settingsValues);
         if (settingsValues.mToolbarMode == ToolbarMode.HIDDEN && ! settingsValues.mToolbarHidingGlobal) {
             // Small adjustment to match the height of the main keyboard which has a hidden strip container.
-            return keyboardHeight - (int) res.getDimension(R.dimen.config_suggestions_strip_height);
+            return keyboardHeight - getSuggestionStripHeight(res);
         }
         return keyboardHeight;
     }

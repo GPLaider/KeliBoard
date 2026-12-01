@@ -58,6 +58,8 @@ fun PreferencesScreen(
             Settings.PREF_VIBRATION_DURATION_SETTINGS else null,
         if (prefs.getBoolean(Settings.PREF_VIBRATE_ON, Defaults.PREF_VIBRATE_ON))
             Settings.PREF_VIBRATE_IN_DND_MODE else null,
+        if (prefs.getBoolean(Settings.PREF_VIBRATE_ON, Defaults.PREF_VIBRATE_ON))
+            Settings.PREF_VIBRATE_ON_REPEAT else null,
         Settings.PREF_SOUND_ON,
         if (prefs.getBoolean(Settings.PREF_SOUND_ON, Defaults.PREF_SOUND_ON))
             Settings.PREF_KEYPRESS_SOUND_VOLUME else null,
@@ -72,6 +74,7 @@ fun PreferencesScreen(
             Settings.PREF_SHOW_NUMBER_ROW_HINTS else null,
         if (!prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW))
             Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS else null,
+        Settings.PREF_SIMPLE_SYMBOLS_KEY,
         Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY,
         Settings.PREF_LANGUAGE_SWITCH_KEY,
         Settings.PREF_SHOW_EMOJI_KEY,
@@ -82,6 +85,7 @@ fun PreferencesScreen(
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_SINGLE_COLUMN else null,
+        if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_MAX_ENTRIES else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_USE_FILES else null,
         if (clipboardHistoryEnabled && prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES))
             Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT else null,
@@ -94,6 +98,17 @@ fun PreferencesScreen(
 }
 
 fun createPreferencesSettings(context: Context) = listOf(
+    Setting(context, Settings.PREF_VIBRATE_ON_REPEAT, R.string.prefs_vibrate_on_repeat) {
+        SwitchPreference(it, Defaults.PREF_VIBRATE_ON_REPEAT)
+    },
+    Setting(context, Settings.PREF_SIMPLE_SYMBOLS_KEY, R.string.prefs_simple_symbols_key) {
+        SwitchPreference(it, Defaults.PREF_SIMPLE_SYMBOLS_KEY) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+    },
+    Setting(context, Settings.PREF_CLIPBOARD_MAX_ENTRIES, R.string.prefs_clipboard_max_entries) { setting ->
+        SliderPreference(name = setting.title, key = setting.key, default = Defaults.PREF_CLIPBOARD_MAX_ENTRIES,
+            range = 0f..200f, description = { if (it == 0) context.getString(R.string.settings_no_limit) else it.toString() }
+        ) { ClipboardDao.getInstance(context)?.clearOldClips(true) }
+    },
     Setting(context, Settings.PREF_SAVE_SUBTYPE_PER_APP, R.string.save_subtype_per_app) {
         SwitchPreference(it, Defaults.PREF_SAVE_SUBTYPE_PER_APP)
     },
