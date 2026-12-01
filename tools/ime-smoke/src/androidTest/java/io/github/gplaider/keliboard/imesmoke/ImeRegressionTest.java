@@ -54,7 +54,11 @@ public final class ImeRegressionTest {
         device.dumpWindowHierarchy(new File(directory, name + ".xml"));
         assertTrue(device.takeScreenshot(new File(directory, name + ".png")));
         ArrayList<String> events = new ArrayList<>();
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> events.addAll(EditorActivity.connectionEvents));
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            events.addAll(EditorActivity.connectionEvents);
+            for (KeyEvent event : EditorActivity.keyDownEvents) events.add("keyDown code=" + event.getKeyCode()
+                    + " meta=" + event.getMetaState() + " time=" + event.getEventTime());
+        });
         try (FileWriter writer = new FileWriter(new File(directory, name + "-input-connection.txt"))) {
             for (String event : events) writer.write(event + "\n");
         }
@@ -395,11 +399,13 @@ public final class ImeRegressionTest {
         assertTrue(device.wait(Until.hasObject(By.pkg(target).text(keyboardString("clear_clipboard_confirmation"))), TIMEOUT));
         assertTrue(dictionaryFixture("clipboard-clear-state").getBoolean("unpinned"));
         device.findObject(By.res("android", "button2")).click();
+        assertTrue(device.wait(Until.gone(By.res("android", "button2")), TIMEOUT));
         assertTrue(dictionaryFixture("clipboard-clear-state").getBoolean("unpinned"));
         evidence("34-clipboard-clear-cancel");
         toolbarKey("clear_clipboard").click();
         assertTrue(device.wait(Until.hasObject(By.res("android", "button1")), TIMEOUT));
         device.pressBack();
+        assertTrue(device.wait(Until.gone(By.res("android", "button1")), TIMEOUT));
         assertTrue(dictionaryFixture("clipboard-clear-state").getBoolean("unpinned"));
         if (safeToRestore) {
             try {
@@ -407,7 +413,10 @@ public final class ImeRegressionTest {
                 UiObject2 confirm = device.wait(Until.findObject(By.res("android", "button1")), TIMEOUT);
                 assertNotNull(confirm);
                 evidence("35-clipboard-clear-confirm");
-                confirm.click(); device.waitForIdle();
+                confirm.click();
+                // AlertDialog posts its callback and dismissal to the IME main thread.
+                // Accessibility idle alone can precede that queued callback.
+                assertTrue(device.wait(Until.gone(By.res("android", "button1")), TIMEOUT));
                 Bundle state = dictionaryFixture("clipboard-clear-state");
                 assertFalse(state.getBoolean("unpinned")); assertTrue(state.getBoolean("pinned"));
                 InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> assertFalse(clipboard.hasPrimaryClip()));
@@ -523,8 +532,16 @@ public final class ImeRegressionTest {
                 InstrumentationRegistry.getInstrumentation().runOnMainSync(EditorActivity.keyDownEvents::clear);
                 key("a").click(); key("a").click();
                 ArrayList<KeyEvent> events = new ArrayList<>();
-                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> events.addAll(EditorActivity.keyDownEvents));
-                assertEquals("Two real modified key events required", 2, events.size());
+                long eventDeadline = SystemClock.uptimeMillis() + TIMEOUT;
+                // Injecting a touch does not wait for IME -> editor Binder key delivery.
+                do {
+                    InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                        events.clear(); events.addAll(EditorActivity.keyDownEvents);
+                    });
+                    if (events.size() >= 2) break;
+                    SystemClock.sleep(20);
+                } while (SystemClock.uptimeMillis() < eventDeadline);
+                assertEquals("Two real modified key events required for " + descriptions[index], 2, events.size());
                 for (KeyEvent event : events) assertTrue("Popup modifier lost its lock", (event.getMetaState() & flag) != 0);
                 popup(modifiers[index], descriptions[index]);
             }
