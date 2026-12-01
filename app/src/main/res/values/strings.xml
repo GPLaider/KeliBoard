@@ -221,6 +221,11 @@
     <string name="toolbar_longpress_timeout">Toolbar long-press delay</string>
     <string name="same_as_letter_keys">Same as letter keys</string>
     <string name="long_press_enter_for_clipboard">Clipboard shortcut on Enter</string>
+    <string name="backup_personal_dictionary">Personal dictionary (words and shortcuts)</string>
+    <string name="backup_personal_dictionary_summary">Restore adds missing entries and keeps existing words.</string>
+    <string name="personal_dictionary_unavailable">Personal dictionary unavailable. Enable KeliBoard, or turn off the personal dictionary option.</string>
+    <string name="personal_dictionary_restore_failed">Unable to restore personal dictionary entries.</string>
+    <string name="personal_dictionary_rollback_failed">Some newly restored dictionary entries could not be removed.</string>
     <!-- Preferences item for showing pinned clipboard items first -->
     <string name="clipboard_history_pinned_first">Show pinned items on top</string>
     <!-- Preferences item for extending the clipboard history to files (images or others) -->

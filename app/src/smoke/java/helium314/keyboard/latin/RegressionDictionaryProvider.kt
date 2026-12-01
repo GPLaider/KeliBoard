@@ -19,6 +19,17 @@ import java.util.concurrent.TimeUnit
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.utils.ToolbarKey
 import android.widget.ImageButton
+import helium314.keyboard.latin.utils.PersonalDictionaryBackup
+import helium314.keyboard.latin.utils.PersonalDictionaryEntry
+import helium314.keyboard.latin.utils.DeviceProtectedUtils
+import helium314.keyboard.settings.preferences.BackupFileTransaction
+import java.io.File
+import java.util.UUID
+import helium314.keyboard.settings.preferences.restoreBackupArchive
+import helium314.keyboard.latin.database.Database
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** Fixed test data only. Android 16 restricts the system provider to enabled IME UIDs. */
 class RegressionDictionaryProvider : ContentProvider() {
@@ -31,12 +42,20 @@ class RegressionDictionaryProvider : ContentProvider() {
         try {
             val prefs = ctx.getSharedPreferences("regression-provider", 0)
             fun cleanup(): Int {
-                val saved = prefs.getString("inserted-row", null) ?: return 0
-                val uri = Uri.parse(saved)
-                check(uri.authority == Words.CONTENT_URI.authority && uri.lastPathSegment?.toLongOrNull() != null)
-                val removed = ctx.contentResolver.delete(uri, "${Words.WORD}=? AND ${Words.SHORTCUT}=?",
-                    arrayOf(PHRASE, SHORTCUT))
-                prefs.edit(commit = true) { remove("inserted-row") }
+                var removed = 0
+                prefs.getString("inserted-row", null)?.let { saved ->
+                    val uri = Uri.parse(saved)
+                    check(uri.authority == Words.CONTENT_URI.authority && uri.lastPathSegment?.toLongOrNull() != null)
+                    removed += ctx.contentResolver.delete(uri, "${Words.WORD}=? AND ${Words.SHORTCUT}=?", arrayOf(PHRASE, SHORTCUT))
+                    prefs.edit(commit = true) { remove("inserted-row") }
+                }
+                val prefix = prefs.getString("backup-prefix", null)
+                for (saved in prefs.getStringSet("backup-rows", emptySet()).orEmpty()) {
+                    val uri = Uri.parse(saved)
+                    check(prefix != null && uri.authority == Words.CONTENT_URI.authority && uri.lastPathSegment?.toLongOrNull() != null)
+                    removed += ctx.contentResolver.delete(uri, "${Words.WORD} LIKE ?", arrayOf("$prefix%"))
+                }
+                prefs.edit(commit = true) { remove("backup-rows"); remove("backup-prefix") }
                 return removed
             }
             return when (method) {
@@ -53,6 +72,83 @@ class RegressionDictionaryProvider : ContentProvider() {
                     Bundle().apply { putString("row", uri.toString()) }
                 }
                 "cleanup" -> Bundle().apply { putInt("removed", cleanup()) }
+                "prepare-personal-backup" -> onMain {
+                    cleanup()
+                    val prefix = "KeliBoard backup regression ${UUID.randomUUID()}: "
+                    check(prefs.edit().putString("backup-prefix", prefix).commit())
+                    val track: (Uri) -> Unit = { uri ->
+                        val rows = prefs.getStringSet("backup-rows", emptySet()).orEmpty() + uri.toString()
+                        check(prefs.edit().putStringSet("backup-rows", rows).commit())
+                    }
+                    val phrase = prefix + "Restored phrase.\nSecond line. 😀"
+                    val entries = listOf(
+                        PersonalDictionaryEntry(prefix + "existing", 17, null, null),
+                        PersonalDictionaryEntry(phrase, 250, "en_US", SHORTCUT),
+                        PersonalDictionaryEntry(prefix + "blank", 0, "", ""),
+                        PersonalDictionaryEntry(prefix + "čćš", 1000, "sr_RS_#Latn", null),
+                    )
+                    try {
+                        val seeded = PersonalDictionaryBackup.restore(ctx, entries, track)
+                        val captured = PersonalDictionaryBackup.read(ctx, "${Words.WORD} LIKE ?", arrayOf("$prefix%"))
+                        val decoded = PersonalDictionaryBackup.decode(PersonalDictionaryBackup.encode(captured))
+                        check(decoded.toSet() == entries.toSet())
+                        PersonalDictionaryBackup.rollback(ctx, seeded.drop(1)) // Keep the pre-existing entry.
+                        val archiveName = "blacklists/backup-regression-${UUID.randomUUID()}.txt"
+                        val destinations = listOf(File(ctx.filesDir, archiveName), File(DeviceProtectedUtils.getFilesDir(ctx), archiveName))
+                            .map { it.canonicalFile }.distinct()
+                        destinations.forEach { it.parentFile?.mkdirs(); it.writeText("original") }
+                        val untouched = File(ctx.filesDir, "unrelated-backup-${UUID.randomUUID()}").apply { writeText("keep") }
+                        val document = PersonalDictionaryBackup.encode(decoded).toByteArray()
+                        val restored: List<Uri>
+                        try {
+                            val invalid = archive(archiveName to "replacement".toByteArray(),
+                                "unprotected/$archiveName" to "replacement in device storage".toByteArray(),
+                                PersonalDictionaryBackup.ENTRY_NAME to document,
+                                Database.NAME to "not a sqlite database".toByteArray())
+                            var failed = false
+                            try { restoreBackupArchive(ctx, invalid.inputStream(), true, track) }
+                            catch (_: Exception) { failed = true }
+                            check(failed)
+                            check(destinations.all { it.readText() == "original" } && untouched.readText() == "keep")
+                            check(PersonalDictionaryBackup.read(ctx, "${Words.WORD} LIKE ?", arrayOf("$prefix%")) == listOf(entries[0]))
+                            val valid = archive(archiveName to "restored".toByteArray(),
+                                "unprotected/$archiveName" to "restored in device storage".toByteArray(),
+                                PersonalDictionaryBackup.ENTRY_NAME to document)
+                            restored = restoreBackupArchive(ctx, valid.inputStream(), true, track)
+                            check(restored.size == 3)
+                            check(restoreBackupArchive(ctx, valid.inputStream(), true, track).isEmpty())
+                            check(destinations.all { it.readText().startsWith("restored") } && untouched.readText() == "keep")
+                        } finally {
+                            destinations.forEach { check(it.delete()) }
+                            check(untouched.delete())
+                        }
+                        check(PersonalDictionaryBackup.read(ctx, "${Words.WORD} LIKE ?", arrayOf("$prefix%")).toSet() == entries.toSet())
+
+                        val roots = listOf(ctx.filesDir, DeviceProtectedUtils.getFilesDir(ctx))
+                        val name = "backup-regression-${UUID.randomUUID()}.txt"
+                        val originals = roots.map { File(it, name).canonicalFile }.distinct()
+                        originals.forEach { it.parentFile?.mkdirs(); it.writeText("original") }
+                        val files = BackupFileTransaction(ctx.cacheDir)
+                        try {
+                            roots.forEachIndexed { index, root -> files.restore("replacement $index".byteInputStream(), root, name) }
+                            files.rollback()
+                            check(originals.all { it.readText() == "original" })
+                        } finally {
+                            files.rollback()
+                            originals.forEach { check(it.delete()) }
+                        }
+                        Bundle().apply {
+                            putBoolean("roundTrip", true)
+                            putBoolean("fileRollback", true)
+                            putBoolean("storageRootsAlias", roots[0].canonicalFile == roots[1].canonicalFile)
+                            putInt("restored", restored.size)
+                            putString("phrase", phrase)
+                        }
+                    } catch (error: Exception) {
+                        cleanup()
+                        throw error
+                    }
+                }
                 "toolbar-state" -> onMain {
                     val button = KeyboardSwitcher.getInstance().mainKeyboardView?.rootView
                         ?.findViewWithTag<ImageButton>(ToolbarKey.AUTOCORRECT)
@@ -107,6 +203,13 @@ class RegressionDictionaryProvider : ContentProvider() {
         val task = FutureTask(block)
         Handler(Looper.getMainLooper()).post(task)
         return task.get(15, TimeUnit.SECONDS)
+    }
+
+    private fun archive(vararg entries: Pair<String, ByteArray>): ByteArray = ByteArrayOutputStream().use { out ->
+        ZipOutputStream(out).use { zip ->
+            entries.forEach { (name, bytes) -> zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry() }
+        }
+        out.toByteArray()
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null

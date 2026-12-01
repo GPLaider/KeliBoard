@@ -194,6 +194,51 @@ public final class ImeRegressionTest {
         }
     }
 
+    @Test public void personalDictionaryBackupRestoresWordsAndPreservesFiles() throws Exception {
+        Bundle restored = dictionaryFixture("prepare-personal-backup");
+        try {
+            assertTrue(restored.getBoolean("roundTrip"));
+            assertTrue(restored.getBoolean("fileRollback"));
+            assertEquals(3, restored.getInt("restored"));
+            step("Backup merge and file rollback pass; Android storage roots alias=" + restored.getBoolean("storageRootsAlias"));
+            scenario("long-shortcuts");
+            for (char letter : "qzxqzx".toCharArray()) key(String.valueOf(letter)).click();
+            String phrase = restored.getString("phrase");
+            UiObject2 suggestion = device.wait(Until.findObject(By.pkg(target).desc(phrase)), TIMEOUT);
+            assertNotNull("Restored personal shortcut must be offered by the real IME", suggestion);
+            suggestion.click();
+            assertTrue(device.wait(Until.hasObject(By.res(FIXTURE, "smoke_editor")
+                    .textStartsWith("KeliBoard backup regression")), TIMEOUT));
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                    assertEquals(phrase, EditorActivity.currentEditor.getText().toString()));
+            evidence("26-personal-dictionary-backup");
+            context.startActivity(new Intent().setComponent(new ComponentName(target,
+                    "helium314.keyboard.settings.SettingsActivity"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            device.waitForIdle();
+            UiObject2 search = device.wait(Until.findObject(By.pkg(target).desc(keyboardString("label_search_key"))), TIMEOUT);
+            assertNotNull("Global settings search missing", search);
+            search.click();
+            UiObject2 query = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.EditText").focused(true)), TIMEOUT);
+            assertNotNull(query);
+            query.setText(keyboardString("backup_restore_title"));
+            UiObject2 backup = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.TextView")
+                    .text(keyboardString("backup_restore_title"))), TIMEOUT);
+            assertNotNull("Backup preference missing from search", backup);
+            backup.click();
+            assertTrue(device.wait(Until.hasObject(By.pkg(target).text(keyboardString("backup_personal_dictionary"))), TIMEOUT));
+            UiObject2 includeWords = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.CheckBox").checked(true)), TIMEOUT);
+            assertNotNull("Personal dictionary backup must be enabled by default", includeWords);
+            includeWords.click();
+            assertTrue(device.wait(Until.hasObject(By.pkg(target).clazz("android.widget.CheckBox").checked(false)), TIMEOUT));
+            evidence("27-backup-options");
+            device.pressBack();
+            step("PASS #1714/#2585/#1955: actual provider round trip, idempotent merge and restored shortcut input");
+        } finally {
+            assertEquals("Remove only the four fixture dictionary rows", 4, dictionaryFixture("cleanup").getInt("removed"));
+        }
+    }
+
     @Test public void toolbarLanguageHideAndAutocorrectActionsWork() throws Exception {
         scenario("toolbar-actions");
         assertFalse(dictionaryFixture("toolbar-state").getBoolean("autocorrect"));

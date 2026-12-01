@@ -278,3 +278,29 @@ ZIP) and **all 8 physical regression methods on each phone**:
 `cumulative-regression-<serial>-20261202/`. Both runners restore the original
 IME/subtype/settings and remove all disposable packages without cleanup or
 diagnostic errors.
+
+
+### Personal dictionary backup and transactional restore (#2585, #1955, #1714)
+
+Backup now optionally includes versioned personal dictionary records. Restore
+merges exact word/locale/shortcut triples, preserves existing frequencies, and
+rolls back only newly inserted rows on failure. Legacy archives still work
+without a system dictionary provider. The original Samsung archive from #1714
+was unavailable; its precise historical failure is not claimed reproduced.
+
+Restore snapshots only replaced files, so unrelated files and absent backup
+components survive, including aliased storage roots. Invalid settings and SQLite
+input fail without erasing current data. Header and read-only integrity checks
+prevent SQLiteOpenHelper from silently replacing corrupt input with an empty
+database (`corrupt-backup-before.xml`). A valid database with the wrong schema
+also proves rollback after personal dictionary insertion.
+
+Sixteen focused tests and **346 cumulative unit tests** pass with zero failures
+or errors (`cumulative-with-backup-unit.log`, archived XML in the matching ZIP).
+**All 9 regression methods pass on both physical phones** in
+`cumulative-with-backup-<serial>/`, with empty cleanup and diagnostic errors.
+The focused `personal-backup-<serial>/` runs exercise actual ZIP restore,
+repeated merge, failure preservation, restored long shortcut input, and the
+backup checkbox UI. Only UUID-prefixed fixture words are exported; exact
+inserted URIs are tracked and cleaned. Both actual device storage roots were
+distinct; alias coverage is provided by unit tests.
