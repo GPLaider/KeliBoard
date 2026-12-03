@@ -88,7 +88,7 @@ KeliBoard is licensed under the [GNU General Public License v3.0](LICENSE). The 
 
 ## Credits
 
-- [HeliBoard](https://github.com/HeliBorg/HeliBoard) and its contributors
+- [HeliBoard](https://github.com/HeliBorg/HeliBoard) and its contributors ([support upstream HeliBoard development](https://liberapay.com/Helium314/))
 - [OpenBoard](https://github.com/openboard-team/openboard)
 - [AOSP LatinIME](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/)
 - LineageOS, Simple Keyboard, Indic Keyboard, and FlorisBoard contributors
