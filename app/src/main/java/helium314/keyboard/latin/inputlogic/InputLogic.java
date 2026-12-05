@@ -1718,8 +1718,11 @@ public final class InputLogic {
      */
     private void performRecapitalization(SettingsValues settingsValues) {
         if (!mConnection.hasSelection()) return;
-        int selectionStart = mConnection.getExpectedSelectionStart();
-        int selectionEnd = mConnection.getExpectedSelectionEnd();
+        final int anchor = mConnection.getExpectedSelectionStart();
+        final int focus = mConnection.getExpectedSelectionEnd();
+        final boolean reversed = anchor > focus;
+        final int selectionStart = Math.min(anchor, focus);
+        final int selectionEnd = Math.max(anchor, focus);
         int numCharsSelected = selectionEnd - selectionStart;
         if (numCharsSelected > Constants.MAX_CHARACTERS_FOR_RECAPITALIZATION
                 || numCharsSelected < -Constants.MAX_CHARACTERS_FOR_RECAPITALIZATION) {
@@ -1750,7 +1753,9 @@ public final class InputLogic {
         mConnection.deleteTextBeforeCursor(numCharsSelected);
         TextPlacement replacement = mRecapitalizeStatus.textReplacement();
         mConnection.commitText(replacement.text, 0);
-        mConnection.setSelection(replacement.startPosition, replacement.endPosition());
+        // Keep the selection's anchor/focus direction, including after case expansion (e.g. ss).
+        mConnection.setSelection(reversed ? replacement.endPosition() : replacement.startPosition,
+                reversed ? replacement.startPosition : replacement.endPosition());
     }
 
     private void performAdditionToUserHistoryDictionary(final SettingsValues settingsValues,

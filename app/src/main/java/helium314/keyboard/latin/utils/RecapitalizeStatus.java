@@ -63,7 +63,8 @@ public class RecapitalizeStatus {
     }
 
     public boolean isSetAt(final int cursorStart, final int cursorEnd) {
-        return cursorStart == mTextPlacement.startPosition && cursorEnd == mTextPlacement.endPosition();
+        return Math.min(cursorStart, cursorEnd) == mTextPlacement.startPosition
+                && Math.max(cursorStart, cursorEnd) == mTextPlacement.endPosition();
     }
 
     /**

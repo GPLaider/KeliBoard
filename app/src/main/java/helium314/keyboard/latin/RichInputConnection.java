@@ -736,13 +736,9 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         if (start < 0 || end < 0) {
             return false;
         }
-        if (start > end) {
-            mExpectedSelStart = end;
-            mExpectedSelEnd = start;
-        } else {
-            mExpectedSelStart = start;
-            mExpectedSelEnd = end;
-        }
+        // InputConnection uses anchor/focus order, just like onUpdateSelection.
+        mExpectedSelStart = start;
+        mExpectedSelEnd = end;
         if (isConnected()) {
             final boolean isIcValid = mIC.setSelection(start, end);
             if (!isIcValid) {
@@ -1129,21 +1125,20 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             mExpectedSelStart = mExpectedSelEnd = Constants.NOT_A_CURSOR_POSITION;
         } else {
             final int textLength = textBeforeCursor.length();
+            final int selectionLow = Math.min(mExpectedSelStart, mExpectedSelEnd);
+            final int selectionHigh = Math.max(mExpectedSelStart, mExpectedSelEnd);
             if (textLength < Constants.EDITOR_CONTENTS_CACHE_SIZE
-                    && (textLength > mExpectedSelStart
-                            ||  mExpectedSelStart < Constants.EDITOR_CONTENTS_CACHE_SIZE)) {
+                    && (textLength > selectionLow
+                            || selectionLow < Constants.EDITOR_CONTENTS_CACHE_SIZE)) {
                 // It should not be possible to have only one of those variables be
                 // NOT_A_CURSOR_POSITION, so if they are equal, either the selection is zero-sized
                 // (simple cursor, no selection) or there is no cursor/we don't know its pos
+                final boolean reversed = mExpectedSelStart > mExpectedSelEnd;
                 final boolean wasEqual = mExpectedSelStart == mExpectedSelEnd;
-                mExpectedSelStart = textLength;
-                // We can't figure out the value of mLastSelectionEnd :(
-                // But at least if it's smaller than mLastSelectionStart something is wrong,
-                // and if they used to be equal we also don't want to make it look like there is a
-                // selection.
-                if (wasEqual || mExpectedSelStart > mExpectedSelEnd) {
-                    mExpectedSelEnd = mExpectedSelStart;
-                }
+                final int high = wasEqual ? textLength : Math.max(textLength, selectionHigh);
+                // Text before the selection ends at its lower bound, not necessarily its anchor.
+                mExpectedSelStart = reversed ? high : textLength;
+                mExpectedSelEnd = reversed ? textLength : high;
             } else {
                 // better re-read the correct position instead of guessing from incomplete data
                 reloadCursorPosition();

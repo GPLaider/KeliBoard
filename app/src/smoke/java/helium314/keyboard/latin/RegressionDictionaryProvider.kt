@@ -158,6 +158,15 @@ class RegressionDictionaryProvider : ContentProvider() {
                         putBoolean("drawableActivated", button?.drawable?.state?.contains(android.R.attr.state_activated) == true)
                     }
                 }
+                "selection-state" -> onMain {
+                    val field = KeyboardSwitcher::class.java.getDeclaredField("mLatinIME").apply { isAccessible = true }
+                    val ime = field.get(KeyboardSwitcher.getInstance()) as LatinIME
+                    val connection = ime.mInputLogic.mConnection
+                    Bundle().apply {
+                        putInt("anchor", connection.expectedSelectionStart)
+                        putInt("focus", connection.expectedSelectionEnd)
+                    }
+                }
                 "strip-style" -> onMain {
                     val view = checkNotNull(KeyboardSwitcher.getInstance().mainKeyboardView?.rootView)
                         .findViewById<helium314.keyboard.latin.suggestions.SuggestionStripView>(R.id.suggestion_strip_view)

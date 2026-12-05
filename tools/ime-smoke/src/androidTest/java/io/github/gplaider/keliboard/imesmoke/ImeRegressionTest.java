@@ -73,7 +73,7 @@ public final class ImeRegressionTest {
                 .putExtra("scenario", name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         UiObject2 editor = device.wait(Until.findObject(By.res(FIXTURE, "smoke_editor").focused(true)), TIMEOUT);
         assertNotNull("Regression editor missing for " + name, editor);
-        editor.click();
+        if (!name.startsWith("recapitalize-")) editor.click();
     }
 
     private UiObject2 key(String label) {
@@ -137,6 +137,76 @@ public final class ImeRegressionTest {
                 touch(MotionEvent.ACTION_CANCEL, down, x, y);
             }
         }
+    }
+
+    private UiObject2 shiftKey() throws Exception {
+        Pattern descriptions = Pattern.compile(Pattern.quote(keyboardString("spoken_description_shift")) + "|"
+                + Pattern.quote(keyboardString("spoken_description_shiftmode_on")) + "|"
+                + Pattern.quote(keyboardString("spoken_description_shiftmode_locked")),
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        UiObject2 button = device.wait(Until.findObject(By.pkg(target).clazz("helium314.keyboard.keyboard.Key")
+                .desc(descriptions)), TIMEOUT);
+        assertNotNull("Shift key missing", button);
+        return button;
+    }
+
+    private void selectedEditorState(String expected, int anchor, int focus) {
+        final String[] actual = {null};
+        final int[] selection = {-1, -1};
+        long deadline = SystemClock.uptimeMillis() + TIMEOUT;
+        do {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                actual[0] = EditorActivity.currentEditor.getText().toString();
+                selection[0] = EditorActivity.currentEditor.getSelectionStart();
+                selection[1] = EditorActivity.currentEditor.getSelectionEnd();
+            });
+            if (expected.equals(actual[0]) && selection[0] == anchor && selection[1] == focus) break;
+            SystemClock.sleep(20);
+        } while (SystemClock.uptimeMillis() < deadline);
+        assertEquals("Recapitalized editor buffer", expected, actual[0]);
+        assertEquals("Selection anchor", anchor, selection[0]);
+        assertEquals("Selection focus", focus, selection[1]);
+    }
+
+    @Test public void backwardSelectedTextRecapitalizesWithoutLosingItsRange() throws Exception {
+        for (boolean unicode : new boolean[]{false, true}) {
+            scenario(unicode ? "recapitalize-backward-unicode" : "recapitalize-backward");
+            String initial = unicode ? "stra\u00dfe" : "hello world";
+            shiftKey(); // Wait until the IME is connected before making a backward selection.
+            final int anchor = 4 + initial.length();
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                    EditorActivity.currentEditor.setSelection(anchor, 4));
+            Bundle range;
+            long deadline = SystemClock.uptimeMillis() + TIMEOUT;
+            do {
+                range = dictionaryFixture("selection-state");
+                if (range.getInt("anchor") == anchor && range.getInt("focus") == 4) break;
+                SystemClock.sleep(20);
+            } while (SystemClock.uptimeMillis() < deadline);
+            assertEquals("IME must observe the backward selection before Shift", anchor, range.getInt("anchor"));
+            assertEquals(4, range.getInt("focus"));
+            selectedEditorState("pre " + initial + " post", 4 + initial.length(), 4);
+            evidence(unicode ? "45-backward-unicode-initial" : "43-backward-initial");
+            String[] replacements = unicode ? new String[]{"Stra\u00dfe", "STRASSE", "stra\u00dfe"}
+                    : new String[]{"Hello World", "HELLO WORLD", "hello world"};
+            for (String replacement : replacements) {
+                shiftKey().click();
+                selectedEditorState("pre " + replacement + " post", 4 + replacement.length(), 4);
+            }
+            evidence(unicode ? "46-backward-unicode-cycled" : "44-backward-cycled");
+        }
+        step("PASS #2094 follow-up: actual backward selections cycle case, retain direction and surrounding text, and track Unicode expansion");
+    }
+
+    @Test public void forwardInitialSelectionStillRecapitalizes() throws Exception {
+        scenario("recapitalize-forward");
+        selectedEditorState("pre hello world post", 4, 15);
+        for (String replacement : new String[]{"Hello World", "HELLO WORLD", "hello world"}) {
+            shiftKey().click();
+            selectedEditorState("pre " + replacement + " post", 4, 15);
+        }
+        evidence("47-forward-initial-selection");
+        step("PASS existing #2094: ordinary forward selection present at input start remains functional");
     }
 
     @Test public void unicodePopupKeepsItsComposition() throws Exception {

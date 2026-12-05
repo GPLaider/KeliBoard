@@ -48,6 +48,7 @@ import kotlin.streams.asSequence
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
@@ -614,6 +615,54 @@ class InputLogicTest {
         assertEquals("Hello", text)
         assertEquals(0, selectionStart)
         assertEquals(5, selectionEnd)
+    }
+
+    @Test fun shiftRecapitalizesBackwardSelectionWithoutChangingSurroundingText() {
+        setText("prefix hello world suffix")
+        setCursorPosition(18, 7)
+        for (replacement in listOf("Hello World", "HELLO WORLD", "hello world")) {
+            functionalKeyPress(KeyCode.SHIFT)
+            assertEquals("prefix $replacement suffix", text)
+            assertEquals(18, selectionStart)
+            assertEquals(7, selectionEnd)
+            assertEquals(replacement, selectedText)
+            assertNotNull(inputLogic.currentRecapitalizeState)
+        }
+    }
+
+    @Test fun shiftRecapitalizesBackwardInitialSelection() {
+        ShadowInputMethodService.text = "hello"
+        selectionStart = 5
+        selectionEnd = 0
+        composingStart = -1
+        composingEnd = -1
+        val editorInfo = EditorInfo().apply {
+            inputType = currentInputType
+            initialSelStart = selectionStart
+            initialSelEnd = selectionEnd
+        }
+        latinIME.mHandler.onStartInput(editorInfo, false)
+        latinIME.mHandler.onStartInputView(editorInfo, false)
+        handleMessages()
+
+        functionalKeyPress(KeyCode.SHIFT)
+
+        assertEquals("Hello", text)
+        assertEquals(5, selectionStart)
+        assertEquals(0, selectionEnd)
+    }
+
+    @Test fun backwardRecapitalizationTracksUnicodeLengthChanges() {
+        setText("pre stra\u00dfe post")
+        setCursorPosition(10, 4)
+        for (replacement in listOf("Stra\u00dfe", "STRASSE", "stra\u00dfe")) {
+            functionalKeyPress(KeyCode.SHIFT)
+            assertEquals("pre $replacement post", text)
+            assertEquals(4 + replacement.length, selectionStart)
+            assertEquals(4, selectionEnd)
+            assertEquals(replacement, selectedText)
+            assertNotNull(inputLogic.currentRecapitalizeState)
+        }
     }
 
     @Test fun shiftIgnoresStaleInitialSelection() {

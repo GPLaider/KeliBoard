@@ -33,6 +33,7 @@ class RegressionSetupActivity : Activity() {
         val settingsSubtype = when (scenario) {
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
+            "recapitalize-backward", "recapitalize-backward-unicode", "recapitalize-forward",
             "option-scaled", "option-toolbar-padding", "option-symbols", "option-tab", "option-repeat", "appearance-split",
             "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "clipboard-clear",
             "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default" ->
@@ -142,7 +143,8 @@ class RegressionSetupActivity : Activity() {
         KeyboardSwitcher.getInstance().switchToSubtype(settingsSubtype.toAdditionalSubtype())
         startActivity(Intent().setComponent(ComponentName("io.github.gplaider.keliboard.imesmoke",
             "io.github.gplaider.keliboard.imesmoke.EditorActivity"))
-            .putExtra("plainText", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            .putExtra("plainText", true).putExtra("selectionFixture", scenario)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         setResult(RESULT_OK)
         finish()
     }

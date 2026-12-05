@@ -1,5 +1,54 @@
 # IME smoke validation
 
+## Backward selection and Shift - 2026-12-05 (Asia/Seoul)
+
+Base: `ad7383ba`. This is a new backward-selection follow-up related to
+[HeliBoard #2094](https://github.com/HeliBorg/HeliBoard/issues/2094).
+The ordinary forward initial-selection fix already exists in `8bab229b` and
+is reverified as a control, rather than counted as another new fix.
+
+Evidence root: `build/upstream-next-20261205/`.
+Three new unit regressions fail on the base (`recapitalization-before.xml`):
+backward selections can pass a negative deletion length, and startup/cached
+selection handling loses anchor/focus direction. On A142, the unchanged base
+with the final fixture duplicates text on the first real Shift tap:
+`pre hello world post` becomes `pre Hello Worldhello world post`.
+`backward-observed-baseline-000501423003390/` records the actual backward
+selection in both editor and IME and `deleteSurroundingText(-11, 0)`.
+`baseline-observed-source.json` records the base identity and APK hash.
+Earlier setup-only diagnostic runs normalized selection while focusing their
+TextView; those two runs are excluded as product-failure evidence.
+
+Recapitalization now uses ordered bounds for deletion/replacement, retains
+anchor/focus direction, and matches its case-cycle state by selection range.
+RichInputConnection retains that same direction in its expected selection and
+uses the lower bound when checking text before a selection at input startup.
+
+- **362 full unit tests PASS**, zero failures/errors, including all 94
+  InputLogic tests. XML: `final-unit-results.zip`; log: `final-unit-apk-build.log`.
+- **16 physical regression methods PASS on each A063/A142** in
+  `final-regression-<serial>/`. Actual Shift touches cycle backward selections
+  through title/upper/lower case, preserve prefix/suffix and direction, and
+  track length-changing Unicode mappings. The trace for `straße` / `STRASSE`
+  uses positive deletion lengths 6 and 7 and selection anchors 10 and 11.
+- Original input/settings/multilingual smoke also **PASS on both phones**,
+  `original-smoke-<serial>/`.
+- The existing forward selection-at-input-start behavior also passes. Both
+  regression runners restore IME/subtype/settings and remove disposable
+  packages with empty cleanup and diagnostic error lists.
+
+The minified ARM64 `.debug` APK builds and passes signature verification;
+`debug-manifest.txt` confirms the smoke-only setup/provider are absent.
+APK SHA-256: `7b926516e1fd6c12e1631a4ff95b858dac8e0952d8f8838f62d864587db68f1e`.
+Physical runtime validation uses the separate unminified `.smoke` package;
+existing user `.debug` and production data were preserved.
+
+Cleanup receipts are `cleanup-plan.json` / `cleanup-receipt.json`.
+Completed obsolete Robolectric extractions account for 431,620,077 file bytes;
+observed Windows D: free-space increase during deletion is 432,271,360 bytes.
+Original failure logs, screenshots, traces and current APKs remain available.
+
+
 ## Current broad upstream batch - 2026-12-02 (Asia/Seoul)
 
 Branch: `work/upstream-issues-batch-20261201`. Product changes through

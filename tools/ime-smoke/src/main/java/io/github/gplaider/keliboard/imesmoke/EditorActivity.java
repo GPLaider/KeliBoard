@@ -24,7 +24,8 @@ public final class EditorActivity extends Activity {
         connectionEvents.add(operation + " editor=" + System.identityHashCode(editor)
                 + " text=" + editor.getText() + " composing="
                 + BaseInputConnection.getComposingSpanStart(editor.getText()) + ":"
-                + BaseInputConnection.getComposingSpanEnd(editor.getText()));
+                + BaseInputConnection.getComposingSpanEnd(editor.getText())
+                + " selection=" + editor.getSelectionStart() + ":" + editor.getSelectionEnd());
     }
     @Override
     public void onCreate(Bundle state) {
@@ -41,7 +42,8 @@ public final class EditorActivity extends Activity {
                 InputConnection connection = super.onCreateInputConnection(info);
                 if (connection == null) return null;
                 EditText owner = this;
-                recordConnection(owner, "create inputType=" + info.inputType + " imeOptions=" + info.imeOptions);
+                recordConnection(owner, "create inputType=" + info.inputType + " imeOptions=" + info.imeOptions
+                        + " initialSelection=" + info.initialSelStart + ":" + info.initialSelEnd);
                 return new InputConnectionWrapper(connection, false) {
                     @Override public boolean commitText(CharSequence text, int position) {
                         boolean result = super.commitText(text, position);
@@ -63,6 +65,15 @@ public final class EditorActivity extends Activity {
                         recordConnection(owner, "finishComposingText=" + result);
                         return result;
                     }
+                    @Override public boolean setSelection(int start, int end) {
+                        boolean result = super.setSelection(start, end);
+                        recordConnection(owner, "setSelection(" + start + "," + end + ")=" + result);
+                        return result;
+                    }
+                    @Override public boolean deleteSurroundingText(int before, int after) {
+                        recordConnection(owner, "deleteSurroundingText(" + before + "," + after + ")");
+                        return super.deleteSurroundingText(before, after);
+                    }
                 };
             }
             @Override public boolean onKeyDown(int code, KeyEvent event) {
@@ -82,8 +93,19 @@ public final class EditorActivity extends Activity {
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         editor.setImeOptions((getIntent().getBooleanExtra("plainText", false) ? 0 : EditorInfo.IME_FLAG_FORCE_ASCII)
                 | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        String selectionFixture = getIntent().getStringExtra("selectionFixture");
+        if ("recapitalize-backward".equals(selectionFixture) || "recapitalize-forward".equals(selectionFixture)) {
+            editor.setText("pre hello world post");
+        } else if ("recapitalize-backward-unicode".equals(selectionFixture)) {
+            editor.setText("pre stra\u00dfe post");
+        }
         layout.addView(editor, new LinearLayout.LayoutParams(-1, -2));
         setContentView(layout);
         editor.requestFocus();
+        // TextView can normalize an old selection while gaining focus. Set the app's
+        // initial anchor/focus after that transition, before input starts.
+        if ("recapitalize-backward".equals(selectionFixture)) editor.setSelection(15, 4);
+        else if ("recapitalize-forward".equals(selectionFixture)) editor.setSelection(4, 15);
+        else if ("recapitalize-backward-unicode".equals(selectionFixture)) editor.setSelection(10, 4);
     }
 }
