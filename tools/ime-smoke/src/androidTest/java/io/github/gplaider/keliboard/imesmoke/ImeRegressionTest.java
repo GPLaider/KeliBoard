@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.text.Editable;
 import android.view.KeyEvent;
@@ -166,6 +168,144 @@ public final class ImeRegressionTest {
         assertEquals("Recapitalized editor buffer", expected, actual[0]);
         assertEquals("Selection anchor", anchor, selection[0]);
         assertEquals("Selection focus", focus, selection[1]);
+    }
+
+    @Test public void capitalizationAfterSymbolsPunctuationAndEnterWorks() throws Exception {
+        scenario("autocap-multiline");
+        assertTrue("Initial CAP_SENTENCES field must be auto-shifted",
+                dictionaryFixture("keyboard-shift-state").getBoolean("isAutoShifted"));
+        key("b").click(); key("l").click(); key("a").click();
+        key(keyboardString("spoken_description_space")).click();
+        text("Bla ");
+
+        key(keyboardString("spoken_description_to_symbol")).click();
+        key("!").click();
+        key(keyboardString("spoken_description_return")).click();
+        Bundle afterBangEnter = dictionaryFixture("keyboard-shift-state");
+        assertTrue("Keyboard must return to alphabet after '!'+Enter", afterBangEnter.getBoolean("isAlphabet"));
+        assertTrue("Keyboard must be auto-shifted after '!'+Enter (#2873)", afterBangEnter.getBoolean("isAutoShifted"));
+        evidence("52-autocap-after-bang-enter");
+
+        key("h").click();
+        final String[] buffer = {""};
+        long deadline = SystemClock.uptimeMillis() + TIMEOUT;
+        do {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                    buffer[0] = EditorActivity.currentEditor.getText().toString());
+            if ("Bla !\nH".equals(buffer[0])) break;
+            SystemClock.sleep(20);
+        } while (SystemClock.uptimeMillis() < deadline);
+        assertEquals("Next letter after '!'+Enter must be uppercase (#2873)", "Bla !\nH", buffer[0]);
+
+        key(keyboardString("spoken_description_to_symbol")).click();
+        key("?").click();
+        key(keyboardString("spoken_description_return")).click();
+        assertTrue("Keyboard must be auto-shifted after '?'+Enter",
+                dictionaryFixture("keyboard-shift-state").getBoolean("isAutoShifted"));
+        key("a").click();
+        deadline = SystemClock.uptimeMillis() + TIMEOUT;
+        do {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                    buffer[0] = EditorActivity.currentEditor.getText().toString());
+            if ("Bla !\nH?\nA".equals(buffer[0])) break;
+            SystemClock.sleep(20);
+        } while (SystemClock.uptimeMillis() < deadline);
+        assertEquals("Second sentence after '?'+Enter must also be uppercase", "Bla !\nH?\nA", buffer[0]);
+        evidence("53-autocap-after-question-enter");
+        step("PASS #2873: returning from symbols via Enter restores auto-capitalisation and types uppercase");
+    }
+
+    @Test public void emojiSearchUpdatesRecentsAndDoesNotWarpCustomBackground() throws Exception {
+        Bundle dict = dictionaryFixture("seed-emoji-dict");
+        assertTrue("Tiny v202 emoji dictionary must load cleanly", dict.getBoolean("valid"));
+        assertTrue("Emoji dictionary locale must be discovered", dict.getInt("localesCount") >= 1);
+        dictionaryFixture("seed-custom-background");
+        dictionaryFixture("seed-recent-fire");
+        try {
+            scenario("emoji-search-bg");
+            key("q");
+            key(keyboardString("spoken_description_emoji")).click();
+            assertNotNull("Recents tab must show seeded fire emoji",
+                    device.wait(Until.findObject(By.pkg(target).desc("\uD83D\uDD25")), TIMEOUT));
+            UiObject2 searchKey = key(keyboardString("spoken_description_search"));
+            searchKey.click();
+
+            UiObject2 searchTitle = device.wait(Until.findObject(By.pkg(target).text(keyboardString("emoji_search_title"))), TIMEOUT);
+            assertNotNull("Emoji search activity did not open", searchTitle);
+            key("s").click(); key("m").click(); key("i").click(); key("l").click(); key("e").click();
+            UiObject2 smileEmoji = device.wait(Until.findObject(By.pkg(target).desc("\uD83D\uDE00")), TIMEOUT);
+            assertNotNull("Expected grinning face emoji in search results", smileEmoji);
+            evidence("54-emoji-search-solid-strip-and-custom-bg");
+
+            // Verify the 2-row emoji search strip is a uniform solid background (not the squished RGB custom bitmap),
+            // while the main keyboard below still renders the custom RGB background bands intact.
+            Rect emojiKeyBounds = smileEmoji.getVisibleBounds();
+            Rect qBounds = key("q").getVisibleBounds();
+            Rect spaceBounds = key(keyboardString("spoken_description_space")).getVisibleBounds();
+            Bitmap shot = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            assertNotNull(shot);
+            try {
+                int sampleX = Math.min(shot.getWidth() - 40, emojiKeyBounds.right + 120);
+                int stripTopY = emojiKeyBounds.top + 20;
+                int stripBottomY = Math.min(qBounds.top - 120, emojiKeyBounds.bottom + 80);
+                int stripTopColor = shot.getPixel(sampleX, stripTopY);
+                int stripBottomColor = shot.getPixel(sampleX, stripBottomY);
+                assertTrue("Emoji search strip top/bottom must be uniform solid color, not squished RGB bands: top="
+                        + Integer.toHexString(stripTopColor) + " bottom=" + Integer.toHexString(stripBottomColor),
+                        Math.abs(Color.red(stripTopColor) - Color.red(stripBottomColor)) < 15
+                                && Math.abs(Color.green(stripTopColor) - Color.green(stripBottomColor)) < 15
+                                && Math.abs(Color.blue(stripTopColor) - Color.blue(stripBottomColor)) < 15);
+                int topKeyBg = shot.getPixel(Math.max(4, qBounds.left + 4), Math.max(4, qBounds.top + 4));
+                int bottomKeyBg = shot.getPixel(Math.max(4, spaceBounds.left - 20), Math.min(shot.getHeight() - 4, spaceBounds.bottom - 8));
+                assertTrue("Main keyboard top band must still show custom red background: " + Integer.toHexString(topKeyBg),
+                        Color.red(topKeyBg) > Color.blue(topKeyBg) + 80);
+                assertTrue("Main keyboard bottom band must still show custom blue background: " + Integer.toHexString(bottomKeyBg),
+                        Color.blue(bottomKeyBg) > Color.red(bottomKeyBg) + 80);
+            } finally {
+                shot.recycle();
+            }
+
+            smileEmoji.click();
+            assertTrue("EmojiSearchActivity must finish after picking emoji",
+                    device.wait(Until.gone(By.pkg(target).text(keyboardString("emoji_search_title"))), TIMEOUT));
+            text("\uD83D\uDE00");
+            assertTrue("Emoji palette must reappear after emoji search selection (#2802)",
+                    device.wait(Until.hasObject(By.res(target, "emoji_pager")), TIMEOUT));
+            assertNotNull("Newly picked emoji must appear immediately on the Recents tab (#2883)",
+                    device.wait(Until.findObject(By.pkg(target).desc("\uD83D\uDE00")), TIMEOUT));
+            Bundle afterPick = dictionaryFixture("background-and-emoji-state");
+            assertTrue("Keyboard must remain shown after emoji search (#2802)", afterPick.getBoolean("isInputViewShown"));
+            assertEquals("EMOJI", afterPick.getString("switchState"));
+            ArrayList<String> recents = afterPick.getStringArrayList("recentEmojis");
+            assertNotNull(recents);
+            assertEquals("Picked emoji must be persisted first in RecentEmojis (#2883)", "\uD83D\uDE00", recents.get(0));
+            assertTrue("Previous recent emoji must remain preserved", recents.contains("\uD83D\uDD25"));
+            evidence("55-emoji-search-recents-updated");
+
+            // Incognito host editor (IME_FLAG_NO_PERSONALIZED_LEARNING) must still insert emoji without leaking to RecentEmojis.
+            dictionaryFixture("clear-recent-emojis");
+            scenario("emoji-search-incognito");
+            key("q");
+            key(keyboardString("spoken_description_emoji")).click();
+            key(keyboardString("spoken_description_search")).click();
+            assertNotNull(device.wait(Until.findObject(By.pkg(target).text(keyboardString("emoji_search_title"))), TIMEOUT));
+            key("f").click(); key("i").click(); key("r").click(); key("e").click();
+            UiObject2 fireEmoji = device.wait(Until.findObject(By.pkg(target).desc("\uD83D\uDD25")), TIMEOUT);
+            assertNotNull(fireEmoji);
+            fireEmoji.click();
+            assertTrue(device.wait(Until.gone(By.pkg(target).text(keyboardString("emoji_search_title"))), TIMEOUT));
+            text("\uD83D\uDD25");
+            Bundle afterIncognito = dictionaryFixture("background-and-emoji-state");
+            assertTrue("Keyboard must remain shown after incognito emoji search", afterIncognito.getBoolean("isInputViewShown"));
+            ArrayList<String> incognitoRecents = afterIncognito.getStringArrayList("recentEmojis");
+            assertTrue("Incognito editor must not persist searched emoji to RecentEmojis: " + incognitoRecents,
+                    incognitoRecents == null || incognitoRecents.isEmpty());
+            evidence("56-emoji-search-incognito-no-leak");
+            step("PASS #2781/#2802/#2883: solid emoji search strip preserves main custom RGB background, broadcast commits emoji, recents update immediately and respect incognito");
+        } finally {
+            dictionaryFixture("clear-recent-emojis");
+            dictionaryFixture("cleanup");
+        }
     }
 
     @Test public void symbolUtilityKeysCanBeHiddenWithoutMovingTheSpacebar() throws Exception {

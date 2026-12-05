@@ -339,7 +339,11 @@ public final class EmojiPalettesView extends LinearLayout
 
     public void startEmojiPalettes(final KeyVisualAttributes keyVisualAttr,
                final EditorInfo editorInfo, final KeyboardActionListener keyboardActionListener) {
+        final boolean wasInitialized = initialized;
         initialize();
+        if (wasInitialized) {
+            reloadRecents();
+        }
 
         setupBottomRowKeyboard(editorInfo, keyboardActionListener);
         final KeyDrawParams params = new KeyDrawParams();
@@ -347,6 +351,14 @@ public final class EmojiPalettesView extends LinearLayout
         new EmojiLayoutParams(getResources()).setEmojiListProperties(mPager); // necessary when floating
         setupSidePadding();
         initDictionaryFacilitator();
+    }
+
+    public void reloadRecents() {
+        getRecentsKeyboard().flushPendingRecentKeys();
+        mEmojiCategory.reloadRecents();
+        if (initialized && mPager != null && mPager.getAdapter() != null) {
+            mPager.getAdapter().notifyItemChanged(mEmojiCategory.getRecentTabId());
+        }
     }
 
     void addRecentKey(final Key key) {

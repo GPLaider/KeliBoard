@@ -93,14 +93,29 @@ public final class EditorActivity extends Activity {
         keyDownEvents.clear();
         connectionEvents.clear();
         editor.setId(R.id.smoke_editor);
-        editor.setSingleLine(true);
-        editor.setInputType(getIntent().getBooleanExtra("plainText", false)
-                ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
-                : InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        editor.setImeOptions((getIntent().getBooleanExtra("plainText", false) ? 0 : EditorInfo.IME_FLAG_FORCE_ASCII)
-                | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        boolean multilineCaps = getIntent().getBooleanExtra("multilineCaps", false);
+        boolean allowLearning = getIntent().getBooleanExtra("allowLearning", false);
+        int learningFlag = allowLearning ? 0 : EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        if (multilineCaps) {
+            editor.setSingleLine(false);
+            editor.setMinLines(3);
+            editor.setInputType(InputType.TYPE_CLASS_TEXT
+                    | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+            editor.setImeOptions(EditorInfo.IME_FLAG_NO_ENTER_ACTION
+                    | learningFlag
+                    | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        } else {
+            editor.setSingleLine(true);
+            editor.setInputType(getIntent().getBooleanExtra("plainText", false)
+                    ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+                    : InputType.TYPE_CLASS_TEXT
+                    | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            editor.setImeOptions((getIntent().getBooleanExtra("plainText", false) ? 0 : EditorInfo.IME_FLAG_FORCE_ASCII)
+                    | learningFlag | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        }
         String selectionFixture = getIntent().getStringExtra("selectionFixture");
         if ("recapitalize-backward".equals(selectionFixture) || "recapitalize-forward".equals(selectionFixture)) {
             editor.setText("pre hello world post");

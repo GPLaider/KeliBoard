@@ -35,6 +35,7 @@ import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.emoji.EmojiSearchActivity
+import helium314.keyboard.keyboard.emoji.RecentEmojis
 import helium314.keyboard.keyboard.internal.keyboard_parser.LayoutParser
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.ClipboardHistoryManager
@@ -647,17 +648,49 @@ class InputTest {
     }
 
     @Test fun emojiSearchResultWaitsForHostEditor() {
-        ShadowInputMethodService.currentPrivateImeOptions =
-            "helium314.keyboard.keyboard.emoji.search.300,"
-        val result = Intent(EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION)
-            .putExtra(EmojiSearchActivity.EMOJI_KEY, "😀")
+        RecentEmojis.set(emptyList())
+        try {
+            ShadowInputMethodService.currentPrivateImeOptions =
+                "helium314.keyboard.keyboard.emoji.search.300,"
+            val result = Intent(EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION)
+                .setPackage(latinIME.packageName)
+                .putExtra(EmojiSearchActivity.EMOJI_KEY, "😀")
 
-        latinIME.onStartCommand(result, 0, 42)
-        assertEquals("", ShadowInputMethodService.text)
+            latinIME.sendBroadcast(result)
+            ShadowLooper.runUiThreadTasks()
+            assertEquals("", ShadowInputMethodService.text)
+            assertEquals(emptyList(), RecentEmojis.get())
 
-        ShadowInputMethodService.currentPrivateImeOptions = null
-        latinIME.onStartInputView(EditorInfo(), false)
-        assertEquals("😀", ShadowInputMethodService.text)
+            ShadowInputMethodService.currentPrivateImeOptions = null
+            latinIME.onStartInputView(EditorInfo(), false)
+            assertEquals("😀", ShadowInputMethodService.text)
+            assertEquals(listOf("😀"), RecentEmojis.get())
+        } finally {
+            RecentEmojis.set(emptyList())
+        }
+    }
+
+    @Test fun emojiSearchResultRespectsHostIncognitoMode() {
+        RecentEmojis.set(emptyList())
+        try {
+            ShadowInputMethodService.currentImeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            val incognitoInfo = EditorInfo().apply {
+                imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            }
+            latinIME.onStartInputView(incognitoInfo, false)
+            val result = Intent(EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION)
+                .setPackage(latinIME.packageName)
+                .putExtra(EmojiSearchActivity.EMOJI_KEY, "😀")
+
+            latinIME.sendBroadcast(result)
+            ShadowLooper.runUiThreadTasks()
+            assertEquals("😀", ShadowInputMethodService.text)
+            assertEquals(emptyList(), RecentEmojis.get())
+        } finally {
+            ShadowInputMethodService.currentImeOptions = 0
+            RecentEmojis.set(emptyList())
+            latinIME.onStartInputView(EditorInfo(), false)
+        }
     }
 
     @Test fun pasteKeyAndCtrlVCommitPlainTextClipboard() {

@@ -1,5 +1,83 @@
 # IME smoke validation
 
+## Symbols Enter auto-caps, emoji search background, and emoji search recents/lifecycle - 2026-12-05 (Asia/Seoul)
+
+Base: `5d779938`. Evidence: `build/upstream-followup-20261205/`.
+
+- **[HeliBoard #2873](https://github.com/HeliBorg/HeliBoard/issues/2873)**:
+  Returning from the symbols layout to alphabet after sentence-ending punctuation
+  and Enter (e.g. `"Bla !\n"`) left the keyboard lowercase (`ALPHABET` /
+  `ShiftMode.UNSHIFT`), typing `"Bla !\nh"` on unmodified `5d779938` on both
+  A063 and A142 (`baseline-diag-<serial>/`, `baseline-diag2-<serial>/`).
+  Root cause: `KeyboardState.loadLayout()` only called `requestUpdatingShiftState`
+  for `ShiftMode.AUTOMATIC` (dropping `ShiftMode.UNSHIFT` during PR #2648), while
+  `Constants.isLetterCode('\n')` is false (unlike `' '`). `loadLayout()` now
+  synchronizes `shiftMode` and refreshes auto-caps for both `UNSHIFT` and
+  `AUTOMATIC`, restoring auto-capitalisation after `!`/`?` + Enter and manual
+  returns (`ABC` / utility toggles) while preserving manual Shift / Caps Lock
+  overrides across reloads (`#2830`).
+- **[HeliBoard #2781](https://github.com/HeliBorg/HeliBoard/issues/2781)**:
+  Earlier commit `d40844e8` (`copyForView`) already prevented `main_keyboard_frame`
+  from sharing its background `Drawable` instance, so the transparent-bottom
+  corruption on the main keyboard was already fixed on this base. Two remaining
+  `#2781` defects still reproduced on `5d779938`:
+  1. `Colors.setBackground(view, MAIN_BACKGROUND)` crashed with
+     `IllegalArgumentException: width and height must be > 0` whenever
+     `!backgroundSetupDone` and a view was unmeasured (including
+     `EmojiSearchActivity.init()`). All three `Colors` implementations now guard
+     against non-positive view bounds until a measured view lays out.
+  2. `EmojiSearchActivity.init()` stamped the full-keyboard custom background
+     bitmap (`1080x772` / `1084x774`) onto the 2-row `emojiPageKeyboardView` strip
+     (`1080x308` / `1084x308`), vertically squishing it ~2.5x between the solid
+     title and search bars (`baseline-diag-<serial>/`), and cached `colors`
+     across configuration changes. `EmojiSearchActivity` now refreshes `colors`
+     in `init()` and uses solid `MAIN_BACKGROUND` color for `emojiPageKeyboardView`.
+- **[HeliBoard #2802](https://github.com/HeliBorg/HeliBoard/issues/2802) / [#2883](https://github.com/HeliBorg/HeliBoard/issues/2883)**:
+  `EmojiSearchActivity.onStop()` still called `startService(LatinIME)` with
+  `stopSelf(startId)` (the `InputMethodService` restart / `IInputMethodPrivilegedOperations`
+  crash path fixed upstream in `d3455b47`), constructed a fresh `Handler` on every
+  `onGloballyPositioned` call so `removeCallbacks(closer)` could never cancel a
+  scheduled `closer`, and updated `EmojiPalettesView` directly instead of
+  persisting in host-editor context and reloading recents in
+  `EmojiPalettesView.startEmojiPalettes()`. `EmojiSearchActivity` now sends an
+  app-internal `RECEIVER_NOT_EXPORTED` broadcast, reuses one `mainHandler` and
+  cancels/guards `closer`, `LatinIME` preserves `mPendingEmojiSearchResult` and
+  persists `RecentEmojis` only when the host editor is non-incognito, and
+  `EmojiPalettesView.startEmojiPalettes()` flushes and reloads recents so newly
+  picked emojis appear immediately on the Recents tab. Note: on A063/A142 with
+  `EditorActivity`, the IME did not spontaneously close before the fix, so live
+  app-specific closing (e.g. Instagram) is not claimed reproduced on these phones.
+- **[HeliBoard #2708](https://github.com/HeliBorg/HeliBoard/issues/2708)**:
+  Not reproduced on non-foldable A063/A142 (`baseline-diag2-<serial>/` passed
+  initial upward drag and subsequent horizontal re-drag with `isInputViewShown=true`),
+  consistent with the report's Galaxy A52 control. Not claimed fixed.
+
+Before-fix evidence: `candidates-before.zip` / `candidates-before.log` (6 focused
+unit failures on `5d779938`), `baseline-diag-<serial>/` and
+`baseline-diag2-<serial>/` (real-device `#2873` lowercase failure and `#2781`
+squished custom RGB background strip screenshots on both phones).
+
+- **381 full unit tests PASS**, zero failures/errors/skips;
+  `final-unit-results.zip`, `unit-summary.json`, `final-unit-apk-build.log`.
+- **20 full regression methods PASS on each A063/A142**, in
+  `verified-regression-<serial>/` (including pixel checks proving the uniform
+  solid emoji search strip and intact main custom RGB background, immediate
+  Recents tab update, incognito non-persistence, and `!`/`?` + Enter auto-caps).
+- Original input/settings/multilingual smoke **PASS on both phones**, in
+  `original-smoke-<serial>/`. All runners restored original IME/subtype/settings
+  and removed disposable packages with empty `cleanup_errors` and `diagnostic_errors`.
+- Signed minified ARM64 `.debug` APK verified with `apksigner verify --verbose`
+  (`apk-signature.txt`), manifest excludes smoke setup/provider (`debug-manifest.txt`).
+  `KeliBoard_4.0.2-debug.apk` SHA-256:
+  `3f3bbb087dcd2522461c069ba6497075a935c90b5189465af3b65988e13dbe9d`.
+  Physical runtime tests use the separate unminified `.smoke` APK
+  (`30d9fbddae5164c0383c5bf935ba54ec9de8c893abdeb7abd22c2b385f23c8a1`).
+
+Cleanup removed 13 completed Robolectric extraction directories via
+`Safe-Cleanup.ps1 -Mode Delete` (`475,673,693` file bytes; observed Windows D:
+free-space increase `476,327,936` bytes). Receipts: `cleanup-plan.json`,
+`cleanup-receipt.json`, `cleanup-harness.log`.
+
 ## Symbol utility keys and physical emoji shortcut - 2026-12-05 (Asia/Seoul)
 
 Base: `8fb65d5d`. Evidence: `build/upstream-more-20261205/`.

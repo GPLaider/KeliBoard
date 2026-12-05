@@ -27,7 +27,20 @@ import java.io.File
 import java.util.UUID
 import helium314.keyboard.settings.preferences.restoreBackupArchive
 import helium314.keyboard.latin.database.Database
+import helium314.keyboard.keyboard.emoji.EmojiSearchActivity
+import helium314.keyboard.keyboard.emoji.RecentEmojis
+import helium314.keyboard.latin.dictionary.DictionaryFactory
+import helium314.keyboard.latin.utils.DictionaryInfoUtils
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
+import android.view.View
 import java.io.ByteArrayOutputStream
+import java.io.FileOutputStream
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -56,6 +69,16 @@ class RegressionDictionaryProvider : ContentProvider() {
                     removed += ctx.contentResolver.delete(uri, "${Words.WORD} LIKE ?", arrayOf("$prefix%"))
                 }
                 prefs.edit(commit = true) { remove("backup-rows"); remove("backup-prefix") }
+                DictionaryInfoUtils.getCacheDirectoryForLocale(Locale.US, ctx)?.let { dir ->
+                    File(dir, "emoji_en-US.dict").delete()
+                }
+                EmojiSearchActivity.closeDictionaryFacilitator()
+                for (night in listOf(false, true)) {
+                    for (landscape in listOf(false, true)) {
+                        Settings.getCustomBackgroundFile(ctx, night, landscape).delete()
+                    }
+                }
+                Settings.clearCachedBackgroundImages()
                 return removed
             }
             return when (method) {
@@ -286,6 +309,85 @@ class RegressionDictionaryProvider : ContentProvider() {
                         ctx.prefs().edit(commit = true) { putInt(key, original) }
                     }
                 }
+                "seed-emoji-dict" -> onMain {
+                    val dir = checkNotNull(DictionaryInfoUtils.getCacheDirectoryForLocale(Locale.US, ctx))
+                    val dictFile = File(dir, "emoji_en-US.dict")
+                    dictFile.writeBytes(buildTinyEmojiDictV202())
+                    EmojiSearchActivity.closeDictionaryFacilitator()
+                    val loaded = DictionaryFactory.getDictionary(dictFile, Locale.US)
+                    val valid = loaded != null
+                    loaded?.close()
+                    Bundle().apply {
+                        putBoolean("valid", valid)
+                        putString("path", dictFile.absolutePath)
+                        putInt("localesCount", DictionaryInfoUtils.getLocalesWithEmojiDicts(ctx).size)
+                    }
+                }
+                "seed-custom-background" -> onMain {
+                    val bitmap = Bitmap.createBitmap(1080, 600, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bitmap)
+                    val paint = Paint()
+                    paint.color = Color.rgb(220, 40, 40)
+                    canvas.drawRect(0f, 0f, 1080f, 200f, paint)
+                    paint.color = Color.rgb(40, 200, 40)
+                    canvas.drawRect(0f, 200f, 1080f, 400f, paint)
+                    paint.color = Color.rgb(40, 80, 220)
+                    canvas.drawRect(0f, 400f, 1080f, 600f, paint)
+                    for (night in listOf(false, true)) {
+                        val file = Settings.getCustomBackgroundFile(ctx, night, false)
+                        file.parentFile?.mkdirs()
+                        FileOutputStream(file).use { out ->
+                            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                        }
+                    }
+                    bitmap.recycle()
+                    Settings.clearCachedBackgroundImages()
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                    Bundle().apply { putBoolean("seeded", true) }
+                }
+                "clear-recent-emojis" -> onMain {
+                    RecentEmojis.set(emptyList())
+                    Bundle().apply { putBoolean("cleared", RecentEmojis.get().isEmpty()) }
+                }
+                "seed-recent-fire" -> onMain {
+                    RecentEmojis.set(listOf("\uD83D\uDD25"))
+                    Bundle().apply { putStringArrayList("recentEmojis", ArrayList(RecentEmojis.get())) }
+                }
+                "keyboard-shift-state" -> onMain {
+                    val kb = KeyboardSwitcher.getInstance().keyboard
+                    val elem = kb?.mId?.element
+                    Bundle().apply {
+                        putString("element", elem?.name ?: "NULL")
+                        putBoolean("isAlphabet", elem?.isAlphabet == true)
+                        putBoolean("isAutoShifted", elem == helium314.keyboard.keyboard.KeyboardElement.ALPHABET_AUTOMATIC_SHIFTED)
+                        putBoolean("isManualShifted", elem == helium314.keyboard.keyboard.KeyboardElement.ALPHABET_MANUAL_SHIFTED)
+                        putBoolean("isShiftLocked", elem == helium314.keyboard.keyboard.KeyboardElement.ALPHABET_SHIFT_LOCKED)
+                        putBoolean("isSymbols", elem == helium314.keyboard.keyboard.KeyboardElement.SYMBOLS
+                                || elem == helium314.keyboard.keyboard.KeyboardElement.SYMBOLS_SHIFTED)
+                        putString("switchState", KeyboardSwitcher.getInstance().keyboardSwitchState.name)
+                    }
+                }
+                "background-and-emoji-state" -> onMain {
+                    val switcher = KeyboardSwitcher.getInstance()
+                    val imeField = KeyboardSwitcher::class.java.getDeclaredField("mLatinIME").apply { isAccessible = true }
+                    val ime = imeField.get(switcher) as LatinIME
+                    val frameField = KeyboardSwitcher::class.java.getDeclaredField("mMainKeyboardFrame").apply { isAccessible = true }
+                    val mainFrame = frameField.get(switcher) as? View
+                    val bg = mainFrame?.background
+                    val bmp = (bg as? BitmapDrawable)?.bitmap
+                    Bundle().apply {
+                        putBoolean("isInputViewShown", ime.isInputViewShown)
+                        putBoolean("isEmojiSearch", ime.isEmojiSearch)
+                        putString("switchState", switcher.keyboardSwitchState.name)
+                        putStringArrayList("recentEmojis", ArrayList(RecentEmojis.get()))
+                        putInt("mainFrameWidth", mainFrame?.width ?: -1)
+                        putInt("mainFrameHeight", mainFrame?.height ?: -1)
+                        putString("mainBgClass", bg?.javaClass?.name ?: "NULL")
+                        putParcelable("mainBgBounds", bg?.bounds?.let { Rect(it) })
+                        putInt("mainBgBitmapWidth", bmp?.width ?: -1)
+                        putInt("mainBgBitmapHeight", bmp?.height ?: -1)
+                    }
+                }
                 else -> error("Unknown fixed dictionary fixture: $method")
             }
         } finally {
@@ -305,6 +407,67 @@ class RegressionDictionaryProvider : ContentProvider() {
             entries.forEach { (name, bytes) -> zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry() }
         }
         out.toByteArray()
+    }
+
+    private fun buildTinyEmojiDictV202(): ByteArray {
+        fun writeCodePoints(out: ByteArrayOutputStream, text: String) {
+            var i = 0
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                if (cp in 0x20..0xFF) {
+                    out.write(cp)
+                } else {
+                    out.write((cp ushr 16) and 0xFF)
+                    out.write((cp ushr 8) and 0xFF)
+                    out.write(cp and 0xFF)
+                }
+                i += Character.charCount(cp)
+            }
+            out.write(0x1F)
+        }
+        val attrs = ByteArrayOutputStream()
+        for ((k, v) in listOf(
+            "date" to "1700000000",
+            "dictionary" to "emoji:en_us",
+            "description" to "Emoji regression fixture",
+            "locale" to "en_US",
+            "version" to "1"
+        )) {
+            writeCodePoints(attrs, k)
+            writeCodePoints(attrs, v)
+        }
+        val headerSize = 12 + attrs.size()
+        val dict = ByteArrayOutputStream()
+        // Magic 0x9BC13AFE
+        dict.write(0x9B); dict.write(0xC1); dict.write(0x3A); dict.write(0xFE)
+        // Version 202 (0x00CA)
+        dict.write(0x00); dict.write(0xCA)
+        // Flags (2 bytes)
+        dict.write(0x00); dict.write(0x00)
+        // Header size (4 bytes big-endian)
+        dict.write((headerSize ushr 24) and 0xFF)
+        dict.write((headerSize ushr 16) and 0xFF)
+        dict.write((headerSize ushr 8) and 0xFF)
+        dict.write(headerSize and 0xFF)
+        dict.write(attrs.toByteArray())
+
+        // Root PtNodeArray: 2 sorted entries ("fire" -> 🔥, "smile" -> 😀)
+        val entries = listOf("fire" to "\uD83D\uDD25", "smile" to "\uD83D\uDE00")
+        dict.write(entries.size)
+        for ((word, emoji) in entries) {
+            // FLAG_HAS_MULTIPLE_CHARS (0x20) | FLAG_IS_TERMINAL (0x10) | FLAG_HAS_SHORTCUT_TARGETS (0x08) | FLAG_IS_NOT_A_WORD (0x02)
+            dict.write(0x3A)
+            writeCodePoints(dict, word)
+            dict.write(200) // frequency
+            val shortcutBody = ByteArrayOutputStream()
+            shortcutBody.write(0x0E) // no next, prob 14
+            writeCodePoints(shortcutBody, emoji)
+            val shortcutListSize = 2 + shortcutBody.size()
+            dict.write((shortcutListSize ushr 8) and 0xFF)
+            dict.write(shortcutListSize and 0xFF)
+            dict.write(shortcutBody.toByteArray())
+        }
+        return dict.toByteArray()
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null

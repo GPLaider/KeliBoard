@@ -84,6 +84,12 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
         }
     }
 
+    fun reloadRecents() {
+        val recentsKbd = getKeyboard(Category.RECENTS, 0)
+        recentsKbd.removeAllKeys()
+        recentsKbd.loadRecentKeys(categoryKeyboardMap.values)
+    }
+
     fun clearKeyboardCache() {
         categoryKeyboardMap.clear()
         for (props in shownCategories) props.mPageCount = -1 // reset page count in case size (number of keys per row) changed

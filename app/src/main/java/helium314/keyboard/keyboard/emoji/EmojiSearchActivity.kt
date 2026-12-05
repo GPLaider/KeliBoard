@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
@@ -115,7 +116,8 @@ private const val TAG = "emoji-search"
  * This activity is displayed in a gap created for it above the keyboard and below the host app, and disables the host app.
  */
 class EmojiSearchActivity : ComponentActivity() {
-    private val colors = Settings.getValues().mColors
+    private var colors = Settings.getValues().mColors
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var imeOpened = false
     private var firstSearchDone = false
     private var screenHeight by Delegates.notNull<Int>()
@@ -131,7 +133,7 @@ class EmojiSearchActivity : ComponentActivity() {
     private var searchText = ""
 
     private val closer = Runnable {
-        if (!imeVisible) {
+        if (!imeVisible && !isFinishing && pressedKey == null) {
             Log.d(TAG, "IME closed")
             imeClosed = true
             cancel()
@@ -159,8 +161,9 @@ class EmojiSearchActivity : ComponentActivity() {
                             imeVisible = bottom < screenHeight - 100
                             Log.d(TAG, "imeVisible: $imeVisible, firstSearchDone: $firstSearchDone, imeOpened: $imeOpened, " +
                                 "bottom: $bottom, keyboardState: ${KeyboardSwitcher.getInstance().keyboardSwitchState}")
-                            if (imeOpened && !imeVisible) {
-                                Handler(this@EmojiSearchActivity.mainLooper).postDelayed(closer, 200)
+                            if (imeOpened && !imeVisible && !isFinishing && pressedKey == null) {
+                                mainHandler.removeCallbacks(closer)
+                                mainHandler.postDelayed(closer, 200)
                             }
                             if (imeOpened && !isAlphaKeyboard()) {
                                 cancel()
@@ -169,7 +172,7 @@ class EmojiSearchActivity : ComponentActivity() {
                             if (imeVisible && firstSearchDone && isAlphaKeyboard()) {
                                 Log.d(TAG, "IME opened in onGloballyPositioned")
                                 imeOpened = true
-                                Handler(this@EmojiSearchActivity.mainLooper).removeCallbacks(closer)
+                                mainHandler.removeCallbacks(closer)
                             }
                             heightPx = it.size.height
                             heightDp = with(localDensity) { it.size.height.toDp() }
@@ -217,6 +220,8 @@ class EmojiSearchActivity : ComponentActivity() {
                                     platformImeOptions = PlatformImeOptions(encodePrivateImeOptions(PrivateImeOptions(heightPx)))),
                                 keyboardActions = KeyboardActions(onDone = {
                                     if (Settings.getValues().mAutoCorrectEnabled) pressedKey = firstKey
+                                    mainHandler.removeCallbacks(closer)
+                                    imeClosed = false
                                     finish()
                                 }),
                                 singleLine = true,
@@ -270,22 +275,32 @@ class EmojiSearchActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        val intent = Intent(this, LatinIME::class.java).setAction(EMOJI_SEARCH_DONE_ACTION)
-            .putExtra(IME_CLOSED_KEY, imeClosed)
-        pressedKey?.let {
-            intent.putExtra(EMOJI_KEY, if (it.code == KeyCode.MULTIPLE_CODE_POINTS)
-                it.getOutputText()
-            else
-                Character.toString(it.code))
-
-            KeyboardSwitcher.getInstance().emojiPalettesView.addRecentKey(it)
+        mainHandler.removeCallbacks(closer)
+        val selectedEmoji = pressedKey?.let { getEmoji(it) }
+        val hideIme = imeClosed && selectedEmoji == null
+        Log.d(TAG, "search ending. Selected emoji: $selectedEmoji. imeClosed: $hideIme")
+        val intent = Intent(EMOJI_SEARCH_DONE_ACTION).setPackage(packageName)
+            .putExtra(IME_CLOSED_KEY, hideIme)
+        if (selectedEmoji != null) {
+            intent.putExtra(EMOJI_KEY, selectedEmoji)
         }
-        startService(intent)
+        sendBroadcast(intent)
         super.onStop()
     }
 
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(closer)
+        super.onDestroy()
+    }
+
+    private fun getEmoji(key: Key): String? = if (key.code == KeyCode.MULTIPLE_CODE_POINTS)
+        key.getOutputText()
+    else
+        Character.toString(key.code)
+
     private fun init() {
         Log.d(TAG, "init start")
+        colors = Settings.getValues().mColors
         @Suppress("DEPRECATION")
         screenHeight = windowManager.defaultDisplay.height
         Log.d(TAG, "screenHeight: $screenHeight")
@@ -306,8 +321,7 @@ class EmojiSearchActivity : ComponentActivity() {
         emojiPageKeyboardView.setKeyboard(keyboard)
         emojiPageKeyboardView.layoutParams =
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        emojiPageKeyboardView.background = null
-        colors.setBackground(emojiPageKeyboardView, ColorType.MAIN_BACKGROUND)
+        emojiPageKeyboardView.setBackgroundColor(colors.get(ColorType.MAIN_BACKGROUND))
         emojiPageKeyboardView.setPadding(0, 10, 0, 10)
         loadEmojiDefaultVersionsAndPopupSpecs(this)
 
@@ -317,6 +331,8 @@ class EmojiSearchActivity : ComponentActivity() {
 
             override fun onReleaseKey(key: Key) {
                 pressedKey = key
+                mainHandler.removeCallbacks(closer)
+                imeClosed = false
                 finish()
             }
 

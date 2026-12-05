@@ -118,7 +118,6 @@ class KeyboardState(private val switchActions: SwitchActions) {
         } else {
             // Reset keyboard to alphabet mode.
             loadLayout(Alphabet(ShiftMode.UNSHIFT, autoCapsFlags, recapitalizeMode))
-            switchActions.requestUpdatingShiftState(autoCapsFlags, recapitalizeMode)
         }
         switchActions.setOneHandedModeEnabled(onHandedModeEnabled)
         switchActions.setFloatingKeyboardEnabled(Settings.getValues().mIsFloatingKeyboard)
@@ -177,7 +176,10 @@ class KeyboardState(private val switchActions: SwitchActions) {
             Log.d(TAG, "loadLayout($layout)")
         }
         when (layout) {
-            is Alphabet -> switchActions.setAlphabetKeyboard(layout.shiftMode)
+            is Alphabet -> {
+                shiftMode = layout.shiftMode
+                switchActions.setAlphabetKeyboard(layout.shiftMode)
+            }
             Utility.SYMBOLS -> switchActions.setSymbolsKeyboard()
             Utility.SYMBOLS_SHIFTED -> switchActions.setSymbolsShiftedKeyboard()
             Utility.EMOJI -> switchActions.setEmojiKeyboard()
@@ -188,7 +190,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         mode = layout.mode()
         recapitalizeMode = null
         isInSpaceToAlpha = false
-        if (layout is Alphabet && layout.shiftMode == ShiftMode.AUTOMATIC) {
+        if (layout is Alphabet && (layout.shiftMode == ShiftMode.UNSHIFT || layout.shiftMode == ShiftMode.AUTOMATIC)) {
             switchActions.requestUpdatingShiftState(layout.autoCapsFlags, layout.recapitalizeMode)
         }
     }

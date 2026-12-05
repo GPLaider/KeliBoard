@@ -34,6 +34,7 @@ class RegressionSetupActivity : Activity() {
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
             "utility-keys-default", "utility-keys-hidden", "physical-emoji",
+            "autocap-multiline", "emoji-search-bg", "emoji-search-incognito",
             "recapitalize-backward", "recapitalize-backward-unicode", "recapitalize-forward",
             "option-scaled", "option-toolbar-padding", "option-symbols", "option-tab", "option-repeat", "appearance-split",
             "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "clipboard-clear",
@@ -71,21 +72,22 @@ class RegressionSetupActivity : Activity() {
             putString(Settings.PREF_ADDITIONAL_SUBTYPES, enabledString)
             putString(Settings.PREF_ENABLED_SUBTYPES, enabledString)
             putString(Settings.PREF_SELECTED_SUBTYPE, settingsSubtype.toPref())
-            putBoolean(Settings.PREF_AUTO_CAP, false)
+            putBoolean(Settings.PREF_AUTO_CAP, scenario == "autocap-multiline")
             putBoolean(Settings.PREF_AUTO_CORRECTION, false)
             putBoolean(Settings.PREF_SHOW_NUMPAD_KEY, scenario != "utility-keys-hidden")
             putBoolean(Settings.PREF_SHOW_DPAD_KEY, scenario != "utility-keys-hidden")
-            putBoolean(Settings.PREF_SHOW_EMOJI_KEY, false)
+            putBoolean(Settings.PREF_SHOW_EMOJI_KEY, scenario == "emoji-search-bg" || scenario == "emoji-search-incognito")
             putBoolean(Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY, true)
             putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
+            putBoolean(Settings.PREF_FLOATING_ENABLED_PREFIX + resources.displayMetrics.widthPixels, false)
             putString(Settings.PREF_LANGUAGE_SWITCH_KEY, "internal")
             putBoolean(Settings.PREF_CLIPBOARD_SINGLE_COLUMN, scenario == "clipboard-list")
             for (prefix in listOf(Settings.PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX,
                     Settings.PREF_VERTICAL_KEY_GAP_SCALE_PREFIX, Settings.PREF_KEY_GAP_SCALE_PREFIX,
                     Settings.PREF_TOP_PADDING_SCALE_PREFIX, Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX))
                 for (index in 0..3) remove(helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(prefix, index, 2))
-            putBoolean(Settings.PREF_THEME_KEY_BORDERS, scenario?.startsWith("appearance-") == true)
-            if (scenario?.startsWith("appearance-") == true) {
+            putBoolean(Settings.PREF_THEME_KEY_BORDERS, scenario.startsWith("appearance-"))
+            if (scenario.startsWith("appearance-")) {
                 val prefix = when (scenario) {
                     "appearance-horizontal" -> Settings.PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX
                     "appearance-vertical" -> Settings.PREF_VERTICAL_KEY_GAP_SCALE_PREFIX
@@ -124,7 +126,7 @@ class RegressionSetupActivity : Activity() {
             remove(Settings.PREF_PERIOD_LONGPRESS_TIMEOUT)
             remove(Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT)
             putBoolean(Settings.PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD, true)
-            if (scenario == "toolbar-actions" || scenario?.startsWith("clipboard-") == true) {
+            if (scenario == "toolbar-actions" || scenario.startsWith("clipboard-")) {
                 putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name)
                 putString(Settings.PREF_TOOLBAR_KEYS, if (scenario == "toolbar-actions")
                     "AUTOCORRECT:true|LANGUAGE_SWITCH:true|HIDE_KEYBOARD:true" else "CLIPBOARD:true")
@@ -142,13 +144,30 @@ class RegressionSetupActivity : Activity() {
             EnumMap<ToolbarKey, Pair<Int?, Int?>>(ToolbarKey::class.java).apply {
                 put(ToolbarKey.AUTOCORRECT, null to KeyCode.TOGGLE_AUTOCORRECT)
             })
+        if (scenario != "emoji-search-bg") {
+            for (night in listOf(false, true)) {
+                for (landscape in listOf(false, true)) {
+                    Settings.getCustomBackgroundFile(this, night, landscape).delete()
+                }
+            }
+            Settings.clearCachedBackgroundImages()
+        }
+        if (scenario == "emoji-search-bg") {
+            preferences.edit(commit = true) {
+                putInt(Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_ID,
+                    helium314.keyboard.keyboard.emoji.EmojiCategory.Category.RECENTS.ordinal)
+            }
+        }
         SubtypeSettings.init(this)
         RichInputMethodManager.getInstance().refreshSubtypeCaches()
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
         KeyboardSwitcher.getInstance().switchToSubtype(settingsSubtype.toAdditionalSubtype())
         startActivity(Intent().setComponent(ComponentName("io.github.gplaider.keliboard.imesmoke",
             "io.github.gplaider.keliboard.imesmoke.EditorActivity"))
-            .putExtra("plainText", true).putExtra("selectionFixture", scenario)
+            .putExtra("plainText", true)
+            .putExtra("multilineCaps", scenario == "autocap-multiline")
+            .putExtra("allowLearning", scenario == "emoji-search-bg")
+            .putExtra("selectionFixture", scenario)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         setResult(RESULT_OK)
         finish()

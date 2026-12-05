@@ -165,6 +165,13 @@ public class LatinIME extends InputMethodService implements
     private final BroadcastReceiver mDictionaryDumpBroadcastReceiver =
             new DictionaryDumpBroadcastReceiver(this);
 
+    private final BroadcastReceiver mEmojiSearchReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(final Context context, final Intent intent) {
+            onEmojiSearchDone(intent);
+        }
+    };
+
     FoldableUtils.FoldableObserver foldableObserver;
 
     final static class RestartAfterDeviceUnlockReceiver extends BroadcastReceiver {
@@ -586,6 +593,10 @@ public class LatinIME extends InputMethodService implements
             restartAfterUnlockFilter.addAction(Intent.ACTION_USER_UNLOCKED);
         registerReceiver(mRestartAfterDeviceUnlockReceiver, restartAfterUnlockFilter);
 
+        final IntentFilter emojiSearchFilter = new IntentFilter();
+        emojiSearchFilter.addAction(EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION);
+        ContextCompat.registerReceiver(this, mEmojiSearchReceiver, emojiSearchFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
+
         StatsUtils.onCreate(mSettings.getCurrent(), mRichImm);
     }
 
@@ -707,6 +718,7 @@ public class LatinIME extends InputMethodService implements
         unregisterReceiver(mDictionaryPackInstallReceiver);
         unregisterReceiver(mDictionaryDumpBroadcastReceiver);
         unregisterReceiver(mRestartAfterDeviceUnlockReceiver);
+        unregisterReceiver(mEmojiSearchReceiver);
         mStatsUtilsManager.onDestroy(this /* context */);
         super.onDestroy();
         mHandler.removeCallbacksAndMessages(null);
@@ -1759,22 +1771,21 @@ public class LatinIME extends InputMethodService implements
                           .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
     }
 
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION.equals(intent.getAction())) {
-            if (intent.getBooleanExtra(EmojiSearchActivity.IME_CLOSED_KEY, false)) {
-                requestHideSelf(0);
-            } else if (isEmojiSearch()) {
-                mPendingEmojiSearchResult = intent;
-            } else {
-                handleEmojiSearchResult(intent);
-            }
-
-            stopSelf(startId); // Allow the service to be destroyed when unbound
-            return START_NOT_STICKY;
+    void onEmojiSearchDone(final Intent intent) {
+        if (intent == null || !EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION.equals(intent.getAction())) {
+            return;
         }
-
-        return super.onStartCommand(intent, flags, startId);
+        Log.d("emoji-search", "after activity closing. isEmojiSearch: " + isEmojiSearch()
+                + ", imeClosed: " + intent.getBooleanExtra(EmojiSearchActivity.IME_CLOSED_KEY, false)
+                + ", hasEmoji: " + intent.hasExtra(EmojiSearchActivity.EMOJI_KEY));
+        if (intent.getBooleanExtra(EmojiSearchActivity.IME_CLOSED_KEY, false)) {
+            mPendingEmojiSearchResult = null;
+            requestHideSelf(0);
+        } else if (isEmojiSearch()) {
+            mPendingEmojiSearchResult = intent;
+        } else {
+            handleEmojiSearchResult(intent);
+        }
     }
 
     private void consumePendingEmojiSearchResult() {
@@ -1785,10 +1796,16 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void handleEmojiSearchResult(final Intent intent) {
-        mHandler.postDelayed(() -> KeyboardSwitcher.getInstance().setEmojiKeyboard(), 100);
         if (intent.hasExtra(EmojiSearchActivity.EMOJI_KEY)) {
-            onTextInput(intent.getStringExtra(EmojiSearchActivity.EMOJI_KEY));
+            final String emoji = intent.getStringExtra(EmojiSearchActivity.EMOJI_KEY);
+            if (emoji != null) {
+                if (!mSettings.getCurrent().mIncognitoModeEnabled) {
+                    RecentEmojis.add(emoji);
+                }
+                onTextInput(emoji);
+            }
         }
+        mHandler.postDelayed(() -> KeyboardSwitcher.getInstance().setEmojiKeyboard(), 100);
     }
 
     public boolean isEmojiSearch() {
