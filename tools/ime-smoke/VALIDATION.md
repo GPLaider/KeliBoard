@@ -1,5 +1,36 @@
 # IME smoke validation
 
+## Release 4.0.3 (4030) pre-release verification — 2026-12-06 (Asia/Seoul)
+
+Verified commit `4d5d52a8` (selective integration of popup selection contrast
+`#2440`, recent emoji deletion/clear, regional indicator flags, Arabic diacritic
+popup labels, comma long-press toolbar shortcut toggle, uniform-width
+Azerbaijani layout with preserved QWERTY subtype, clipboard suggestion close
+target, independent pinned toolbar drawables, and inline emoji incognito check,
+plus `versionCode = 4030` / `versionName = "4.0.3"` and Fastlane changelogs).
+Raw evidence is retained locally under `build/release-4.0.3-20261206-run2/`.
+
+- **Unit tests (`:app:testRunTestsUnitTest`)**: **397 / 397 PASS**, zero
+  failures, errors, or skips.
+- **Release build & lint (`:app:lintVitalRelease`, `:app:assembleRelease`)**:
+  **PASS**; four-ABI `KeliBoard_4.0.3-release.apk` reports `versionCode=4030`,
+  `versionName=4.0.3`, `targetSdk=36`, and excludes `RegressionSetupActivity`
+  and `RegressionDictionaryProvider`.
+- **Debug APK (`:app:assembleDebug`)**: `apksigner verify` v1/v2 **PASS**,
+  clean manifest (no smoke components).
+- **Nothing A063 (`b49e1c7e`, Spacewar, SDK 36)**:
+  - `ImeRegressionTest` (**20 / 20 PASS**), `a063-reg/result.json`, empty
+    `cleanup_errors` and `diagnostic_errors`.
+  - `ImeSmokeTest` (**1 / 1 PASS**), `a063-smoke/result.json`, empty
+    `cleanup_errors` and `diagnostic_errors`.
+- **Nothing A142 (`000501423003390`, Pacman, SDK 36)**:
+  - `ImeRegressionTest` (**20 / 20 PASS** with `--instrumentation-timeout 600`),
+    `a142-reg-600/result.json`, empty `cleanup_errors` and `diagnostic_errors`.
+  - `ImeSmokeTest` (**1 / 1 PASS**), `a142-smoke/result.json`, empty
+    `cleanup_errors` and `diagnostic_errors`.
+- Temporary Robolectric/script files under `D:\AgentWork\temp\` were removed via
+  `Safe-Cleanup.ps1 -Mode Delete` (480,202,752 bytes freed on Windows D:).
+
 ## Symbols Enter auto-caps, emoji search background, and emoji search recents/lifecycle - 2026-12-05 (Asia/Seoul)
 
 Base: `5d779938`. Evidence: `build/upstream-followup-20261205/`.
