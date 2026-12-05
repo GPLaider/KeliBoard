@@ -1,0 +1,4 @@
+- Korrigiert Symbol+Enter-Großschreibung, Rückwärts-Shift, Unicode-Popups, Emoji-Suche und Popup-Kontrast.
+- Neu: Löschen/Leeren letzter Emojis, Flaggen-Indikatoren, arabische Diakritika-Labels, Aserbaidschanisch-Layout und Pinyin-Töne.
+- Unterstützt ein Zweitwörterbuch, lange Kurzbefehle und sichere persönliche Wörterbuch-Sicherung.
+- Neue Toolbar-, Zwischenablage-, Abstands-, Numpad-, Komma-Popup-, Strg+.-Emoji-Optionen und Live-Autokorrektur-Icons.

@@ -1,0 +1,4 @@
+- Fix symbols+Enter auto-caps, Shift backward selection, Unicode popups, emoji search background/recents, and popup contrast.
+- Add recent emoji delete/clear, regional indicator flags, Arabic diacritic labels, Azerbaijani layout, and Pinyin tones.
+- Support one secondary dictionary, long shortcuts, and safe personal dictionary backup/restore.
+- Add toolbar, clipboard, gap/padding, numpad, comma-popup, Ctrl+. emoji options, and live autocorrect icons.
