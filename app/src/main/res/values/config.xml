@@ -89,6 +89,10 @@
          2. Meta mask (if any) from android.view.KeyEvent
          Used in EmojiAltPhysicalKeyDetector and KeyboardSwitcher. -->
     <string-array name="keyboard_switcher_emoji" translatable="false">
+        <!-- KEYCODE_PERIOD, META_CTRL_ON: also works when Android reserves Meta shortcuts. -->
+        <item>56,4096</item>
+        <!-- KEYCODE_PERIOD, META_META_ON (Windows / Command key). -->
+        <item>56,65536</item>
         <item>57,16</item> <!-- KeyEvent.KEYCODE_ALT_LEFT , KeyEvent.META_ALT_LEFT_ON -->
     </string-array>
 

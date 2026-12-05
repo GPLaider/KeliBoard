@@ -25,7 +25,7 @@
       "uri":      { "label": "/", "labelFlags": 1073741824, "groupId": 1, "type": "function" }
     },
     { "$": "keyboard_state_selector", "languageKeyEnabled": { "$": "keyboard_state_selector", "alphabet": { "label": "language_switch" }}},
-    { "$": "keyboard_state_selector", "symbols": { "label": "numpad" } },
+    { "$": "keyboard_state_selector", "symbols": { "$": "keyboard_state_selector", "numpadKeyEnabled": { "label": "numpad" } } },
     { "label": "space" },
     { "$": "keyboard_state_selector",
       "symbols": { "$": "keyboard_state_selector", "dpadKeyEnabled": { "label": "dpad" } },

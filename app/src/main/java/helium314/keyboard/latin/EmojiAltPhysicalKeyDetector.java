@@ -28,6 +28,18 @@ public final class EmojiAltPhysicalKeyDetector {
     private static final boolean DEBUG = false;
 
     private final List<EmojiHotKeys> mHotKeysList;
+    private final HashSet<Long> mConsumedKeys = new HashSet<>();
+
+    private static int shortcutMetaState(final int metaState) {
+        // Directional bits describe the same shortcut; lock states do not modify it.
+        return KeyEvent.normalizeMetaState(metaState) & (KeyEvent.META_SHIFT_ON
+                | KeyEvent.META_ALT_ON | KeyEvent.META_CTRL_ON | KeyEvent.META_META_ON
+                | KeyEvent.META_SYM_ON | KeyEvent.META_FUNCTION_ON);
+    }
+
+    private static long keyIdentity(final KeyEvent event) {
+        return ((long) event.getDeviceId() << 32) | (event.getKeyCode() & 0xffffffffL);
+    }
 
     private static class HotKeySet extends HashSet<Pair<Integer, Integer>> { }
 
@@ -44,14 +56,19 @@ public final class EmojiAltPhysicalKeyDetector {
             mCanFire = false;
         }
 
-        public void onKeyDown(@NonNull final KeyEvent keyEvent) {
+        public boolean onKeyDown(@NonNull final KeyEvent keyEvent) {
             if (DEBUG) {
                 Log.d(TAG, "EmojiHotKeys.onKeyDown() - " + mName + " - considering " + keyEvent);
             }
 
             final Pair<Integer, Integer> key =
-                    Pair.create(keyEvent.getKeyCode(), keyEvent.getMetaState());
+                    Pair.create(keyEvent.getKeyCode(), shortcutMetaState(keyEvent.getMetaState()));
             if (mKeySet.contains(key)) {
+                if (!KeyEvent.isModifierKey(keyEvent.getKeyCode())) {
+                    mCanFire = false;
+                    if (keyEvent.getRepeatCount() == 0 && !keyEvent.isCanceled()) action();
+                    return true;
+                }
                 if (DEBUG) {
                    Log.d(TAG, "EmojiHotKeys.onKeyDown() - " + mName + " - enabling action");
                 }
@@ -63,6 +80,7 @@ public final class EmojiAltPhysicalKeyDetector {
                 }
                 mCanFire = false;
             }
+            return false;
         }
 
         public void onKeyUp(@NonNull final KeyEvent keyEvent) {
@@ -79,7 +97,7 @@ public final class EmojiAltPhysicalKeyDetector {
                  metaState |= mMetaState;
             }
 
-            final Pair<Integer, Integer> key = Pair.create(keyCode, metaState);
+            final Pair<Integer, Integer> key = Pair.create(keyCode, shortcutMetaState(metaState));
             if (mKeySet.contains(key)) {
                 if (mCanFire) {
                     if (!keyEvent.isCanceled()) {
@@ -135,28 +153,39 @@ public final class EmojiAltPhysicalKeyDetector {
         mHotKeysList.add(symbolsHotKeys);
     }
 
-    public void onKeyDown(@NonNull final KeyEvent keyEvent) {
+    public boolean onKeyDown(@NonNull final KeyEvent keyEvent) {
         if (DEBUG) {
             Log.d(TAG, "onKeyDown(): " + keyEvent);
         }
 
+        final long identity = keyIdentity(keyEvent);
+        if (keyEvent.getRepeatCount() == 0) mConsumedKeys.remove(identity);
+        boolean consumed = mConsumedKeys.contains(identity);
         if (shouldProcessEvent(keyEvent)) {
             for (EmojiHotKeys hotKeys : mHotKeysList) {
-                hotKeys.onKeyDown(keyEvent);
+                consumed |= hotKeys.onKeyDown(keyEvent);
             }
+        } else {
+            for (EmojiHotKeys hotKeys : mHotKeysList) hotKeys.mCanFire = false;
         }
+        if (consumed) mConsumedKeys.add(identity);
+        return consumed;
     }
 
-    public void onKeyUp(@NonNull final KeyEvent keyEvent) {
+    public boolean onKeyUp(@NonNull final KeyEvent keyEvent) {
         if (DEBUG) {
             Log.d(TAG, "onKeyUp(): " + keyEvent);
         }
 
+        final boolean consumed = mConsumedKeys.remove(keyIdentity(keyEvent));
         if (shouldProcessEvent(keyEvent)) {
             for (EmojiHotKeys hotKeys : mHotKeysList) {
                 hotKeys.onKeyUp(keyEvent);
             }
+        } else {
+            for (EmojiHotKeys hotKeys : mHotKeysList) hotKeys.mCanFire = false;
         }
+        return consumed;
     }
 
     private static boolean shouldProcessEvent(@NonNull final KeyEvent keyEvent) {
@@ -180,12 +209,13 @@ public final class EmojiAltPhysicalKeyDetector {
             String[] valuePair = values[i].split(",");
             if (valuePair.length != 2) {
                 Log.w(TAG, "Expected 2 integers in " + name + "[" + i + "] : " + values[i]);
+                continue;
             }
             try {
                 final int keyCode = Integer.parseInt(valuePair[0]);
                 final int metaState = Integer.parseInt(valuePair[1]);
                 final Pair<Integer, Integer> key = Pair.create(
-                        keyCode, KeyEvent.normalizeMetaState(metaState));
+                        keyCode, shortcutMetaState(metaState));
                 keySet.add(key);
             } catch (NumberFormatException e) {
                 Log.w(TAG, "Failed to parse " + name + "[" + i + "] : " + values[i], e);

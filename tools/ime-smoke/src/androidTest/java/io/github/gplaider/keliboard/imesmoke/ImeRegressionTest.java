@@ -168,6 +168,77 @@ public final class ImeRegressionTest {
         assertEquals("Selection focus", focus, selection[1]);
     }
 
+    @Test public void symbolUtilityKeysCanBeHiddenWithoutMovingTheSpacebar() throws Exception {
+        scenario("utility-keys-hidden");
+        Rect alphabet = key(keyboardString("spoken_description_space")).getVisibleBounds();
+        key(keyboardString("spoken_description_to_symbol")).click();
+        Rect symbols = key(keyboardString("spoken_description_space")).getVisibleBounds();
+        assertEquals("Spacebar horizontal bounds", alphabet.left, symbols.left);
+        assertEquals("Spacebar width", alphabet.width(), symbols.width());
+        assertFalse(dictionaryFixture("utility-key-state").getBoolean("numpad"));
+        assertFalse(dictionaryFixture("utility-key-state").getBoolean("dpad"));
+        key("!").click(); key(keyboardString("spoken_description_space")).click(); text("! ");
+        evidence("48-symbols-utility-keys-hidden");
+
+        scenario("utility-keys-default");
+        key(keyboardString("spoken_description_to_symbol")).click();
+        assertTrue(dictionaryFixture("utility-key-state").getBoolean("numpad"));
+        assertTrue(dictionaryFixture("utility-key-state").getBoolean("dpad"));
+        evidence("49-symbols-utility-keys-default");
+        openSetting("show_numpad_key"); // Toggle the actual search result, rather than changing test preferences.
+        assertFalse("Settings toggle must save immediately", dictionaryFixture("utility-key-state").getBoolean("numpadPreference"));
+        resumeEditor();
+        key(keyboardString("spoken_description_to_symbol")).click();
+        assertFalse(dictionaryFixture("utility-key-state").getBoolean("numpad"));
+        assertTrue(dictionaryFixture("utility-key-state").getBoolean("dpad"));
+        evidence("50-numpad-hidden-from-settings");
+        openSetting("show_numpad_key");
+        assertTrue(dictionaryFixture("utility-key-state").getBoolean("numpadPreference"));
+        resumeEditor();
+        key(keyboardString("spoken_description_to_symbol")).click();
+        assertTrue(dictionaryFixture("utility-key-state").getBoolean("numpad"));
+        step("PASS #2826/#2796: stable spacebar with utilities hidden; independent numpad setting saves and rebuilds layout");
+    }
+
+    private void resumeEditor() {
+        context.startActivity(new Intent(context, EditorActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        UiObject2 editor = device.wait(Until.findObject(By.res(FIXTURE, "smoke_editor").focused(true)), TIMEOUT);
+        assertNotNull(editor); editor.click();
+        key("q");
+    }
+
+    private void physicalKey(int action, int code, int meta, int repeat) {
+        long time = SystemClock.uptimeMillis();
+        KeyEvent event = new KeyEvent(time, time, action, code, repeat, meta,
+                android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD);
+        assertTrue(InstrumentationRegistry.getInstrumentation().getUiAutomation().injectInputEvent(event, true));
+    }
+
+    @Test public void ctrlPeriodOpensEmojiWithoutTypingAPeriod() throws Exception {
+        for (int metaCode : new int[]{KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT}) {
+            scenario("physical-emoji"); key("q").click(); text("q");
+            int meta = KeyEvent.META_CTRL_ON | (metaCode == KeyEvent.KEYCODE_CTRL_LEFT
+                    ? KeyEvent.META_CTRL_LEFT_ON : KeyEvent.META_CTRL_RIGHT_ON);
+            physicalKey(KeyEvent.ACTION_DOWN, metaCode, meta, 0);
+            try {
+                physicalKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_PERIOD, meta, 0);
+                assertTrue("Ctrl + period must show the real emoji palette", device.wait(
+                        Until.hasObject(By.res(target, "emoji_pager")), TIMEOUT));
+                physicalKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_PERIOD, meta, 1);
+            } finally {
+                physicalKey(KeyEvent.ACTION_UP, metaCode, 0, 0);
+                physicalKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_PERIOD, 0, 0);
+            }
+            text("q");
+            assertTrue(device.hasObject(By.res(target, "emoji_pager")));
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> assertTrue(
+                    "The shortcut period must not reach the editor", EditorActivity.keyDownEvents.stream()
+                            .noneMatch(event -> event.getKeyCode() == KeyEvent.KEYCODE_PERIOD)));
+            evidence(metaCode == KeyEvent.KEYCODE_CTRL_LEFT ? "51-physical-ctrl-left-emoji" : "52-physical-ctrl-right-emoji");
+        }
+        step("PASS #2879 workaround: injected Ctrl-left/right + period opens emoji, consumes period and ignores repeats; system-reserved Win chord remains unavailable");
+    }
+
     @Test public void backwardSelectedTextRecapitalizesWithoutLosingItsRange() throws Exception {
         for (boolean unicode : new boolean[]{false, true}) {
             scenario(unicode ? "recapitalize-backward-unicode" : "recapitalize-backward");

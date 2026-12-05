@@ -182,6 +182,14 @@ class RegressionDictionaryProvider : ContentProvider() {
                     Bundle().apply { putString("label", KeyboardSwitcher.getInstance().mainKeyboardView?.keyboard
                         ?.getKey(helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.SYMBOL_ALPHA)?.label.toString()) }
                 }
+                "utility-key-state" -> onMain {
+                    val keyboard = checkNotNull(KeyboardSwitcher.getInstance().mainKeyboardView?.keyboard)
+                    Bundle().apply {
+                        putBoolean("numpad", keyboard.getKey(helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.NUMPAD) != null)
+                        putBoolean("dpad", keyboard.getKey(helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.DPAD) != null)
+                        putBoolean("numpadPreference", Settings.getValues().mShowsNumpadKey)
+                    }
+                }
                 "check-clipboard-entry-limit" -> onMain {
                     val dao = checkNotNull(ClipboardDao.getInstance(ctx))
                     dao.listener = null

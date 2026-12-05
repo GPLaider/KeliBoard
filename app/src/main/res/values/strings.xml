@@ -82,6 +82,7 @@
     <string name="show_emoji_key">Emoji key</string>
     <!-- Option to show shortcut key to d-pad -->
     <string name="show_dpad_key">D-pad key</string>
+    <string name="show_numpad_key">Numpad key in symbols layout</string>
     <!-- Units abbreviation for the duration (milliseconds) -->
     <string name="abbreviation_unit_milliseconds">%s ms</string>
     <!-- Units abbreviation for the duration (minutes) -->
@@ -621,7 +622,7 @@ language, hence "No language". -->
     <!-- Title of the setting for enabling Emoji palette triggered by the Alt key on physical keyboards -->
     <string name="prefs_enable_emoji_alt_physical_key">Emoji for physical keyboard</string>
     <!-- Description of the settings for enabling Emoji palette triggered by the Alt key on physical keyboards -->
-    <string name="prefs_enable_emoji_alt_physical_key_summary">Physical Alt key shows the emoji palette</string>
+    <string name="prefs_enable_emoji_alt_physical_key_summary">Physical Alt key or Ctrl + period shows the emoji palette</string>
     <!-- Title of the button to revert to the default value of the device in the settings dialog. Preferably 10 characters or less. -->
     <string name="button_default">Default</string>
     <!-- Title of the setup wizard welcome screen. %s is the application name. -->

@@ -80,6 +80,14 @@ public final class EditorActivity extends Activity {
                 keyDownEvents.add(new KeyEvent(event));
                 return super.onKeyDown(code, event);
             }
+            @Override public boolean onKeyPreIme(int code, KeyEvent event) {
+                recordConnection(this, "preIme " + event);
+                return super.onKeyPreIme(code, event);
+            }
+            @Override public boolean onKeyShortcut(int code, KeyEvent event) {
+                recordConnection(this, "shortcut " + event);
+                return super.onKeyShortcut(code, event);
+            }
         };
         currentEditor = editor;
         keyDownEvents.clear();

@@ -595,6 +595,17 @@ class InputLogicTest {
         assertEquals("s is ", text.substring(3, 8))
     }
 
+    @Test fun newlineAfterSentenceTerminatorRequestsCapitalization() {
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CAP, true) }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        for (sentence in listOf("Blabla !", "Blabla ?", "Blabla .")) {
+            setText(sentence + "\n")
+            assertEquals(sentence + "\n", text)
+            assertEquals(android.text.TextUtils.CAP_MODE_SENTENCES,
+                inputLogic.getCurrentAutoCapsState(settingsValues) and android.text.TextUtils.CAP_MODE_SENTENCES)
+        }
+    }
+
     @Test fun shiftRecapitalizesSelectionPresentWhenInputStarts() {
         ShadowInputMethodService.text = "hello"
         selectionStart = 0

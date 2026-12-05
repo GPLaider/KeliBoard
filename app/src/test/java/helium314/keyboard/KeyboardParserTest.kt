@@ -1175,6 +1175,34 @@ f""", // no newline at the end
         }
     }
 
+    @Test fun disablingSymbolUtilityKeysKeepsTheSpacebarGeometry() {
+        withAppearancePreferences {
+            latinIME.prefs().edit().putBoolean(Settings.PREF_SHOW_NUMPAD_KEY, false).commit()
+            Settings.getInstance().onSharedPreferenceChanged(latinIME.prefs(), null)
+            val subtype = SubtypeSettings.getResourceSubtypesForLocale(Locale.US).first()
+            val alphabet = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET, dpadKeyEnabled = false).first
+            val symbols = buildKeyboard(EditorInfo(), subtype, KeyboardElement.SYMBOLS, dpadKeyEnabled = false).first
+            assertTrue(symbols.sortedKeys.none { it.code == KeyCode.NUMPAD || it.code == KeyCode.DPAD })
+            assertEquals(alphabet.getKey(Constants.CODE_SPACE)!!.x, symbols.getKey(Constants.CODE_SPACE)!!.x)
+            assertEquals(alphabet.getKey(Constants.CODE_SPACE)!!.width, symbols.getKey(Constants.CODE_SPACE)!!.width)
+        }
+    }
+
+    @Test fun numpadVisibilityIsIndependentOfDpadAndPartOfKeyboardIdentity() {
+        withAppearancePreferences {
+            val subtype = SubtypeSettings.getResourceSubtypesForLocale(Locale.US).first()
+            val shown = buildKeyboard(EditorInfo(), subtype, KeyboardElement.SYMBOLS, dpadKeyEnabled = false).first
+            assertTrue(shown.sortedKeys.any { it.code == KeyCode.NUMPAD })
+            assertTrue(shown.sortedKeys.none { it.code == KeyCode.DPAD })
+            latinIME.prefs().edit().putBoolean(Settings.PREF_SHOW_NUMPAD_KEY, false).commit()
+            Settings.getInstance().onSharedPreferenceChanged(latinIME.prefs(), null)
+            val hidden = buildKeyboard(EditorInfo(), subtype, KeyboardElement.SYMBOLS).first
+            assertTrue(hidden.sortedKeys.none { it.code == KeyCode.NUMPAD })
+            assertTrue(hidden.sortedKeys.any { it.code == KeyCode.DPAD })
+            assertTrue(shown.mId != hidden.mId.copy(dpadKeyEnabled = false))
+        }
+    }
+
     private fun appearanceKeyboard() = buildKeyboard(EditorInfo(),
         SubtypeSettings.getResourceSubtypesForLocale(Locale.US).first(), KeyboardElement.ALPHABET).first
 
@@ -1216,6 +1244,7 @@ f""", // no newline at the end
         heightField.setInt(layoutParams, 300)
         layoutParams.numberRowEnabled = numberRowEnabled
         layoutParams.dpadKeyEnabled = dpadKeyEnabled
+        layoutParams.numpadKeyEnabled = Settings.getValues().mShowsNumpadKey
         layoutParams.isSplitLayoutEnabled = splitLayoutEnabled
 
         val keysInRowsField = KeyboardBuilder::class.java.getDeclaredField("keysInRows").apply { isAccessible = true }

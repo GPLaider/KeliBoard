@@ -1,5 +1,65 @@
 # IME smoke validation
 
+## Symbol utility keys and physical emoji shortcut - 2026-12-05 (Asia/Seoul)
+
+Base: `8fb65d5d`. Evidence: `build/upstream-more-20261205/`.
+
+[HeliBoard #2826](https://github.com/HeliBorg/HeliBoard/issues/2826) and
+[#2796](https://github.com/HeliBorg/HeliBoard/issues/2796) share one implementation:
+an independent **Numpad key in symbols layout** setting, enabled by default.
+Disable this and the existing D-pad setting to retain the alphabet spacebar's
+horizontal bounds on the symbols layout when the other optional keys are hidden.
+The setting participates in the layout cache identity and all three bundled
+functional layouts that contain the numpad button. The existing D-pad toggle
+already works on this base; #2936 is not counted as a new fix.
+
+For [#2879](https://github.com/HeliBorg/HeliBoard/issues/2879), **Ctrl + period**
+opens the emoji palette as a verified workaround. Left/right modifier masks and
+lock states are normalized. The period's down/repeat/up events are consumed,
+including when Ctrl is released first, while the existing standalone Alt actions
+and shortcut opt-out remain available. Meta + period is also recognized if the
+OS delivers it. **Win + period is not claimed fixed on these phones.**
+Both devices consume Meta-down and period-down before the editor's pre-IME
+handler; only the period-up without Meta arrives. The diagnostic traces are in
+`meta-diagnostic-b49e1c7e/` and the first `focused-device-<serial>/` runs.
+[AOSP Android 16 PhoneWindowManager](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/policy/PhoneWindowManager.java)
+also explicitly reserves Meta combinations for system behavior.
+
+`candidates-before.zip` records the missing numpad visibility and Meta binding
+failures and the passing legacy Alt control. Its newline test failed an
+unimplemented Robolectric editor action, which is a fixture limitation, not a
+product reproduction. A corrected seeded-newline capitalization diagnostic passes
+without any caps-engine change; #2873 is not counted as fixed.
+
+- **372 full unit tests PASS**, zero failures/errors/skips;
+  `final-unit-results.zip`, `final-unit-apk-build.log`.
+- Both phones pass the new actual numpad setting, layout geometry and typing
+  checks in `focused-device-<serial>/`; those runs still fail their Win shortcut
+  assertion and must not be interpreted as an overall passing run.
+- Both phones pass the actual emoji-view and editor-buffer assertions for
+  injected left/right Ctrl + period in `ctrl-device-<serial>/`. This exercises
+  Android's keyboard event dispatch, not a connected USB keyboard.
+- The first full run on each phone passed 17/18 methods. Its fixture had enabled
+  the main emoji button, so the Enter-popup test found that button before its
+  hold popup opened. Restoring the false default fixes the fixture observation;
+  no production Enter/clipboard behavior changed for this rerun.
+- **18 full regression methods PASS on each A063/A142**, in
+  `verified-regression-<serial>/` (232.124 s / 279.390 s).
+  Original input/settings/multilingual smoke also **PASS on both**, in
+  `original-smoke-<serial>/`. Each runner restores the original IME, subtype and
+  settings and removes the disposable packages; cleanup and diagnostic error
+  lists are empty. Existing production and `.debug` app data remain preserved.
+
+The signed ARM64 JNI `.debug` APK builds; its manifest excludes the smoke-only
+setup/provider. SHA-256:
+`0a9c46cdf7e23310400765172f43e7aa38a3419209f62e923744c495694caa66`.
+Physical runtime checks use the separate unminified `.smoke` package.
+
+Cleanup removed 13 completed Robolectric temp directories (475,673,693 file
+bytes); observed Windows D: free-space increase was 476,336,128 bytes.
+Receipts: `cleanup-plan.json`, `cleanup-receipt.json`, `cleanup-harness.log`.
+Original logs, raw phone evidence, signing material and required APKs are retained.
+
 ## Backward selection and Shift - 2026-12-05 (Asia/Seoul)
 
 Base: `ad7383ba`. This is a new backward-selection follow-up related to

@@ -33,6 +33,7 @@ class RegressionSetupActivity : Activity() {
         val settingsSubtype = when (scenario) {
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
+            "utility-keys-default", "utility-keys-hidden", "physical-emoji",
             "recapitalize-backward", "recapitalize-backward-unicode", "recapitalize-forward",
             "option-scaled", "option-toolbar-padding", "option-symbols", "option-tab", "option-repeat", "appearance-split",
             "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "clipboard-clear",
@@ -72,6 +73,10 @@ class RegressionSetupActivity : Activity() {
             putString(Settings.PREF_SELECTED_SUBTYPE, settingsSubtype.toPref())
             putBoolean(Settings.PREF_AUTO_CAP, false)
             putBoolean(Settings.PREF_AUTO_CORRECTION, false)
+            putBoolean(Settings.PREF_SHOW_NUMPAD_KEY, scenario != "utility-keys-hidden")
+            putBoolean(Settings.PREF_SHOW_DPAD_KEY, scenario != "utility-keys-hidden")
+            putBoolean(Settings.PREF_SHOW_EMOJI_KEY, false)
+            putBoolean(Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY, true)
             putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
             putString(Settings.PREF_LANGUAGE_SWITCH_KEY, "internal")
             putBoolean(Settings.PREF_CLIPBOARD_SINGLE_COLUMN, scenario == "clipboard-list")

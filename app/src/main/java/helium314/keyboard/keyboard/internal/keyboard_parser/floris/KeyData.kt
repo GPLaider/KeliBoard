@@ -216,6 +216,7 @@ class KeyboardStateSelector(
     val alphabet: AbstractKeyData? = null,
     val default: AbstractKeyData? = null,
     val emojiSearchAvailable: AbstractKeyData? = null,
+    val numpadKeyEnabled: AbstractKeyData? = null,
 ) : AbstractKeyData {
     override fun compute(params: KeyboardParams, isPopup: Boolean): KeyData? {
         if (params.mId.emojiKeyEnabled)
@@ -224,6 +225,8 @@ class KeyboardStateSelector(
             languageKeyEnabled?.compute(params)?.let { return it }
         if (params.mId.dpadKeyEnabled)
             dpadKeyEnabled?.compute(params)?.let { return it }
+        if (params.mId.numpadKeyEnabled)
+            numpadKeyEnabled?.compute(params)?.let { return it }
         if (params.mId.element == KeyboardElement.SYMBOLS)
             symbols?.compute(params)?.let { return it }
         if (params.mId.element == KeyboardElement.SYMBOLS_SHIFTED)

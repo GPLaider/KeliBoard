@@ -147,7 +147,7 @@ def main():
         log_file = (args.output / "logcat.txt").open("w", encoding="utf-8")
         logcat = subprocess.Popen([args.adb, "-s", args.serial, "logcat", "-T", "1", "-v", "threadtime",
                                    "ActivityManager:I", "AndroidRuntime:E", "DEBUG:F", "libc:F",
-                                   "ImeSmoke:I", "LatinIME:W", "*:S"], stdout=log_file, stderr=log_file)
+                                   "ImeSmoke:I", "LatinIME:W", "KeyboardSwitcher:D", "*:S"], stdout=log_file, stderr=log_file)
         for package, path in apks:
             installed = shell("pm", "path", "--user", user, package, check=False)
             if not installed.startswith("package:"):

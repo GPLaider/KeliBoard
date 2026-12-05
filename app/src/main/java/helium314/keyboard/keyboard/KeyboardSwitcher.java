@@ -172,6 +172,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 .setLanguageSwitchKeyEnabled(settingsValues.isLanguageSwitchKeyEnabled())
                 .setEmojiKeyEnabled(settingsValues.mShowsEmojiKey)
                 .setDpadKeyEnabled(settingsValues.mShowsDpadKey)
+                .setNumpadKeyEnabled(settingsValues.mShowsNumpadKey)
                 .setSplitLayoutEnabled(settingsValues.mIsSplitKeyboardEnabled)
                 .setOneHandedModeEnabled(settingsValues.mOneHandedModeEnabled)
                 .setInternalAction(internalAction)
@@ -190,6 +191,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                         .setLanguageSwitchKeyEnabled(settingsValues.isLanguageSwitchKeyEnabled())
                         .setEmojiKeyEnabled(settingsValues.mShowsEmojiKey)
                         .setDpadKeyEnabled(settingsValues.mShowsDpadKey)
+                        .setNumpadKeyEnabled(settingsValues.mShowsNumpadKey)
                         .build();
                 mState.onLoadKeyboard(currentAutoCapsState, currentRecapitalizeState, false, preserveManualShift);
                 showToast("error loading the keyboard, falling back to defaults", false);
