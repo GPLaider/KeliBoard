@@ -400,6 +400,7 @@
     <string name="pinned_toolbar_keys">Select pinned toolbar keys</string>
     <!-- Title of the setting to quick-pin toolbar keys -->
     <string name="quick_pin_toolbar_keys">Pin toolbar key on long press</string>
+    <string name="comma_toolbar_popups">Toolbar shortcuts on comma long press</string>
     <!-- Description of the setting to quick-pin toolbar keys -->
     <string name="quick_pin_toolbar_keys_summary">This will disable other long press actions for toolbar keys that are not pinned</string>
     <!-- Title of the setting to show "..." as hints for more functionality on long-press -->

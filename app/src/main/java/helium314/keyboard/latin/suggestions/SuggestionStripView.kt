@@ -537,7 +537,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         copy.scaleX = original.scaleX
         copy.scaleY = original.scaleY
         copy.contentDescription = original.contentDescription
-        copy.setImageDrawable(original.drawable)
         setupToolbarIconScale(copy)
         copy.layoutParams = original.layoutParams
         copy.isActivated = original.isActivated

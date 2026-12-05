@@ -16,6 +16,7 @@ import org.robolectric.util.ReflectionHelpers
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -29,6 +30,51 @@ class RecentEmojisTest {
 
     @Test @Config(qualifiers = "land")
     fun recentsFillLandscapeRowsAtMinimumScale() = assertFullRows(0.5f)
+
+    @Test fun deletedRecentEmojiDoesNotReturnWhenPendingKeysAreFlushed() {
+        val view = EmojiPalettesView(Robolectric.setupService(LatinIME::class.java), null)
+        RecentEmojis.set(listOf("🐈", "🐕"))
+        val category = ReflectionHelpers.getField<EmojiCategory>(view, "mEmojiCategory")
+        val keyboard = category.getKeyboard(EmojiCategory.Category.RECENTS, 0)
+        val cat = keyboard.sortedKeys.first { it.code == 0x1F408 }
+        keyboard.addPendingKey(cat)
+
+        view.onRemoveRecentsKey(cat)
+        keyboard.flushPendingRecentKeys()
+
+        assertEquals(listOf("🐕"), RecentEmojis.get())
+        assertFalse(keyboard.sortedKeys.any { it.code == cat.code })
+    }
+
+    @Test fun emojiSelectedFromAnotherTabIsSavedEvenAfterOpeningRecents() {
+        val view = EmojiPalettesView(Robolectric.setupService(LatinIME::class.java), null)
+        RecentEmojis.set(emptyList())
+        val category = ReflectionHelpers.getField<EmojiCategory>(view, "mEmojiCategory")
+        val smiley = category.getKeyboard(EmojiCategory.Category.SMILEYS, 0).sortedKeys.first()
+        category.currentCategory = EmojiCategory.Category.RECENTS
+
+        view.addRecentKey(smiley, false)
+
+        assertEquals(smiley.label, RecentEmojis.get().single())
+        assertEquals(smiley.code, category.getKeyboard(EmojiCategory.Category.RECENTS, 0).sortedKeys.single().code)
+    }
+
+    @Test fun clearingRecentsDropsPendingKeysAndReloadUsesPersistedOrder() {
+        val view = EmojiPalettesView(Robolectric.setupService(LatinIME::class.java), null)
+        RecentEmojis.set(listOf("🐈", "🐕"))
+        val category = ReflectionHelpers.getField<EmojiCategory>(view, "mEmojiCategory")
+        val keyboard = category.getKeyboard(EmojiCategory.Category.RECENTS, 0)
+        keyboard.addPendingKey(keyboard.sortedKeys.first { it.code == 0x1F408 })
+
+        ReflectionHelpers.callInstanceMethod<Unit>(view, "clearRecentKeys")
+        keyboard.flushPendingRecentKeys()
+        assertTrue(RecentEmojis.get().isEmpty())
+        assertTrue(keyboard.sortedKeys.isEmpty())
+
+        RecentEmojis.set(listOf("🐕", "🐈"))
+        category.reloadRecents()
+        assertEquals(listOf(0x1F415, 0x1F408), keyboard.sortedKeys.map { it.code })
+    }
 
     private fun assertFullRows(scale: Float) {
         val ime = Robolectric.setupService(LatinIME::class.java)

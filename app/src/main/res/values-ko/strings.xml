@@ -301,6 +301,7 @@
     <string name="prefs_side_padding_scale">좌우 여백 크기</string>
     <string name="prefs_space_bar_text">스페이스바 사용자 문구</string>
     <string name="quick_pin_toolbar_keys">길게 눌러 도구 모음 키 고정</string>
+    <string name="comma_toolbar_popups">쉼표를 길게 눌러 도구 모음 단축키 표시</string>
     <string name="quick_pin_toolbar_keys_summary">고정하지 않은 도구 모음 키의 다른 길게 누르기 동작은 사용할 수 없게 됩니다.</string>
     <string name="remove_dictionary_message">사용자가 추가한 사전 \"%s\"을(를) 삭제할까요?</string>
     <string name="remove_redundant_popups">중복 팝업 제거</string>

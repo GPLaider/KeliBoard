@@ -17,6 +17,7 @@ import android.graphics.Paint
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.provider.MediaStore
 import android.text.InputType
@@ -36,6 +37,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.emoji.EmojiSearchActivity
 import helium314.keyboard.keyboard.emoji.RecentEmojis
+import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.LayoutParser
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.ClipboardHistoryManager
@@ -54,6 +56,8 @@ import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.ToolbarMode
+import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.createToolbarKey
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.ResourceUtils
@@ -564,6 +568,25 @@ class InputTest {
         } finally {
             prefs.edit().putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, historyEnabled).apply()
         }
+    }
+
+    @Test fun autocorrectToolbarIconFollowsTheToggleStateIndependentlyForEachButton() {
+        KeyboardIconsSet.instance.loadIcons(latinIME)
+        val toolbarButton = createToolbarKey(latinIME, ToolbarKey.AUTOCORRECT)
+        val pinnedButton = createToolbarKey(latinIME, ToolbarKey.AUTOCORRECT)
+        val toolbarIcon = toolbarButton.drawable as StateListDrawable
+        val pinnedIcon = pinnedButton.drawable as StateListDrawable
+        toolbarButton.isActivated = false
+        pinnedButton.isActivated = false
+        val inactive = toolbarIcon.current
+        val pinnedInactive = pinnedIcon.current
+
+        toolbarButton.isActivated = true
+        assertTrue(toolbarIcon.current !== inactive)
+        assertTrue(pinnedIcon.current === pinnedInactive)
+
+        toolbarButton.isActivated = false
+        assertTrue(toolbarIcon.current === inactive)
     }
 
     @Test fun incognitoDoesNotForceExpandKeyWhenToolbarIsNotExpandable() {

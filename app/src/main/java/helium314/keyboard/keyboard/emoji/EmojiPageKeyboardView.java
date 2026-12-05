@@ -42,6 +42,7 @@ import helium314.keyboard.keyboard.internal.PopupKeySpec;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.latin.settings.Settings;
+import kotlin.Unit;
 
 import java.util.WeakHashMap;
 
@@ -60,11 +61,13 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
         @Override
         public void onPressKey(final Key key) {}
         @Override
-        public void onReleaseKey(final Key key) {}
+        public void onReleaseKey(final Key key, boolean fromRecents) {}
         @Override
         public String getDescription(String emoji) {
             return null;
         }
+        @Override
+        public void onRemoveRecentsKey(final Key key) {}
     };
 
     private EmojiViewCallback mEmojiViewCallback = EMPTY_EMOJI_VIEW_CALLBACK;
@@ -312,9 +315,16 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
             final int pointX = mConfigShowPopupKeysKeyboardAtTouchedPoint
                     ? CoordinateUtils.x(lastCoords)
                     : key.getX() + key.getWidth() / 2;
-            final int pointY = key.getY() - getKeyboard().mVerticalGap;
-            (popupKeysPanel != null? popupKeysPanel : descriptionPanel)
-                            .showPopupKeysPanel(this, this, pointX, pointY, mEmojiViewCallback);
+            DynamicGridKeyboard keyboard = (DynamicGridKeyboard)getKeyboard();
+            int pointY = key.getY() - keyboard.mVerticalGap;
+            (popupKeysPanel != null ? popupKeysPanel : descriptionPanel)
+                .showPopupKeysPanel(this, this, pointX, pointY,
+                    (popupKey) -> {
+                        if (keyboard.isRecents() && popupKeysPanel != null) mEmojiViewCallback.onRemoveRecentsKey(key);
+                        else mEmojiViewCallback.onReleaseKey(popupKey, keyboard.isRecents());
+                        return Unit.INSTANCE;
+                    }
+                );
         }
 
         if (popupKeysPanel != null) {
@@ -351,12 +361,14 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
         mHandler.postDelayed(mPendingLongPress, getLongPressTimeout());
     }
 
-    void callListenerOnReleaseKey(final Key releasedKey, final boolean withKeyRegistering) {
+    private void releaseKeyGraphics(final Key releasedKey) {
         releasedKey.onReleased();
         invalidateKey(releasedKey);
-        if (withKeyRegistering) {
-            mEmojiViewCallback.onReleaseKey(releasedKey);
-        }
+    }
+
+    private void callListenerOnReleaseKey(final Key releasedKey, boolean fromRecents) {
+        releaseKeyGraphics(releasedKey);
+        mEmojiViewCallback.onReleaseKey(releasedKey, fromRecents);
     }
 
     void callListenerOnPressKey(final Key pressedKey) {
@@ -366,14 +378,14 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
         mEmojiViewCallback.onPressKey(pressedKey);
     }
 
-    public void releaseCurrentKey(final boolean withKeyRegistering) {
+    public void releaseCurrentKey() {
         mHandler.removeCallbacks(mPendingKeyDown);
         mPendingKeyDown = null;
         final Key currentKey = mCurrentKey;
         if (currentKey == null) {
             return;
         }
-        callListenerOnReleaseKey(currentKey, withKeyRegistering);
+        releaseKeyGraphics(currentKey);
         mCurrentKey = null;
     }
 
@@ -386,7 +398,7 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
         final int x = (int) e.getX();
         final int y = (int) e.getY();
         final Key key = getKey(x, y);
-        releaseCurrentKey(false /* withKeyRegistering */);
+        releaseCurrentKey();
         mCurrentKey = key;
         if (key == null) {
             return false;
@@ -406,7 +418,8 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
         final Key key = getKey(x, y);
         final Runnable pendingKeyDown = mPendingKeyDown;
         final Key currentKey = mCurrentKey;
-        releaseCurrentKey(false /* withKeyRegistering */);
+        final boolean fromRecents = getKeyboard() instanceof DynamicGridKeyboard keyboard && keyboard.isRecents();
+        releaseCurrentKey();
 
         final boolean isShowingPopupKeysPanel = isShowingPopupKeysPanel();
         if (isShowingPopupKeysPanel) {
@@ -418,9 +431,9 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
         } else if (key == currentKey && pendingKeyDown != null) {
             pendingKeyDown.run();
             // Trigger key-release event a little later so that a user can see visual feedback.
-            mHandler.postDelayed(() -> callListenerOnReleaseKey(key, true), KEY_RELEASE_DELAY_TIME);
+            mHandler.postDelayed(() -> callListenerOnReleaseKey(key, fromRecents), KEY_RELEASE_DELAY_TIME);
         } else if (key != null) {
-            callListenerOnReleaseKey(key, true /* withRegistering */);
+            callListenerOnReleaseKey(key, fromRecents);
         }
 
         cancelLongPress();
@@ -428,7 +441,7 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
     }
 
     public boolean onCancel(final MotionEvent e) {
-        releaseCurrentKey(false);
+        releaseCurrentKey();
         dismissPopupKeysPanel();
         cancelLongPress();
         return true;
@@ -443,7 +456,7 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
         // Touched key has changed, release previous key's callbacks and
         // re-register them for the new key.
         if (key != mCurrentKey && !isShowingPopupKeyboard) {
-            releaseCurrentKey(false);
+            releaseCurrentKey();
             mCurrentKey = key;
             cancelLongPress();
             if (isShowingPopupKeysPanel()) {

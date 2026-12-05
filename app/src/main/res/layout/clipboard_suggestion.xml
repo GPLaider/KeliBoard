@@ -4,7 +4,6 @@
     android:orientation="horizontal"
     android:background="@drawable/clipboard_suggestion_background"
     android:gravity="center"
-    android:paddingEnd="12dp"
     android:layout_width="wrap_content"
     android:layout_height="match_parent"
     tools:ignore="RtlSymmetry">
@@ -34,10 +33,12 @@
         android:scaleType="centerInside" />
     <ImageView
         android:id="@+id/clipboard_suggestion_close"
-        android:contentDescription="@string/spoken_clipboard_suggestion"
+        android:contentDescription="@string/dialog_close"
         android:src="@drawable/ic_close"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center" />
+        android:layout_width="40dp"
+        android:layout_height="match_parent"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:scaleType="centerInside" />
 
 </LinearLayout>

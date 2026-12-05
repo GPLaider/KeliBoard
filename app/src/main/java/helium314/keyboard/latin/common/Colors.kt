@@ -195,13 +195,12 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
             doubleAdjustedBackground = darken(adjustedBackground)
         }
         adjustedBackgroundStateList =
-            if (themeStyle == STYLE_HOLO) {
-                pressedStateList(accent, adjustedBackground)
-            } else if (isNight) {
-                if (hasKeyBorders) pressedStateList(doubleAdjustedAccent, keyBackground)
-                else pressedStateList(adjustedAccent, adjustedKeyBackground)
+            if (isNight) {
+                val bg = if (hasKeyBorders) keyBackground else adjustedKeyBackground
+                pressedStateList(popupSelection(bg, doubleAdjustedKeyBackground), bg)
             } else {
-                pressedStateList(accent, Color.WHITE)
+                val bg = if (hasKeyBorders) Color.WHITE else keyBackground
+                pressedStateList(popupSelection(bg, functionalKey), bg)
             }
 
         val stripBackground = if (keyboardBackground == null && !hasKeyBorders) {
@@ -420,7 +419,8 @@ class DefaultColors (
             adjustedBackground = darken(background)
             doubleAdjustedBackground = darken(adjustedBackground)
         }
-        adjustedBackgroundStateList = pressedStateList(doubleAdjustedBackground, adjustedBackground)
+        adjustedBackgroundStateList =
+            pressedStateList(popupSelection(adjustedBackground, functionalKey), adjustedBackground)
 
         val stripBackground: Int
         val pressedStripElementBackground: Int
@@ -568,7 +568,12 @@ class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val them
     override fun get(color: ColorType): Int = colorMap[color] ?: color.default()
 
     override fun setColor(drawable: Drawable, color: ColorType) {
-        val colorStateList = stateListMap.getOrPut(color) { pressedStateList(brightenOrDarken(get(color), true), get(color)) }
+        val colorStateList = stateListMap.getOrPut(color) {
+            if (color == POPUP_KEYS_BACKGROUND)
+                pressedStateList(popupSelection(get(color), get(FUNCTIONAL_KEY_BACKGROUND)), get(color))
+            else
+                pressedStateList(brightenOrDarken(get(color), true), get(color))
+        }
         DrawableCompat.setTintMode(drawable, PorterDuff.Mode.MULTIPLY)
         DrawableCompat.setTintList(drawable, colorStateList)
     }
@@ -618,6 +623,19 @@ private fun pressedStateList(pressed: Int, normal: Int): ColorStateList {
     val states = arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf(-android.R.attr.state_pressed))
     return ColorStateList(states, intArrayOf(pressed, normal))
 }
+
+/** Uses the functional key color when it has enough contrast with the popup background. */
+private fun popupSelection(popupBackground: Int, functionalKey: Int): Int {
+    val minContrast = 1.25
+    if (ColorUtils.calculateContrast(functionalKey or ALPHA_OPAQUE, popupBackground or ALPHA_OPAQUE) >= minContrast)
+        return functionalKey
+    var candidate = brightenOrDarken(popupBackground, true)
+    if (ColorUtils.calculateContrast(candidate or ALPHA_OPAQUE, popupBackground or ALPHA_OPAQUE) < minContrast)
+        candidate = brightenOrDarken(candidate, true)
+    return candidate
+}
+
+private const val ALPHA_OPAQUE = 0xFF000000.toInt()
 
 private fun activatedStateList(activated: Int, normal: Int): ColorStateList {
     val states = arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf(-android.R.attr.state_activated))

@@ -87,6 +87,9 @@ class MakeEmojiKeys {
             // each category gets a file, one main emoji per line, followed by popups
             EmojiGroup.entries.filterNot { it == EmojiGroup.COMPONENT }
                 .forEach { writeEmojiGroup(File(outDir, it.name + ".txt"), emojiData[it]) }
+            // The Unicode list omits standalone regional indicators used to type custom flags.
+            val indicators = (0x1F1E6..0x1F1FF).joinToString("\n") { String(Character.toChars(it)) }
+            File(outDir, EmojiGroup.FLAGS.name + ".txt").appendText("\n$indicators")
         }
 
         private fun writeEmojiGroup(outFile: File, emojis: List<EmojiSpec>) {

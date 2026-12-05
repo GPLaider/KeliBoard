@@ -930,6 +930,31 @@ class InputLogicTest {
         assertEquals(listOf("🐈", "🐕"), RecentEmojis.get().take(2))
     }
 
+    @Test fun emojiSuggestionIsNotAddedToIncognitoRecents() {
+        RecentEmojis.set(listOf("🐕"))
+        try {
+            latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+            Settings.getInstance().loadSettings(latinIME, Locale.US, InputAttributes(EditorInfo(), false, latinIME.packageName))
+            assertEquals(true, settingsValues.mIncognitoModeEnabled)
+
+            pickSuggestion("🐈")
+
+            assertEquals("🐈", text)
+            assertEquals(listOf("🐕"), RecentEmojis.get())
+        } finally {
+            latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false) }
+            Settings.getInstance().loadSettings(latinIME, Locale.US, InputAttributes(EditorInfo(), false, latinIME.packageName))
+        }
+    }
+
+    @Test fun correctingAnAlphanumericWordPreservesThePreviousWordAndSpace() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        chainInput("some 3d")
+        assertEquals("3d", composingText)
+        getAutocorrectedWithSpaceAfter("3D", "3d")
+        assertEquals("some 3D ", text)
+    }
+
     @Test fun `emoji uses phantom space`() {
         // check both text and codepoint input
         pickSuggestion("hi")

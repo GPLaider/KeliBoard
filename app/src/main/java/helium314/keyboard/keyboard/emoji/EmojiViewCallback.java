@@ -20,10 +20,12 @@ public interface EmojiViewCallback {
      * This may be called without any prior call to {@link EmojiViewCallback#onPressKey(Key)},
      * for example when a key from a popup keys keyboard is selected by releasing touch on it.
      */
-    void onReleaseKey(Key key);
+    void onReleaseKey(Key key, boolean fromRecents);
 
     /**
      * Called from keyboard view to get an emoji description
      */
     String getDescription(String emoji);
+
+    void onRemoveRecentsKey(Key key);
 }

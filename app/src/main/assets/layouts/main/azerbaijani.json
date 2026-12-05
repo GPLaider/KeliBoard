@@ -1,0 +1,40 @@
+[
+  [
+    { "label": "q", "width": 0.0777 },
+    { "label": "ü", "width": 0.0777 },
+    { "label": "e", "width": 0.0777 },
+    { "label": "r", "width": 0.0777 },
+    { "label": "t", "width": 0.0777 },
+    { "label": "y", "width": 0.0777 },
+    { "label": "u", "width": 0.0777 },
+    { "label": "i", "width": 0.0777 },
+    { "label": "o", "width": 0.0777 },
+    { "label": "p", "width": 0.0777 },
+    { "label": "ö", "width": 0.0777 },
+    { "label": "ğ", "width": 0.0777 }
+  ],
+  [
+    { "label": "a", "width": 0.0777 },
+    { "label": "s", "width": 0.0777 },
+    { "label": "d", "width": 0.0777 },
+    { "label": "f", "width": 0.0777 },
+    { "label": "g", "width": 0.0777 },
+    { "label": "h", "width": 0.0777 },
+    { "label": "j", "width": 0.0777 },
+    { "label": "k", "width": 0.0777 },
+    { "label": "l", "width": 0.0777 },
+    { "label": "ı", "width": 0.0777 },
+    { "label": "ə", "width": 0.0777 }
+  ],
+  [
+    { "label": "z", "width": 0.0777 },
+    { "label": "x", "width": 0.0777 },
+    { "label": "c", "width": 0.0777 },
+    { "label": "v", "width": 0.0777 },
+    { "label": "b", "width": 0.0777 },
+    { "label": "n", "width": 0.0777 },
+    { "label": "m", "width": 0.0777 },
+    { "label": "ç", "width": 0.0777 },
+    { "label": "ş", "width": 0.0777 }
+  ]
+]

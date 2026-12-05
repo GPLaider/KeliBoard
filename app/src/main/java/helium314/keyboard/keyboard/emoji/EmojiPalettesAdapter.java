@@ -53,7 +53,7 @@ final class EmojiPalettesAdapter extends RecyclerView.Adapter<EmojiPalettesAdapt
 
     @Override
     public void onViewDetachedFromWindow(@NonNull ViewHolder holder) {
-        holder.getKeyboardView().releaseCurrentKey(false);
+        holder.getKeyboardView().releaseCurrentKey();
         holder.getKeyboardView().deallocateMemory();
     }
 

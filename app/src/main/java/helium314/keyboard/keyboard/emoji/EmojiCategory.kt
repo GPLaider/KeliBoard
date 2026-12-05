@@ -85,9 +85,10 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
     }
 
     fun reloadRecents() {
-        val recentsKbd = getKeyboard(Category.RECENTS, 0)
-        recentsKbd.removeAllKeys()
-        recentsKbd.loadRecentKeys(categoryKeyboardMap.values)
+        synchronized(categoryKeyboardMap) {
+            val id = getCategoryKeyboardMapKey(Category.RECENTS, 0)
+            categoryKeyboardMap[id]?.loadRecentKeys(categoryKeyboardMap.values)
+        }
     }
 
     fun clearKeyboardCache() {

@@ -329,7 +329,7 @@ class EmojiSearchActivity : ComponentActivity() {
             override fun onPressKey(key: Key) {
             }
 
-            override fun onReleaseKey(key: Key) {
+            override fun onReleaseKey(key: Key, fromRecents: Boolean) {
                 pressedKey = key
                 mainHandler.removeCallbacks(closer)
                 imeClosed = false
@@ -340,6 +340,8 @@ class EmojiSearchActivity : ComponentActivity() {
                 dictionaryFacilitator?.getWordProperty(getEmojiNeutralVersion(emoji))?.let {
                     if (it.mHasShortcuts) it.mShortcutTargets[0]?.mWord else null
                 } else null
+
+            override fun onRemoveRecentsKey(key: Key?) {}
         })
         KeyboardSwitcher.getInstance().setAlphabetKeyboard(ShiftMode.UNSHIFT)
         Log.d(TAG, "init end")

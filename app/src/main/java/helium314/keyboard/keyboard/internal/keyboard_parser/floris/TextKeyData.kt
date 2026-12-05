@@ -96,6 +96,8 @@ sealed interface KeyData : AbstractKeyData {
         // todo: emoji and language switch popups should actually disappear depending on current layout (including functional keys)
         //  keys could be replaced with toolbar keys, but parsing needs to be adjusted (should happen anyway...)
         private fun getCommaPopupKeys(params: KeyboardParams): List<String> {
+            if (!Settings.getValues().mCommaToolbarPopups)
+                return if (shouldShowTldPopups(params)) listOf(",") else emptyList()
             val keys = mutableListOf<String>()
             if (!params.mId.deviceLocked)
                 keys.add("!icon/clipboard_normal_key|!code/key_clipboard")

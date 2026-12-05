@@ -23,6 +23,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.LayoutParser
 import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
@@ -35,6 +36,8 @@ import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.getResourceSubtypes
+import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -283,6 +286,59 @@ f""", // no newline at the end
 
         assertTrue(shown.flatten().any { it.mCode == KeyCode.DPAD })
         assertTrue(hidden.flatten().none { it.mCode == KeyCode.DPAD })
+    }
+
+    @Test fun `default Azerbaijani layout exposes the full alphabet with uniform key widths and manat`() {
+        val locale = Locale.forLanguageTag("az-AZ")
+        val subtypes = getResourceSubtypes(latinIME.resources).filter { it.locale() == locale }
+        val subtype = subtypes.first()
+        assertEquals("azerbaijani", RichInputMethodSubtype.get(subtype).mainLayoutName)
+        assertEquals("qwerty", RichInputMethodSubtype.get(subtypes.single { it.hashCode() == 0x70b0f974 }).mainLayoutName)
+
+        val letters = listOf("qüertyuiopöğ", "asdfghjklıə", "zxcvbnmçş")
+        for ((element, expected) in listOf(
+            KeyboardElement.ALPHABET to letters,
+            KeyboardElement.ALPHABET_MANUAL_SHIFTED to letters.map { it.uppercase(locale) },
+        )) {
+            val (_, keys) = buildKeyboard(EditorInfo(), subtype, element)
+            val alphabetRows = keys.take(3).map { row -> row.filter { Character.isLetter(it.mCode) } }
+            assertEquals(expected, alphabetRows.map { row -> row.joinToString("") { it.mCode.toChar().toString() } })
+            val widths = alphabetRows.flatten().map { it.mWidth }
+            assertTrue(widths.max() - widths.min() < 0.001f, "Letter widths must match across rows")
+        }
+
+        val (_, symbols) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.SYMBOLS)
+        assertTrue(symbols.flatten().any { it.mCode == '₼'.code })
+    }
+
+    @Test fun `Arabic punctuation popups display a dotted circle and insert the mark alone`() {
+        val locale = Locale.forLanguageTag("ar")
+        val subtype = getResourceSubtypes(latinIME.resources).first { it.locale() == locale }
+        val (_, rows) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET)
+        val popups = rows.last().single { it.mCode == '.'.code }.mPopupKeys.orEmpty()
+        val marks = "ًٌٍَُِّْٰٕٖٓٔ"
+        assertEquals(marks, popups.filter { it.mLabel?.contains('◌') == true }.map { it.mCode.toChar() }.joinToString(""))
+        assertTrue(popups.any { it.mLabel == "ـــ" && it.mCode == 'ـ'.code })
+    }
+
+    @Test fun `comma toolbar shortcuts can be disabled without removing custom popups`() {
+        val editor = EditorInfo()
+        val settings = Settings.getInstance()
+        val prefs = latinIME.prefs()
+        val key = LayoutParser.parseJsonString("""[[{"label":"comma","popup":{"main":{"label":"!"}}}]]""")
+            .single().single()
+        params.mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardElement.ALPHABET)
+        fun popupCodes() = key.compute(params)!!.toKeyParams(params).mPopupKeys.orEmpty().map { it.mCode }
+
+        try {
+            assertTrue(KeyCode.SETTINGS in popupCodes())
+            prefs.edit().putBoolean(Settings.PREF_COMMA_TOOLBAR_POPUPS, false).commit()
+            settings.loadSettings(latinIME, Locale.US, InputAttributes(editor, false, latinIME.packageName))
+            assertEquals(listOf('!'.code), popupCodes())
+        } finally {
+            prefs.edit().remove(Settings.PREF_COMMA_TOOLBAR_POPUPS).commit()
+            settings.loadSettings(latinIME, Locale.US, InputAttributes(editor, false, latinIME.packageName))
+        }
     }
 
     @Test fun `UK PC layout follows the physical UK keyboard in every shift state`() {

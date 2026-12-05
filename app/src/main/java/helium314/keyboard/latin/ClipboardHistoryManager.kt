@@ -309,8 +309,6 @@ class ClipboardHistoryManager(
 
         val closeButton = binding.clipboardSuggestionClose
         closeButton.setImageDrawable(KeyboardIconsSet.instance.getIconDrawable(ToolbarKey.CLOSE_HISTORY.name.lowercase()))
-        closeButton.layoutParams.width = textView.lineHeight // scale the icon to the text
-        closeButton.layoutParams.height = textView.lineHeight
         closeButton.setOnClickListener {
             if (screenshot != null) dismissedScreenshotUri = screenshot.uri
             else dontShowCurrentSuggestion = true

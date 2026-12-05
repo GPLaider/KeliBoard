@@ -1571,7 +1571,9 @@ public class LatinIME extends InputMethodService implements
                 mKeyboardSwitcher.getKeyboardCapsMode(),
                 mKeyboardSwitcher.getCurrentKeyboardScript(),
                 mHandler);
-        if (suggestionInfo.isEmoji()) RecentEmojis.add(suggestionInfo.mWord);
+        if (suggestionInfo.isEmoji() && !mSettings.getCurrent().mIncognitoModeEnabled) {
+            RecentEmojis.add(suggestionInfo.mWord);
+        }
         updateStateAfterInputTransaction(completeInputTransaction);
     }
 

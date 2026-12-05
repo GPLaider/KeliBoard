@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.os.Build
 import androidx.core.content.edit
 import helium314.keyboard.keyboard.KeyboardTypeface
+import helium314.keyboard.latin.common.regionalIndicatorCodePoints
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 
@@ -27,6 +28,12 @@ object SupportedEmojis {
                 // renders as one glyph, especially with custom or vendor emoji fonts.
                 if (minApi > maxSdk || Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !paint.hasGlyph(emoji))
                     unsupportedEmojis.add(emoji)
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            for (codePoint in regionalIndicatorCodePoints) {
+                val indicator = String(Character.toChars(codePoint))
+                if (!paint.hasGlyph(indicator)) unsupportedEmojis.add(indicator)
             }
         }
     }

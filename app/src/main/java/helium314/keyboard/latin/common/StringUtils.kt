@@ -248,8 +248,18 @@ fun mightBeEmoji(text: CharSequence): Boolean {
 
 fun isEmoji(c: Int): Boolean = mightBeEmoji(c) && isEmoji(newSingleCodePointString(c))
 
-/** returns whether the text is a single emoji */
-fun isEmoji(text: CharSequence): Boolean = mightBeEmoji(text) && text.matches(singleEmojiRegex)
+internal val regionalIndicatorCodePoints = 0x1F1E6..0x1F1FF
+
+private fun CharSequence.isRegionalIndicatorSequence(): Boolean = when (length) {
+    2 -> Character.codePointAt(this, 0) in regionalIndicatorCodePoints
+    4 -> Character.codePointAt(this, 0) in regionalIndicatorCodePoints &&
+            Character.codePointAt(this, 2) in regionalIndicatorCodePoints
+    else -> false
+}
+
+/** Returns whether the text is a single emoji or a regional indicator sequence. */
+fun isEmoji(text: CharSequence): Boolean = mightBeEmoji(text)
+        && (text.isRegionalIndicatorSequence() || text.matches(singleEmojiRegex))
 
 // from https://github.com/chattymin/Pebble/blob/main/pebble/src/main/java/com/chattymin/pebble/LocalBreakIterator.kt, Apache-2.0 license
 // there is more potentially useful code like String.graphemeLength (should be graphemeCount though)
@@ -276,7 +286,7 @@ val String.isSingleGrapheme: Boolean get() {
         if (iterator.next() != BreakIterator.DONE) return false
         // we have a single grapheme, but " 🏼" is detected as single grapheme which we don't want
         return if ('\uD83C' !in this) true // does not contain skin tone
-        else singleEmojiRegex.matches(this) // single grapheme only if it's a single emoji
+        else isEmoji(this) // single grapheme only if it's a single emoji
     }
     // got IllegalArgumentException: Invalid index on iterator.next()
     return false

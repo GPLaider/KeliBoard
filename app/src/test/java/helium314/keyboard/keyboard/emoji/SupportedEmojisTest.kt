@@ -62,6 +62,16 @@ class SupportedEmojisTest {
         assertTrue(SupportedEmojis.isUnsupported("🙂‍↔️"))
         assertTrue(SupportedEmojis.isUnsupported("🫩"))
     }
+
+    @Test fun flagTabIncludesRenderableRegionalIndicators() {
+        val flags = context.assets.open("emoji/FLAGS.txt").bufferedReader().use { it.readLines() }
+        assertTrue((0x1F1E6..0x1F1FF).all { String(Character.toChars(it)) in flags })
+
+        ShadowEmojiGlyphPaint.missingGlyphs = setOf("🇦")
+        SupportedEmojis.load(context)
+        assertTrue(SupportedEmojis.isUnsupported("🇦"))
+        assertFalse(SupportedEmojis.isUnsupported("🇧"))
+    }
 }
 
 @Implements(Paint::class)

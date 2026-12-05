@@ -178,6 +178,14 @@ class StringUtilsTest {
         assert(!isEmoji("🖐🏾🏼"))
     }
 
+    @Test fun regionalIndicatorsCanBeTypedIndividuallyOrAsPairs() {
+        assert(isEmoji("🇦"))
+        assert(isEmoji("🇦🇧"))
+        assert(!isEmoji("🇦🇧🇨"))
+        assert(!isEmoji("🇦🙂"))
+        assertEquals("🇦🇧", getFullEmojiAtEnd("flag 🇦🇧"))
+    }
+
     @Test fun `emoji detection does not depend on system grapheme data`() {
         val field = Class.forName("helium314.keyboard.latin.common.StringUtilsKt")
             .getDeclaredField("LocalBreakIterator")

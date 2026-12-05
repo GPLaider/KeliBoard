@@ -22,13 +22,14 @@ import androidx.annotation.NonNull;
 import helium314.keyboard.accessibility.AccessibilityUtils;
 import helium314.keyboard.accessibility.PopupKeysKeyboardAccessibilityDelegate;
 import helium314.keyboard.event.HapticEvent;
-import helium314.keyboard.keyboard.emoji.EmojiViewCallback;
 import helium314.keyboard.keyboard.internal.KeyDrawParams;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodManager;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.CoordinateUtils;
+import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
 
 /**
  * A view that renders a virtual {@link PopupKeysKeyboard}. It handles rendering of keys and
@@ -41,7 +42,7 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
     protected final KeyDetector mKeyDetector;
     private Controller mController = EMPTY_CONTROLLER;
     protected KeyboardActionListener mListener;
-    protected EmojiViewCallback mEmojiViewCallback;
+    protected Function1<Key, Unit> mOnReleaseKey;
     private int mOriginX;
     private int mOriginY;
     private Key mCurrentKey;
@@ -124,7 +125,7 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
     public void showPopupKeysPanel(final View parentView, final Controller controller,
             final int pointX, final int pointY, final KeyboardActionListener listener) {
         mListener = listener;
-        mEmojiViewCallback = null;
+        mOnReleaseKey = null;
         showPopupKeysPanelInternal(parentView, controller, pointX, pointY);
     }
 
@@ -133,9 +134,9 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
      */
     @Override
     public void showPopupKeysPanel(final View parentView, final Controller controller,
-            final int pointX, final int pointY, final EmojiViewCallback emojiViewCallback) {
+            final int pointX, final int pointY, final Function1<Key, Unit> onReleaseKey) {
         mListener = null;
-        mEmojiViewCallback = emojiViewCallback;
+        mOnReleaseKey = onReleaseKey;
         showPopupKeysPanelInternal(parentView, controller, pointX, pointY);
     }
 
@@ -252,8 +253,8 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
             if (isLockKey) {
                 mListener.onReleaseKey(code, false);
             }
-        } else if (mEmojiViewCallback != null) {
-            mEmojiViewCallback.onReleaseKey(key);
+        } else if (mOnReleaseKey != null) {
+            mOnReleaseKey.invoke(key);
         }
     }
 

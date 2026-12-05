@@ -148,23 +148,19 @@ public final class EmojiPalettesView extends LinearLayout
         }
 
         @Override
-        public void onViewDetachedFromWindow(PagerViewHolder holder) {
-            if (holder.mCategoryId == EmojiCategory.Category.RECENTS.ordinal()) {
-                // Needs to save pending updates for recent keys when we get out of the recents
-                // category because we don't want to move the recent emojis around while the user
-                // is in the recents category.
-                getRecentsKeyboard().flushPendingRecentKeys();
-                getRecyclerView(holder.itemView).getAdapter().notifyDataSetChanged();
-            }
-        }
-
-        @Override
         public long getItemId(int position) {
             return mEmojiCategory.getShownCategories().get(position).getCategory().ordinal();
         }
 
         private static RecyclerView getRecyclerView(View view) {
             return view.findViewById(R.id.emoji_keyboard_list);
+        }
+
+        void refreshVisibleRecents() {
+            RecyclerView recyclerView = mViews.get(mEmojiCategory.getRecentTabId());
+            if (recyclerView != null && recyclerView.getAdapter() != null) {
+                recyclerView.getAdapter().notifyDataSetChanged();
+            }
         }
 
         private void updateState(@NonNull RecyclerView recyclerView, long categoryId) {
@@ -246,6 +242,13 @@ public final class EmojiPalettesView extends LinearLayout
         host.addView(iconView);
         iconView.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         iconView.setOnClickListener(this);
+        if (category == EmojiCategory.Category.RECENTS) {
+            iconView.setOnLongClickListener(v -> {
+                AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_LONG_PRESS);
+                clearRecentKeys();
+                return true;
+            });
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -302,19 +305,37 @@ public final class EmojiPalettesView extends LinearLayout
      * This may be called without any prior call to {@link EmojiViewCallback#onPressKey(Key)}.
      */
     @Override
-    public void onReleaseKey(final Key key) {
-        addRecentKey(key);
+    public void onReleaseKey(final Key key, boolean fromRecents) {
+        addRecentKey(key, fromRecents);
         final int code = key.getCode();
         if (code == KeyCode.MULTIPLE_CODE_POINTS) {
             // todo: when we enter some emoticons, e.g. :-D, inline emoji search is triggered and emoji view is closed
             //  (one more instance of "emoji search should recognize emoticons", but in this case could be fixed in other ways)
             mKeyboardActionListener.onTextInput(key.getOutputText());
-        } else {
+        } else if (code != KeyCode.UNSPECIFIED) {
             mKeyboardActionListener.onCodeInput(code, NOT_A_COORDINATE, NOT_A_COORDINATE, false);
         }
         mKeyboardActionListener.onReleaseKey(code, false);
         if (Settings.getValues().mAlphaAfterEmojiInEmojiView)
             mKeyboardActionListener.onCodeInput(KeyCode.ALPHA, NOT_A_COORDINATE, NOT_A_COORDINATE, false);
+    }
+
+    @Override
+    public void onRemoveRecentsKey(Key key) {
+        getRecentsKeyboard().removeRecentsKey(key);
+        refreshRecentPage();
+    }
+
+    private void clearRecentKeys() {
+        RecentEmojis.clear();
+        getRecentsKeyboard().removeAllKeys();
+        refreshRecentPage();
+    }
+
+    private void refreshRecentPage() {
+        if (initialized && mPager.getAdapter() instanceof PagerAdapter adapter) {
+            adapter.refreshVisibleRecents();
+        }
     }
 
     @Override
@@ -339,11 +360,8 @@ public final class EmojiPalettesView extends LinearLayout
 
     public void startEmojiPalettes(final KeyVisualAttributes keyVisualAttr,
                final EditorInfo editorInfo, final KeyboardActionListener keyboardActionListener) {
-        final boolean wasInitialized = initialized;
         initialize();
-        if (wasInitialized) {
-            reloadRecents();
-        }
+        reloadRecents();
 
         setupBottomRowKeyboard(editorInfo, keyboardActionListener);
         final KeyDrawParams params = new KeyDrawParams();
@@ -354,25 +372,21 @@ public final class EmojiPalettesView extends LinearLayout
     }
 
     public void reloadRecents() {
-        getRecentsKeyboard().flushPendingRecentKeys();
         mEmojiCategory.reloadRecents();
-        if (initialized && mPager != null && mPager.getAdapter() != null) {
-            mPager.getAdapter().notifyItemChanged(mEmojiCategory.getRecentTabId());
-        }
+        refreshRecentPage();
     }
 
-    void addRecentKey(final Key key) {
-        if (Settings.getValues().mIncognitoModeEnabled) {
+    void addRecentKey(final Key key, boolean fromRecents) {
+        if (key.getCode() == KeyCode.UNSPECIFIED || Settings.getValues().mIncognitoModeEnabled) {
             // We do not want to log recent keys while being in incognito
             return;
         }
-        if (getVisibility() == VISIBLE && mEmojiCategory.isInRecentTab()) {
+        if (fromRecents && getVisibility() == VISIBLE && mEmojiCategory.isInRecentTab()) {
             getRecentsKeyboard().addPendingKey(key);
             return;
         }
         getRecentsKeyboard().addKeyFirst(key);
-        if (initialized)
-            mPager.getAdapter().notifyItemChanged(mEmojiCategory.getRecentTabId());
+        refreshRecentPage();
     }
 
     private void setupBottomRowKeyboard(EditorInfo editorInfo, KeyboardActionListener keyboardActionListener) {
@@ -435,6 +449,10 @@ public final class EmojiPalettesView extends LinearLayout
         EmojiCategory.Category oldCategory = mEmojiCategory.getCurrentCategory();
         if (initial || oldCategory != category) {
             mEmojiCategory.setCurrentCategory(category);
+            if (oldCategory == EmojiCategory.Category.RECENTS && oldCategory != category) {
+                getRecentsKeyboard().flushPendingRecentKeys();
+                refreshRecentPage();
+            }
 
             if (mPager.getScrollState() != ViewPager2.SCROLL_STATE_DRAGGING) {
                 // Not swiping

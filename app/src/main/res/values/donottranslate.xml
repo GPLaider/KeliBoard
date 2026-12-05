@@ -25,6 +25,7 @@
 
     <!-- Generic subtype label -->
     <string name="subtype_generic" translatable="false">%s</string>
+    <string name="subtype_generic_qwerty" translatable="false">%s (QWERTY)</string>
 
     <!-- Predefined keyboard layouts for additional subtype -->
     <string-array name="predefined_layouts">

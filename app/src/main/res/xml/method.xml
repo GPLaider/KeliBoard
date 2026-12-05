@@ -113,11 +113,20 @@
     />
     <subtype android:icon="@drawable/ic_ime_switcher"
         android:label="@string/subtype_generic"
-        android:subtypeId="0x70b0f974"
+        android:subtypeId="0x66bc3933"
         android:imeSubtypeLocale="az_AZ"
         android:languageTag="az-AZ"
         android:imeSubtypeMode="keyboard"
         android:imeSubtypeExtraValue="KeyboardLayoutSet=MAIN:azerbaijani,AsciiCapable,EmojiCapable"
+        android:isAsciiCapable="true"
+    />
+    <subtype android:icon="@drawable/ic_ime_switcher"
+        android:label="@string/subtype_generic_qwerty"
+        android:subtypeId="0x70b0f974"
+        android:imeSubtypeLocale="az_AZ"
+        android:languageTag="az-AZ"
+        android:imeSubtypeMode="keyboard"
+        android:imeSubtypeExtraValue="AsciiCapable,EmojiCapable"
         android:isAsciiCapable="true"
     />
     <subtype android:icon="@drawable/ic_ime_switcher"
