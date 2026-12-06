@@ -1,0 +1,4 @@
+- Neues App-Symbol. Schwebende Tastatur leichter verschieben, skalieren und andocken. RTL-Wischen auf der Leertaste korrigiert.
+- Autokorrektur-Umschaltung, Korrekturen und Kürzel nach Ziffern sowie das Lernen neuer Wörter korrigiert.
+- Regionale Wörterbücher, Rechtschreibprüfung, Abstände bei arabischen/persischen Satzzeichen und Inline-Emoji-Suche verbessert.
+- Popup-Tippflächen, Toolbar nach Entsperren, Zwischenablage-Scrollposition, Navigationsleistenfarbe und Tastenvibration korrigiert.

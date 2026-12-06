@@ -1,0 +1,4 @@
+- New KeliBoard app icon. Fix floating keyboard dragging, resizing and docking, and RTL spacebar swipes.
+- Fix live autocorrect toggling, correction and shortcut expansion for digit-prefixed words, and personal dictionary learning.
+- Improve regional dictionary support, spellcheck, Arabic/Persian punctuation spacing, and inline emoji search.
+- Fix popup touch targets, toolbar restoration after unlock, clipboard toolbar scroll position, navigation bar tint, and keypress vibration.
