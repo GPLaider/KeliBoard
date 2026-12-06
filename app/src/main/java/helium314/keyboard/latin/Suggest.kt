@@ -36,21 +36,11 @@ import kotlin.math.min
  * characters. This includes corrections and completions.
  */
 class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
-    private var mAutoCorrectionThreshold = 0f
     private val mPlausibilityThreshold = 0f
     private val nextWordSuggestionsCache = HashMap<NgramContext, SuggestionResults>()
 
     // cache cleared whenever LatinIME.loadSettings is called, notably on changing layout and switching input fields
     fun clearNextWordSuggestionsCache() = nextWordSuggestionsCache.clear()
-
-    /**
-     * Set the normalized-score threshold for a suggestion to be considered strong enough that we
-     * will auto-correct to this.
-     * @param threshold the threshold
-     */
-    fun setAutoCorrectionThreshold(threshold: Float) {
-        mAutoCorrectionThreshold = threshold
-    }
 
     // todo: remove when InputLogic is ready
     interface OnGetSuggestedWordsCallback {
@@ -83,6 +73,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val capsMode = getCapsModeForTyping(wordComposer, keyboard)
         val suggestionsContainer = ArrayList(suggestionResults)
         capitalizeAndAddTrailingSingleQuotes(suggestionsContainer, capsMode, trailingSingleQuotesCount, mDictionaryFacilitator.mainLocale)
+        suggestionsContainer.removeAll { mDictionaryFacilitator.isBlacklistedSuggestion(it.mWord) }
         val capitalizedTypedWord = capitalize(typedWordString, capsMode, mDictionaryFacilitator.mainLocale)
 
         // store the original SuggestedWordInfo for typed word, as it will be removed
@@ -92,7 +83,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val firstOccurrenceOfTypedWordInSuggestions = SuggestedWordInfo.removeDupsAndTypedWord(capitalizedTypedWord, suggestionsContainer)
         makeFirstTwoSuggestionsNonEmoji(suggestionsContainer)
 
-        val (allowsToBeAutoCorrected, hasAutoCorrection) = shouldBeAutoCorrected(
+        val (allowsToBeAutoCorrected, hasAutoCorrection) = if (suggestionsContainer.isEmpty()) false to false else shouldBeAutoCorrected(
             trailingSingleQuotesCount,
             capitalizedTypedWord,
             suggestionsContainer.firstOrNull(),
@@ -230,7 +221,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 // mFirstSuggestionExceedsConfidenceThreshold is always set to false, so currently this branch is useless
                 return true to true
             }
-            if (!AutoCorrectionUtils.suggestionExceedsThreshold(firstSuggestion, consideredWord, mAutoCorrectionThreshold)) {
+            if (!AutoCorrectionUtils.suggestionExceedsThreshold(
+                    firstSuggestion, consideredWord, Settings.getValues().mAutoCorrectionThreshold
+                )) {
                 // Score is too low for autocorrect
                 // todo: maybe also do something here depending on ngram context?
                 return true to false
@@ -271,7 +264,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     }
 
     private fun isSingleDigitLetterSubstitution(typedWord: String, suggestedWord: String?): Boolean {
-        if (suggestedWord == null) return false
+        if (suggestedWord == null || ordinal.matches(typedWord)) return false
         val typed = typedWord.codePoints().toArray()
         val suggested = suggestedWord.codePoints().toArray()
         if (typed.size != suggested.size) return false
@@ -318,6 +311,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         makeFirstTwoSuggestionsNonEmoji(suggestionsContainer)
         val pseudoTypedWord = suggestionsContainer.firstOrNull() // unchanged first suggestion, but considering adjusted order
         capitalizeAndAddTrailingSingleQuotes(suggestionsContainer, capsMode, 0, locale)
+        suggestionsContainer.removeAll { mDictionaryFacilitator.isBlacklistedSuggestion(it.mWord) }
 
         // For some reason some suggestions with MIN_VALUE are making their way here.
         // TODO: Find a more robust way to detect distracters.
@@ -382,6 +376,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     }
 
     companion object {
+        private val ordinal = Regex("\\p{Nd}+(?:st|nd|rd|th)", RegexOption.IGNORE_CASE)
         private val TAG: String = Suggest::class.java.simpleName
 
         // Session id for {@link #getSuggestedWords(WordComposer,String,ProximityInfo,boolean,int)}.

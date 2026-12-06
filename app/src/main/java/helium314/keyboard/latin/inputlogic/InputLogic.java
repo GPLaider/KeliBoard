@@ -1103,6 +1103,7 @@ public final class InputLogic {
         if (!isComposingWord && settingsValues.isWordCodePoint(codePoint)
                 && !settingsValues.isWordConnector(codePoint)
                 && settingsValues.needsToLookupSuggestions()
+                && !"hangul".equals(mWordComposer.getCombiningSpec())
                 && Character.isDigit(mConnection.getCodePointBeforeCursor())) {
             final CharSequence text = mConnection.textBeforeCursorUntilLastWhitespaceOrDoubleSlash();
             int firstDigit = text.length();
@@ -1114,8 +1115,14 @@ public final class InputLogic {
             if (firstDigit < text.length() && (firstDigit == 0
                     || settingsValues.isWordSeparator(Character.codePointBefore(text, firstDigit)))) {
                 final CharSequence digits = text.subSequence(firstDigit, text.length());
-                restartSuggestions(new TextRange(digits, 0, digits.length(), digits.length(), false));
-                isComposingWord = mWordComposer.isComposingWord();
+                final int cursor = mConnection.getExpectedSelectionStart();
+                if (digits.length() <= cursor) {
+                    final int[] digitCodePoints = StringUtils.toCodePointArray(digits.toString());
+                    mWordComposer.setComposingWord(digitCodePoints,
+                            mLatinIME.getCoordinatesForCurrentKeyboard(digitCodePoints), false);
+                    mConnection.setComposingRegion(cursor - digits.length(), cursor);
+                    isComposingWord = true;
+                }
             }
         }
         // We want to find out whether to start composing a new word with this character. If so,
@@ -2466,6 +2473,10 @@ public final class InputLogic {
      */
     private void commitCurrentAutoCorrection(final SettingsValues settingsValues,
             final String separator, final LatinIME.UIHandler handler) {
+        if (!settingsValues.mAutoCorrectEnabled) {
+            commitTyped(settingsValues, separator);
+            return;
+        }
         // Complete any pending suggestions query first
         if (handler.hasPendingUpdateSuggestions()) {
             handler.cancelUpdateSuggestionStrip();

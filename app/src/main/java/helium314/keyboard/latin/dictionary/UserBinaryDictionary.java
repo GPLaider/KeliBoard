@@ -13,10 +13,12 @@ import android.database.sqlite.SQLiteException;
 import android.net.Uri;
 import android.provider.UserDictionary.Words;
 import android.text.TextUtils;
+import android.util.Pair;
 
 import com.android.inputmethod.latin.BinaryDictionary;
 
 import helium314.keyboard.latin.utils.Log;
+import helium314.keyboard.latin.utils.ExecutorUtils;
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
 import helium314.keyboard.latin.NgramContext;
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo;
@@ -120,6 +122,16 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
 
     private void loadProviderContentsLocked(final boolean populateNative) {
         mLongShortcutTargets = Collections.emptyMap();
+        final Pair<String, String[]> filter = providerLocaleFilter();
+        try {
+            addWordsFromProjectionLocked(PROJECTION_QUERY_WITH_SHORTCUT, filter.first, filter.second, populateNative);
+        } catch (IllegalArgumentException e) {
+            // Some providers do not implement the shortcut column.
+            addWordsFromProjectionLocked(PROJECTION_QUERY_WITHOUT_SHORTCUT, filter.first, filter.second, populateNative);
+        }
+    }
+
+    private Pair<String, String[]> providerLocaleFilter() {
         // Split the locale. For example "en" => ["en"], "de_DE" => ["de", "DE"],
         // "en_US_foo_bar_qux" => ["en", "US", "foo_bar_qux"] because of the limit of 3.
         // This is correct for locale processing. (well, and it sucks e.g. for sr-Latn, resp. sr__#Latn as string)
@@ -166,14 +178,25 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
         } else {
             requestArguments = localeElements;
         }
-        final String requestString = request.toString();
-        try {
-            addWordsFromProjectionLocked(PROJECTION_QUERY_WITH_SHORTCUT, requestString, requestArguments, populateNative);
-        } catch (IllegalArgumentException e) {
-            // This may happen on some non-compliant devices where the declared API is JB+ but
-            // the SHORTCUT column is not present for some reason.
-            addWordsFromProjectionLocked(PROJECTION_QUERY_WITHOUT_SHORTCUT, requestString, requestArguments, populateNative);
-        }
+        return Pair.create(request.toString(), requestArguments);
+    }
+
+    @Override
+    public void removeUnigramEntryDynamically(final String word) {
+        super.removeUnigramEntryDynamically(word);
+        ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute(() -> {
+            final Pair<String, String[]> filter = providerLocaleFilter();
+            final String[] args = Arrays.copyOf(filter.second, filter.second.length + 1);
+            args[args.length - 1] = word;
+            try {
+                if (mContext.getContentResolver().delete(Words.CONTENT_URI,
+                        "(" + filter.first + ") AND (" + Words.WORD + "=?)", args) > 0) {
+                    setNeedsToRecreate();
+                }
+            } catch (SQLiteException | IllegalArgumentException | SecurityException e) {
+                Log.w(TAG, "Could not remove the personal dictionary entry", e);
+            }
+        });
     }
 
     private void addWordsFromProjectionLocked(final String[] query, String request, final String[] requestArguments,

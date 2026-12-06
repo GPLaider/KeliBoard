@@ -37,6 +37,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @Suppress("NonAsciiCharacters")
 @RunWith(RobolectricTestRunner::class)
@@ -713,13 +714,35 @@ class SuggestTest {
         )
     }
 
+    @Test fun enablingAutocorrectInTheSameEditorUsesTheNewThreshold() {
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_AUTO_CORRECTION, false)
+            putBoolean(Settings.PREF_MORE_AUTO_CORRECTION, true)
+            putFloat(Settings.PREF_AUTO_CORRECT_CONFIDENCE, confidenceVeryAggressive)
+        }
+        val editor = android.view.inputmethod.EditorInfo().apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+        }
+        latinIME.onStartInputView(editor, false)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("adjustment", 650000)))
+        assertFalse(getSuggestedWords(false, "adj7stment", CapsMode.OFF).mWillAutoCorrect)
+
+        Settings.getInstance().toggleAutoCorrect()
+        assertTrue(getSuggestedWords(false, "adj7stment", CapsMode.OFF).mWillAutoCorrect)
+    }
+
+    @Test fun ordinalsDoNotAutocorrectToWords() {
+        enableAutocorrect(confidenceVeryAggressive)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("and", 1600000)))
+        assertFalse(getSuggestedWords(false, "2nd", CapsMode.OFF).mWillAutoCorrect)
+    }
+
     private fun enableAutocorrect(autoCorrectThreshold: Float) {
         latinIME.prefs().edit {
             putBoolean(Settings.PREF_AUTO_CORRECTION, true)
             putFloat(Settings.PREF_AUTO_CORRECT_CONFIDENCE, autoCorrectThreshold)
             putBoolean(Settings.PREF_MORE_AUTO_CORRECTION, true)
         }
-        suggest.setAutoCorrectionThreshold(Settings.getValues().mAutoCorrectionThreshold)
     }
 
     private fun shouldBeAutoCorrected(word: String, // typed word

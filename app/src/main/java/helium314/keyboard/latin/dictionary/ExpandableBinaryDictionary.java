@@ -174,12 +174,24 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
     public int getFrequency(final String word) {
         if (mLock.readLock().tryLock()) {
             try {
-                return mBinaryDictionary.getFrequency(word);
+                return mBinaryDictionary == null ? NOT_A_PROBABILITY : mBinaryDictionary.getFrequency(word);
             } finally {
                 mLock.readLock().unlock();
             }
         }
         return NOT_A_PROBABILITY;
+    }
+
+    public int getHistoricalUsageCount(final String word) {
+        if (!mLock.readLock().tryLock()) return 0;
+        try {
+            if (mBinaryDictionary == null) return 0;
+            final WordProperty property = mBinaryDictionary.getWordProperty(word, false);
+            return property != null && property.mProbabilityInfo.hasHistoricalInfo()
+                    ? property.mProbabilityInfo.mCount : 0;
+        } finally {
+            mLock.readLock().unlock();
+        }
     }
 
     void closeBinaryDictionary() {

@@ -13,9 +13,8 @@ import java.util.Arrays;
 
 public final class ProbabilityInfo {
     public final int mProbability;
-    // mTimestamp, mLevel and mCount are historical info. These values are depend on the
-    // implementation in native code; thus, we must not use them and have any assumptions about
-    // them except for tests.
+    // These fields describe native dictionary history. In the v4 user history dictionary,
+    // mCount is the stored usage count, independent of the normalized mProbability.
     public final int mTimestamp;
     public final int mLevel;
     public final int mCount;

@@ -102,9 +102,23 @@ class InputLogicTest {
 
         input('e')
         assertEquals("12e", composer.typedWord)
+        assertEquals(false, composer.isResumed)
 
         pickSuggestion("example")
         assertEquals("example", text)
+    }
+
+    @Test fun disablingAutocorrectDiscardsCachedCorrectionOnTextInput() {
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_AUTO_CORRECTION, true)
+            putBoolean(Settings.PREF_MORE_AUTO_CORRECTION, true)
+        }
+        chainInput("teh")
+        composer.setAutoCorrection(suggestion("the", 1600000))
+
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECTION, false) }
+        input("!")
+        assertEquals("teh!", text)
     }
 
     @Test fun `recorrection replaces a leading digit with the chosen suggestion`() {

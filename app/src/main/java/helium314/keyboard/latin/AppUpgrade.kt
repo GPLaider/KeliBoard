@@ -451,34 +451,35 @@ private object AppUpgrade {
                 val resourceSubtypes = getResourceSubtypes(context.resources)
                 val additionalSubtypeString = prefs.getString(Settings.PREF_ADDITIONAL_SUBTYPES, Defaults.PREF_ADDITIONAL_SUBTYPES)!!
                 val additionalSubtypes = SubtypeUtilsAdditional.createAdditionalSubtypes(additionalSubtypeString)
-                val new = prefs.getString(key, "")!!.split(Separators.SETS).filter { it.isNotEmpty() }.joinToString(Separators.SETS) { pref ->
+                val new = prefs.getString(key, "")!!.split(Separators.SETS).filter { it.isNotEmpty() }.mapNotNull { pref ->
                     val oldSplit = pref.split(Separators.SET)
                     val languageTag = oldSplit[0]
+                    val language = languageTag.constructLocale().language
                     if (oldSplit.size == 1)
-                        return@joinToString resourceSubtypes.first { it.locale().language == languageTag.constructLocale().language }
-                            .toSettingsSubtype().toPref()
+                        return@mapNotNull resourceSubtypes.firstOrNull { it.locale().language == language }
+                            ?.toSettingsSubtype()?.toPref()
                     val mainLayoutName = oldSplit[1]
                     // we now need more information than just locale and main layout name, get it from existing subtypes
                     val filtered = additionalSubtypes.filter {
                         it.locale().toLanguageTag() == languageTag && (it.mainLayoutNameOrQwerty()) == mainLayoutName
                     }
                     if (filtered.isNotEmpty())
-                        return@joinToString filtered.first().toSettingsSubtype().toPref()
+                        return@mapNotNull filtered.first().toSettingsSubtype().toPref()
                     // find best matching resource subtype
                     val goodMatch = resourceSubtypes.filter {
                         it.locale().toLanguageTag() == languageTag && (it.mainLayoutNameOrQwerty()) == mainLayoutName
                     }
                     if (goodMatch.isNotEmpty())
-                        return@joinToString goodMatch.first().toSettingsSubtype().toPref()
+                        return@mapNotNull goodMatch.first().toSettingsSubtype().toPref()
                     // not sure how we can get here, but better deal with it
                     val okMatch = resourceSubtypes.filter {
-                        it.locale().language == languageTag.constructLocale().language && (it.mainLayoutNameOrQwerty()) == mainLayoutName
+                        it.locale().language == language && it.mainLayoutNameOrQwerty() == mainLayoutName
                     }
                     if (okMatch.isNotEmpty())
                         okMatch.first().toSettingsSubtype().toPref()
-                    else resourceSubtypes.first { it.locale().language == languageTag.constructLocale().language }
-                        .toSettingsSubtype().toPref()
-                }
+                    else resourceSubtypes.firstOrNull { it.locale().language == language }
+                        ?.toSettingsSubtype()?.toPref()
+                }.joinToString(Separators.SETS)
                 prefs.edit { putString(key, new) }
             }
         }

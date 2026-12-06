@@ -8,7 +8,9 @@ package helium314.keyboard.latin
 import android.Manifest
 import android.content.Context
 import android.provider.UserDictionary
+import android.util.AtomicFile
 import android.util.LruCache
+import com.android.inputmethod.latin.BinaryDictionary
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.DictionaryFacilitator.DictionaryInitializationListener
@@ -40,6 +42,8 @@ import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -299,6 +303,14 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
         val words = suggestion.splitOnWhitespace().dropLastWhile { it.isEmpty() }
 
+        // Typing the word again restores it even if its dictionary is currently less preferred.
+        for (word in words) {
+            dictionaryGroups.forEach {
+                it.removeFromBlacklist(word)
+                it.removeFromBlacklist(word.lowercase(it.locale))
+            }
+        }
+
         // increase / decrease confidence
         if (words.size == 1) // ignore if more than a single word, which only happens with (badly working) spaceAwareGesture
             adjustConfidences(suggestion, wasAutoCapitalized)
@@ -311,7 +323,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             && !wasAutoCapitalized // we can't be 100% sure about what the user intended to type, so better don't add it
             && words.size == 1 // only single words
         ) {
-            addToPersonalDictionaryIfInvalidButInHistory(suggestion)
+            addToPersonalDictionaryIfInvalidButInHistory(suggestion, ngramContext.isBeginningOfSentenceContext)
         }
 
         var ngramContextForCurrentWord = ngramContext
@@ -325,13 +337,6 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 wasCurrentWordAutoCapitalized, timeStampInSeconds.toInt(), blockPotentiallyOffensive
             )
             ngramContextForCurrentWord = ngramContextForCurrentWord.getNextNgramContext(WordInfo(currentWord))
-
-            // remove manually entered blacklisted words from blacklist for likely matching languages
-            dictionaryGroups.filter { it.confidence == preferredGroup.confidence }.forEach {
-                it.removeFromBlacklist(currentWord)
-                if (wasCurrentWordAutoCapitalized)
-                    it.removeFromBlacklist(currentWord.decapitalize(it.locale))
-            }
         }
     }
 
@@ -392,8 +397,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         UserHistoryDictionary.addToDictionary(userHistoryDictionary, ngramContext, wordToUse, isValid, timeStampInSeconds)
     }
 
-    private fun addToPersonalDictionaryIfInvalidButInHistory(word: String) {
-        if (word.length <= 1) return
+    private fun addToPersonalDictionaryIfInvalidButInHistory(word: String, isBeginningOfSentence: Boolean) {
+        if (word.length !in 2..BinaryDictionary.DICTIONARY_MAX_WORD_LENGTH) return
         val dictionaryGroup = clearlyPreferredDictionaryGroup ?: return
         val userDict = dictionaryGroup.getSubDict(Dictionary.TYPE_USER) ?: return
         val userHistoryDict = dictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY) ?: return
@@ -402,17 +407,24 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         if (userDict.isInDictionary(word))
             return // should never happen, but better be safe
 
-        // User history always reports words as invalid, so we check the frequency instead.
-        // Testing shows that after 2 times adding, the frequency is 111, and then rises slowly with usage (values vary slightly).
-        // 120 is after 3 uses of the word, so we simply require more than that. todo: Could be made configurable.
-        // Words added to dictionaries (user and history) seem to be found only after some delay.
-        // This is not too bad, but it delays adding in case a user wants to fill a dictionary using this functionality
-        if (userHistoryDict.getFrequency(word) > 120) {
+        // History may store a manually capitalized first word under its decapitalized spelling.
+        val historyWord = if (isBeginningOfSentence) word.decapitalize(dictionaryGroup.locale) else word
+        if (userHistoryDict.getHistoricalUsageCount(historyWord) >= 3
+            || (historyWord != word && userHistoryDict.getHistoricalUsageCount(word) >= 3)) {
             scope.launch {
                 // adding can throw IllegalArgumentException: Unknown URL content://user_dictionary/words
                 // https://stackoverflow.com/q/41474623 https://github.com/AnySoftKeyboard/AnySoftKeyboard/issues/490
                 // apparently some devices don't have a dictionary? or it's just sporadic hiccups?
-                runCatching { UserDictionary.Words.addWord(userDict.mContext, word, 250, null, dictionaryGroup.locale) }
+                personalDictionaryUpdates.withLock {
+                    runCatching {
+                        val locale = dictionaryGroup.locale.stripExtensions()
+                        val wordsUri = UserDictionary.Words.CONTENT_URI
+                        val exists = userDict.mContext.contentResolver.query(wordsUri, arrayOf(UserDictionary.Words._ID),
+                            "${UserDictionary.Words.WORD}=? AND ${UserDictionary.Words.LOCALE}=?",
+                            arrayOf(word, locale.toString()), null)?.use { it.moveToFirst() } == true
+                        if (!exists) UserDictionary.Words.addWord(userDict.mContext, word, 250, null, locale)
+                    }
+                }
             }
         }
     }
@@ -543,7 +555,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
             for (info in dictionarySuggestions) {
                 val word = info.word
-                if (isBlacklisted(word) || SupportedEmojis.isUnsupported(word)) // don't add blacklisted words and unsupported emojis
+                if (isBlacklistedSuggestion(word) || SupportedEmojis.isUnsupported(word))
                     continue
                 if (checkForGarbage
                     // consider the user might use custom main dictionary containing shortcuts
@@ -585,7 +597,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         return dictionariesToCheck.any { dictionaryGroup.getDict(it)?.isValidWord(word) == true }
     }
 
-    private fun isBlacklisted(word: String): Boolean = dictionaryGroups.any { it.isBlacklisted(word) }
+    override fun isBlacklistedSuggestion(word: String): Boolean = dictionaryGroups.any { it.isBlacklisted(word) }
 
     override fun removeWord(word: String) {
         for (dictionaryGroup in dictionaryGroups) {
@@ -622,6 +634,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     companion object {
         private val TAG = DictionaryFacilitatorImpl::class.java.simpleName
+        private val personalDictionaryUpdates = Mutex()
 
         // HACK: This threshold is being used when adding a capitalized entry in the User History dictionary.
         private const val CAPITALIZED_FORM_MAX_PROBABILITY_FOR_INSERT = 140
@@ -741,9 +754,8 @@ private class DictionaryGroup(
             return
         }
 
-        val lowercase = word.lowercase(locale)
-        if (getDict(Dictionary.TYPE_MAIN)!!.isValidWord(lowercase)) {
-            addToBlacklist(lowercase)
+        if (mainDict.isValidWord(word.lowercase(locale))) {
+            addToBlacklist(word)
         }
     }
 
@@ -786,8 +798,6 @@ private class DictionaryGroup(
 
     // --------------- Blacklist -------------------
 
-    private val scope = CoroutineScope(Dispatchers.IO)
-
     // words cannot be (permanently) removed from some dictionaries, so we use a blacklist for "removing" words
     private val blacklistFile = if (context?.filesDir == null) null
     else {
@@ -797,44 +807,46 @@ private class DictionaryGroup(
         else null
     }
 
-    private val blacklist = hashSetOf<String>().apply {
-        if (blacklistFile?.isFile != true) return@apply
-        scope.launch {
-            synchronized(this) {
-                try {
-                    addAll(blacklistFile.readLines())
-                } catch (e: IOException) {
-                    Log.e(TAG, "Exception while trying to read blacklist from ${blacklistFile.name}", e)
-                }
-            }
-        }
-    }
+    private val blacklist = blacklistFile?.let { blacklists.computeIfAbsent(it, ::Blacklist) } ?: Blacklist(null)
 
     fun isBlacklisted(word: String) = blacklist.contains(word)
 
-    fun addToBlacklist(word: String) {
-        if (!blacklist.add(word) || blacklistFile == null) return
-        scope.launch {
-            synchronized(this) {
-                try {
-                    if (blacklistFile.isDirectory) blacklistFile.delete()
-                    blacklistFile.appendText("$word\n")
-                } catch (e: IOException) {
-                    Log.e(TAG, "Exception while trying to add word \"$word\" to blacklist ${blacklistFile.name}", e)
+    fun addToBlacklist(word: String) = blacklist.update(word, true)
+
+    fun removeFromBlacklist(word: String) = blacklist.update(word, false)
+
+    private class Blacklist(file: File?) {
+        private val storage = file?.let(::AtomicFile)
+        private val words = hashSetOf<String>().apply {
+            try {
+                storage?.openRead()?.bufferedReader()?.useLines { lines ->
+                    addAll(lines.filter { it.isNotBlank() })
                 }
+            } catch (_: java.io.FileNotFoundException) {
+                // A locale has no file until its first removal.
+            } catch (e: IOException) {
+                Log.e(TAG, "Could not read ${file?.name}", e)
             }
         }
-    }
 
-    fun removeFromBlacklist(word: String) {
-        if (!blacklist.remove(word) || blacklistFile == null) return
-        scope.launch {
-            synchronized(this) {
-                try {
-                    val newLines = blacklistFile.readLines().filterNot { it == word }
-                    blacklistFile.writeText(newLines.joinToString("\n"))
-                } catch (e: IOException) {
-                    Log.e(TAG, "Exception while trying to remove word \"$word\" to blacklist ${blacklistFile.name}", e)
+        fun contains(word: String): Boolean = synchronized(words) { word in words }
+
+        fun update(word: String, add: Boolean) {
+            if (word.isBlank() || '\n' in word || '\r' in word) return
+            val changed = synchronized(words) { if (add) words.add(word) else words.remove(word) }
+            if (!changed || storage == null) return
+            blacklistScope.launch {
+                synchronized(storage) {
+                    val contents = synchronized(words) { words.joinToString("") { "$it\n" } }
+                    var stream: java.io.FileOutputStream? = null
+                    try {
+                        stream = storage.startWrite()
+                        stream.write(contents.toByteArray(Charsets.UTF_8))
+                        storage.finishWrite(stream)
+                    } catch (e: IOException) {
+                        storage.failWrite(stream)
+                        Log.e(TAG, "Could not write ${storage.baseFile.name}", e)
+                    }
                 }
             }
         }
@@ -879,6 +891,8 @@ private class DictionaryGroup(
 
     companion object {
         private val TAG = DictionaryGroup::class.java.simpleName
+        private val blacklists = ConcurrentHashMap<File, Blacklist>()
+        private val blacklistScope = CoroutineScope(Dispatchers.IO)
         const val MAX_CONFIDENCE = 2
     }
 }
