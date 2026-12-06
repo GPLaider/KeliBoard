@@ -1,5 +1,77 @@
 # IME smoke validation
 
+## Upstream bug-smash Waves A–C — 2026-12-06 (Asia/Seoul)
+
+The work started at `dab9f8d0` on `work/upstream-issues-batch-20261206`.
+Evidence, including the failing runs and final APK hashes, is retained in
+`D:\AgentWork\cache\keliboard-waves-20261206-evidence`.
+
+| Wave and commit | Upstream issues | Verified behavior |
+| --- | --- | --- |
+| A `bab0491e40de` | #1783 | Legacy migration skips unknown locales while keeping supported subtypes. |
+| A | #2892, #2598, #2435 (number prefixes), #2800 | A digit followed by letters starts a fresh composition and permits correction or shortcut expansion. Ordinals retain their spelling. |
+| A | #2244 | Autocorrect uses the current threshold and respects a same-field toggle when committing through a key, text key, or gesture. |
+| A | #2935 | Personal dictionary promotion uses native history counts and can find the decapitalized history entry for a manually capitalized first word. An unloaded dictionary returns no frequency. |
+| A | #1861, #1811, #2045, #2490, #2904 | Blacklist writes serialize atomically, restore entries across languages when retyped, and preserve lowercase suggestions when a capitalized variant is removed. Removing personal entries updates the system dictionary provider. |
+| B `c0640a06a64f` | #2179, #1977, #1773 | Smileys stay out of inline emoji search, recorrection exposes the original word, and Shift-suppressed autospace carries into gesture input. |
+| B | #1792, #2504 | The sentence iterator tracks the subtype language tag, clears caller identity for sentence work, and recognizes words from enabled same-script dictionaries. |
+| B | #1718, #2146, #1433 | Regional subtypes find base-language installed dictionaries, Unicode locale extensions are normalized for personal dictionaries, and Arabic/Persian punctuation drives spacing and sentence boundaries. |
+| C `6570f161fe6b` | #2371, #2203, #1470, #1752 | RTL toolbar arrow icons and actions agree, panel ABC drags preserve the panel, and popup hitboxes, wide-key alignment, and tall-key slide tolerance follow the popup geometry. |
+| C | #1686, #1383, #1636 | Toolbar icons load before inflation, numeric spacebar icons have room, and reopening clipboard preserves toolbar scroll. |
+| C | #1345, #1414, #1929, #1818, #1649, #1962 | Custom-duration press feedback uses Android touch attributes on API 33+. Android 15+ navigation tint paints the inset under the system controls, and older versions restore the original tint. |
+| C | #1322 (hints), #1592 (split tint) | Hints use explicit output text and the split button reflects the active orientation/fold preference. |
+
+Pure-digit shortcut expansion remains outside this batch. Standalone digits
+continue through the existing numeric input path.
+
+### Verification
+
+- Pre-fix failures are retained in `a-input-before-xml`,
+  `a-dictionary-before.log`, `b-before-xml`, `b-locale-before-xml`,
+  `c-before.log`, and `c-before-xml`. The two updated assertions cover
+  digit-prefixed composition and IPv6 text, alongside 27 additional unit
+  methods.
+- `:app:testRunTestsUnitTest` passed **436 / 436**, up from **409 / 409**,
+  with zero failures, errors, or skips in `final-unit-xml`. The isolated
+  rerun passed the existing toolbar long-press timing test after an early
+  callback during the combined build. The navigation setting includes the
+  Korean translation required by the translation test.
+- `:app:lintVitalRelease`, `:app:assembleRelease`, and
+  `:app:assembleDebug` passed. Both APKs contain `armeabi-v7a`,
+  `arm64-v8a`, `x86`, and `x86_64`, target SDK 36, and exclude the
+  smoke fixture components. The release build is unsigned and retains
+  version `4.0.3` (`4030`). The debug APK passed v1/v2 signature
+  verification. Sizes and SHA-256 hashes are in `apk-verification.json`.
+
+| Physical Android 16 device | `ImeRegressionTest` | `ImeSmokeTest` |
+| --- | --- | --- |
+| Nothing A063 `b49e1c7e` | **27 / 27** in `a063-final-reg/` | **1 / 1** in `a063-smoke-row/` |
+| Nothing A142 `000501423003390` | **27 / 27** in `a142-final-reg/` | **1 / 1** in `a142-smoke-row/` |
+
+All four final device runs reported zero cleanup and diagnostic errors.
+The five additional regression methods cover same-editor autocorrect with
+`7ppercut` and `2nd`, inline emoji smileys and keyword search, ABC drags on
+both panels, RTL toolbar key events, and navigation bar tint. Screenshots
+`65-navigation-tinted.png` and `66-navigation-untinted.png` confirm the
+tint in three-button mode on A063 and gesture mode on A142. The custom
+vibration unit test verifies the Android API call and its touch usage.
+
+The first SDK 36 screenshot exposed a tint layer obscured by the input
+content. Both final runs verified the corrected layer. Earlier device
+fixture failures used localized key labels and tapped language label text.
+The fixtures use measured key geometry and the clickable language row for
+the relevant interactions. The smoke row adjustment is in `0d66bb8a0d39`.
+
+### Cleanup
+
+`Safe-Cleanup.ps1 -Mode Delete` removed 68 temporary targets totaling
+**814,065,817 bytes**. D: free space rose by **815,099,904 bytes** during
+cleanup. The post-cleanup snapshot was **402,024,308,736 bytes free on C:**
+and **211,374,964,736 bytes free on D:**. The per-target receipts and
+before/after drive readings are in `cleanup.json`. The final snapshot after
+retaining device evidence was **401,993,068,544 bytes free on C:** and
+**211,348,484,096 bytes free on D:**.
+
 ## Upstream issue batch & KeliBoard brand/icon overhaul — 2026-12-06 (Asia/Seoul)
 
 Branch: `work/upstream-issues-batch-20261206` (base `bf6e8303`).
