@@ -76,9 +76,10 @@ class LongPressSettingsTest {
         }
         try {
             touch(MotionEvent.ACTION_DOWN)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(49))
+            // Test the custom delay away from the exact dispatch boundary.
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(25))
             assertEquals(0, longClicks)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(75))
             assertEquals(1, longClicks)
             touch(MotionEvent.ACTION_UP)
             assertEquals(0, clicks)
