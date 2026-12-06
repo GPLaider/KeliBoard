@@ -38,7 +38,7 @@ class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. W
         val linkRegex = "(?:https?:\\/\\/.)?(?:www\\.)?[-a-zA-Z0-9@%._\\+~#=]{2,256}\\.[a-z]{2,6}\\b(?:[-a-zA-Z0-9@:%_\\+.~#?&\\/\\/=]*)".toRegex()
         val links = linkRegex.findAll(file.readText())
         links.forEach {
-            if (it.value.contains("heli", true))
+            if (it.value.startsWith("http") && (it.value.contains("keliboard", true) || it.value.contains("gplaider", true)))
                 checkLink(it.value.trim('.'))
         }
     }
@@ -48,7 +48,7 @@ class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. W
         val linkRegex = "(?:https?:\\/\\/.)?(?:www\\.)?[-a-zA-Z0-9@%._\\+~#=]{2,256}\\.[a-z]{2,6}\\b(?:[-a-zA-Z0-9@:%_\\+.~#?&\\/\\/=]*)".toRegex()
         val links = linkRegex.findAll(file.readText())
         links.forEach {
-            if (it.value.contains("heli", true))
+            if (it.value.startsWith("http") && (it.value.contains("keliboard", true) || it.value.contains("gplaider", true)))
                 checkLink(it.value)
         }
     }
@@ -63,7 +63,14 @@ class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. W
     }
 
     @Test fun otherLinks() {
-        listOf(Links.LICENSE, Links.LAYOUT_WIKI_URL, Links.WIKI_URL, Links.CUSTOM_LAYOUTS, Links.CUSTOM_COLORS).forEach {
+        listOf(
+            Links.LICENSE,
+            Links.LAYOUT_WIKI_URL,
+            Links.WIKI_URL,
+            Links.CUSTOM_LAYOUTS,
+            Links.CUSTOM_COLORS,
+            Links.COMMUNITY_LINKS,
+        ).forEach {
             checkLink(it)
         }
     }

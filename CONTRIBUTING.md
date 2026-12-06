@@ -1,97 +1,75 @@
 # Getting Started
 
-HeliBoard project is based on Gradle and Android Gradle Plugin. To get started, you can install [Android Studio](https://developer.android.com/studio), and import project 'from Version Control / Git / Github' by providing this git repository [URL](https://github.com/HeliBorg/HeliBoard) (or git SSH [URL](git@github.com:Helium314/heliboard.git)).
-Of course you can also use any other compatible IDE, or work with text editor and command line.
-Once everything is up correctly, you're ready to go!
+KeliBoard is built with Gradle and the Android Gradle Plugin. To get started, install [Android Studio](https://developer.android.com/studio) and import the project from Version Control using the repository URL (`https://github.com/GPLaider/KeliBoard.git` or `git@github.com:GPLaider/KeliBoard.git`).
+You can also use any other compatible IDE or work from the command line with `./gradlew`.
 
-If you have difficulties implementing some functionality, you're welcome to ask for help. No one will write the code for you, but often other contributors can give you very useful hints.
+If you run into difficulties implementing a change, feel free to open an issue on [KeliBoard Issues](https://github.com/GPLaider/KeliBoard/issues) to discuss approaches and get pointers to the relevant code.
 
 # About the Code
 
-HeliBoard is based on AOSP keyboard, and in many places still contains mostly the original code. There are some extensions, and some parts have been replaced completely.
-When working on this app, you will likely notice its rather large size, and quite different code styles and often ancient comments and _TODO_s, where the latter are typically untouched since AOSP times.
-Unfortunately a lot of the old code is hard to read or to fully understand with all of its intended (and unintended) consequences.
+KeliBoard inherits much of its core input architecture from AOSP LatinIME, OpenBoard, and HeliBoard, alongside newer Kotlin and Jetpack Compose components. Because the codebase spans multiple generations of Android development, code styles vary across modules and some legacy Java files require extra care.
 
-Some hints for finding what you're looking for:
-* Layouts: stored in `layouts` folder in assets, interpreted by `KeyboardParser` and `TextKeyData`
-  * Popups: either on layouts, or in `locale_key_texts` (mostly letter variations for specific languages that are not dependent on layout)
+Key entry points:
+* Layouts: stored in `app/src/main/assets/layouts`, parsed by `KeyboardParser` and `TextKeyData`
+  * Popups: defined either in layout files or in `app/src/main/assets/locale_key_texts` (language-specific letter variations independent of layout)
 * Touch and swipe input handling: `PointerTracker`
 * Handling of keycode / text inputs: `InputLogic`
-  * chain: `PointerTracker` -> `KeyboardActionListenerImpl` -> `LatinIME` -> `InputLogic`
-* Suggestions: `DictionaryFacilitatorImpl`, `Suggest`, `InputLogic`, and `SuggestionStripView` (in order from creation to display, omitting the native library)
-* Communication with the app / text field (inputs, reading current text): `RichInputConnection`
-* Receiving events and information from the app / text field: `LatinIME`
-* Settings are in `SettingsValues`, with some functionality in `Settings` and the default values in `Default`
+  * Call chain: `PointerTracker` -> `KeyboardActionListenerImpl` -> `LatinIME` -> `InputLogic`
+* Suggestions: `DictionaryFacilitatorImpl`, `Suggest`, `InputLogic`, and `SuggestionStripView`
+* Communication with the host app / text field: `RichInputConnection`
+* IME lifecycle and editor events: `LatinIME`
+* Settings: `SettingsValues`, `Settings`, and default values in `Defaults`
 
 # Guidelines
 
-Note that the maintainer only has very limited time, and thus review might take a while.
-This especially applies to large PRs (hundreds of lines), which recently started to become more common. Sorry, but there is simply not enough time to review everything.  
-What's more likely to be reviewed soon:
-* Simple changes (but depends on what effect they have, as in some places it's easy to introduce unintended changes)
-* Wanted / accepted changes (labels [_PR_](https://github.com/HeliBorg/HeliBoard/labels/PR), [_contributor needed_](https://github.com/HeliBorg/HeliBoard/issues?q=label%3A%22contributor%20needed%22), [_help wanted_](https://github.com/HeliBorg/HeliBoard/labels/help%20wanted))
-* Changes where the hard work is mostly investigation / research rather than coding
-  * e.g. compiling text lists to dictionaries, customizable icons / key backgrounds, OnePlus disabling keyboard on reboot, ...
+Review bandwidth is finite, especially for large pull requests spanning hundreds of lines. Small, focused changes with clear reproduction and verification steps are much easier and faster to review.
 
-What will likely take some time (depends very much on how much other stuff is coming in):
-* Large changes (especially when connected to rather niche functionality)
-* Changes in code that is prone to introducing unintended effects
-  * `InputLogic`, `Suggest`, `RichInputConnection` are especially dangerous here, and also hard to test (behavior may depend on app and possibly OS version)
+Changes in core input components (`InputLogic`, `Suggest`, `RichInputConnection`) deserve extra care and real-device verification because IME behavior can vary across host apps and Android versions.
 
 ## Recommended
 
-If you want to contribute, it's a good idea to make sure your idea is actually wanted in HeliBoard.
-Best check related issues before you start working on a PR. If the issue has the [labels](https://github.com/HeliBorg/HeliBoard/labels) [_PR_](https://github.com/HeliBorg/HeliBoard/labels/PR) or [_contributor needed_](https://github.com/HeliBorg/HeliBoard/issues?q=label%3A%22contributor%20needed%22) (even closed ones), contributions are wanted. If you don't find a related issue, it's recommended to open one, but ultimately it's your choice.
-Asking before starting a PR may help you for getting pointers to potentially relevant code, and deciding how to implement your desired changes.
+Before starting work on a large feature or behavioral change, check existing [KeliBoard Issues](https://github.com/GPLaider/KeliBoard/issues) or open a new issue to confirm the design fits the project.
 
-HeliBoard is a complex application and used by users with a large variety of opinions on how things should be.
-When contributing to the app, please:
-* Be careful when modifying core components, as it's easy to trigger unintended consequences
-* When introducing a feature or change that might not be wanted by everyone, make it optional
-* Keep code simple where possible. Complex code is harder to review and to maintain, so the complexity should also add a clear benefit
-* Avoid noticeable performance impact. Some parts of the code are executed very frequently, and the keyboard should stay responsive even on older devices.
-* Try making use of in-place mechanisms instead of re-inventing the wheel. Your contribution should only add as much complexity as necessary, the code is overly complicated already 😶.
-* Keep your changes to few places, as opposed to sprinkling them over many parts of the code. This helps with keeping down complexity during review, and with maintainability of the app.
-* Make a draft PR when you intend to still work on it. Submitting an unfinished PR can be a good idea when you're not sure how to best continue and would like some comments.
-* When you fix a bug without opening an issue, please provide a way to reproduce the bug (see [bug report template](.github/ISSUE_TEMPLATE/bug_report.md))
-* Noticeable adjustments (keyboard UI, default layouts, ...) should either provide a benefit for everyone, or be optional.
-* If your contribution contains code that is not your own, provide a link to the source
-  * This is especially relevant to be sure the code's license is compatible to HeliBoard's GPL3
-  * Note that with LLM generated PRs you might add code with an incompatible license. Better make sure the LLM you're using is trained only with GPL3 compatible code.
+When contributing to KeliBoard, please:
+* Be careful when modifying core components to avoid regressions in other languages or host apps
+* Make optional any behavior or UI adjustment that may not be wanted by every user
+* Keep implementations simple and maintainable without unnecessary abstraction
+* Avoid noticeable performance regressions on hot typing paths, including on older devices
+* Reuse existing mechanisms rather than duplicating logic
+* Keep changes localized to as few files as practical
+* Open a draft PR early if you want feedback on an in-progress approach
+* When fixing a bug without a linked issue, include clear reproduction steps (see [bug report template](.github/ISSUE_TEMPLATE/bug_report.md))
+* If your contribution includes third-party code, cite the source and verify license compatibility with KeliBoard's GPL-3.0 license
 
-Further things to consider (though irrelevant for most PRs):
-* APK size:
-  * Large increases should be discussed first, and will only be added when it's considered worth the increase for a majority of users. It might be possible to avoid size increase by importing optional parts, like it's done for dictionaries.
-  * Small increases like when adding code or layouts are never an issue
-* Do not add proprietary code or binary blobs. If it turns out to be necessary for a feature you want to add, it might be acceptable when the user opts in and imports those parts, like it's done for glide typing.
-* Privacy: Only relevant when adding some form of communication with other apps. Internet permission will not be added.
+Additional project principles:
+* **APK size**: discuss significant binary or asset size increases before submitting; optional resources should stay importable where possible
+* **Open source only**: do not bundle proprietary code or binary blobs; optional user-imported components (such as glide typing libraries) must remain opt-in
+* **Privacy**: KeliBoard does not use the internet permission and does not send user data over the network
 
 ## Necessary
 
-Some parts of the guidelines are necessary to fulfill for facilitating code review. It doesn't need to be perfect from the start, but consider it for your future PRs when you're reminded of these guidelines. Note that the larger / more complex your PR is, the more relevant these guidelines are.
-Your PR should:
-- **Be only about a single thing**. Mixing unrelated or semi-related contributions into a single PR is hard to review and can get messy. As a general rule: if one part doesn't need the other one(s), it should be separate PRs. If one feature builds on top of another one, but the base is usable on its own, do a PR for the base and then a follow-up once it's merged.
-- **Have a proper description**. A good description helps _a lot_ for understanding what you intend to achieve with the changes, and for understanding the code. This is relevant for separating wanted from unintended changes in behavior during review.
-- **Not contain translations**. Translations should be done using [Weblate](https://translate.codeberg.org/projects/heliboard/). Exception is when you add new resource strings, those can be added right away.
-- **Not be LLM generated**. LLMs enable contributors to quickly generate code that often is bulky and contains parts that are hard to understand. When the you do not understand the code, it's not possible to discuss such parts. See also [AI_USAGE.md](AI_USAGE.md).
-- **Not contain LLM generated discussion / description**. LLMs typically generate verbose and useless descriptions. Please save us some time and write it yourself, otherwise actual discussion is impossible.
+To keep code review effective, your pull request should:
+- **Focus on a single topic**. Split unrelated fixes or features into separate PRs.
+- **Include a clear description** explaining the problem, root cause, fix, and how you tested it.
+- **Follow [AI_USAGE.md](AI_USAGE.md)** regarding AI/LLM assistance, disclosure, and understanding every line you submit.
 
-Please leave dependency upgrades to the maintainers, unless you state a good reason why they should be done now.
+Please leave dependency upgrades to maintainers unless a specific upgrade is required for your fix.
 
 # Adding / Adjusting Layouts
 
-See [layouts.md](layouts.md#adding-new-layouts--languages) for how to add new layouts to the app. Please stay in line with other layouts regarding the popup keys.
+See [layouts.md](layouts.md#adding-new-layouts--languages) for how to add or update keyboard layouts. Please follow existing popup-key conventions.
 
-When editing existing layouts, please consider that people should should still get what they're used to. In case of doubt it might be better to add a new layout instead of overhauling existing layouts.
-`locale_key_texts` files should only contain letters that are actually part of the language, with exception of the optional `more_popups_<...>.txt` files.
+When editing existing layouts, preserve established muscle memory; when in doubt, add a new layout variant instead of changing a default layout.
+`locale_key_texts` files should only contain letters that belong to the language, except for optional `more_popups_<...>.txt` files.
 
-# Update Emojis
+# Updating Emojis
 
-See make-emoji-keys tool [README](tools/make-emoji-keys/README.md).
+See the make-emoji-keys tool [README](tools/make-emoji-keys/README.md).
 
 # Translations
-Translations can be added using [Weblate](https://translate.codeberg.org/projects/heliboard/). You will need an account to update translations and add languages. Add the language you want to translate to in Languages -> Manage translated languages in the top menu bar.
-Updating translations in a PR will not be accepted, as it may cause conflicts with Weblate translations.
+
+Translation updates and new language additions can be submitted via pull requests to `app/src/main/res/values-<locale>/strings.xml` or `fastlane/metadata/android/<locale>/`. Keep XML escaping valid and avoid introducing unrelated formatting diffs.
 
 # Dictionaries
-No new dictionaries will be added to this app. Please submit dictionaries and the wordlist to the [dictionaries repository](https://codeberg.org/Helium314/aosp-dictionaries)
+
+KeliBoard uses external dictionaries for most languages to keep APK size reasonable. Please submit general dictionary updates and wordlists to the shared [dictionaries repository](https://codeberg.org/Helium314/aosp-dictionaries).

@@ -1193,7 +1193,7 @@ New dictionary:
     <!-- Info dialog main message (other sections in different strings)
      string will probably be removed once data gathering is finished (end of 2026 latest) -->
     <string name="gesture_data_background_gathering_info_message">
-        Turning on background data collection allows Heliboard to record gestures you type in other apps.
+        Turning on background data collection allows KeliBoard to record gestures you type in other apps.
         This is very useful for the gesture typing project as it can produce a considerable amount of data, albeit at lower quality than active gathering.
         Background data collection is not a replacement for actively gathered data, it is meant to be an addition, as data quality is more important than quantity.\n\n
         Background gathering has high potential of collecting data that you may consider too private to share, even when published anonymously.

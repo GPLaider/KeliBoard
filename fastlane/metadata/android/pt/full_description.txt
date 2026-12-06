@@ -7,14 +7,13 @@ Funcionalidades:
   <ul>
     <li>construa os seus próprios, ou obtenha-os  <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">aqui</a>, ou na secção <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">experimental</a> (qualidade pode variar)</li>
     <li>additional dictionaries for emojis or scientific symbols can be used to provide suggestions (similar to "emoji search")</li>
-    <li>note que para o layout coreano, sugestões apenas funcionam com <a href="https://github.com/openboard-team/openboard/commit/83fca9533c03b9fecc009fc632577226bbd6301f">este dicionário</a>, as ferramentas no repositório de dicionário não são capazes de criar dicionários funcionais</li>
   </ul>
   <li>Personalize temas do teclado (estilo, cores e imagem de fundo)</li>
   <ul>
     <li>pode se adaptar ao tema Escuro/Claro do telemóvel no Android 10+ (e em algumas versões do Android 9)</li>
     <li>pode se adaptar a cores dinâmicas para o Android 12+</li>
   </ul>
-  <li>Personalize <a href="https://github.com/HeliBorg/HeliBoard/blob/main/layouts.md">layouts</a> do teclado (apenas disponível ao desativar <i>usar idiomas do sistema</i>)</li>
+  <li>Personalize <a href="https://github.com/GPLaider/KeliBoard/blob/main/layouts.md">layouts</a> do teclado (apenas disponível ao desativar <i>usar idiomas do sistema</i>)</li>
   <li>Personalize layouts especiais, como símbolos, números, ou layouts de teclas funcionais</li>
   <li>Escrita Multilíngua</li>
   <li>Escrita por gestos (<i>apenas com biblioteca closed source</i> ☹️)</li>

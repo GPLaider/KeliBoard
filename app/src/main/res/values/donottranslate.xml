@@ -73,6 +73,6 @@
 
     <string name="english_ime_name" translatable="false">KeliBoard</string>
     <!-- App slogan-->
-    <string name="app_slogan" translatable="false">HeliBoard, refined.</string>
+    <string name="app_slogan" translatable="false">Private, customizable open-source keyboard.</string>
 
 </resources>

@@ -1,22 +1,20 @@
-KeliBoard is a modern, actively maintained HeliBoard fork focused on stability, usability, and first-class language support.
+KeliBoard is a privacy-first, deeply customizable open-source Android keyboard built for dependable everyday typing across languages.
 
-It is privacy-conscious, fully open source, and works offline without the internet permission.
+It requests no internet permission, works 100% offline, and keeps your settings and learned words on your device.
 
 Optional recent screenshot suggestions are off by default. Enabling this feature requests access to all images on your device (storage access on Android 12 and earlier), although only recent screenshots are suggested. Selected-photo access alone is not sufficient. Images are processed locally; KeliBoard has no internet permission.
 
 Highlights:
 <ul>
-  <li>Fixes for long-standing keyboard, composition, emoji, and spacing issues</li>
-  <li>First-class Korean support, including Cheonjiin and Korean QWERTY layouts</li>
-  <li>Customizable layouts, themes, colors, icons, fonts, and background images</li>
-  <li>Dictionaries for suggestions and spell checking</li>
-  <li>Multilingual typing</li>
+  <li>Customizable keyboard layouts, functional rows, symbols, and number layouts</li>
+  <li>Broad multilingual support, including QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, and Korean Cheonjiin / Dubeolsik layouts</li>
+  <li>Themes, dynamic Material You colors (Android 12+), system day/night sync, custom icons, fonts, and background images</li>
+  <li>Dictionaries for word suggestions, spell checking, and emoji search</li>
+  <li>Multilingual typing and customizable toolbar</li>
+  <li>Optional glide typing using a separately supplied compatible library</li>
   <li>Clipboard history</li>
-  <li>One-handed and split keyboard modes</li>
-  <li>Number pad</li>
-  <li>Backup and restore for settings and learned data</li>
+  <li>One-handed, split, floating, numpad, and D-pad modes</li>
+  <li>Backup and restore for settings, themes, layouts, and learned data</li>
 </ul>
 
-Korean is a flagship feature, not the limit of the project. KeliBoard remains a general-purpose keyboard for HeliBoard users in every language.
-
-KeliBoard is based on HeliBoard, which is based on AOSP and OpenBoard. Upstream attribution and licenses are preserved.
+KeliBoard is based on HeliBoard, which is based on OpenBoard and AOSP LatinIME. Upstream attribution and licenses are preserved.

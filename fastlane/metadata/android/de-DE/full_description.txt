@@ -7,7 +7,6 @@ Features:
    <ul>
      <li>Erstelle deine eigenen oder hole sie dir <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">hier</a> oder im <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">experimentellen</a> Bereich (Qualität kann variieren)</li>
      <li>Zusätzliche Wörterbücher für Emojis oder wissenschaftliche Symbole können zur Bereitstellung von Vorschlägen genutzt werden (ähnlich wie bei der „Emoji-Suche“)</li>
-     <li>Beachte, dass die Vorschläge für koreanische Layouts nur mit <a href="https://github.com/openboard-team/openboard/commit/83fca9533c03b9fecc009fc632577226bbd6301f">diesem Wörterbuch</a> funktionieren, die Werkzeuge im Wörterbuch-Repository können keine funktionierenden Wörterbücher erstellen</li>
    </ul>
    </li>
    <li>Tastaturdesigns anpassen (Stil, Farben und Hintergrundbild)
@@ -16,7 +15,7 @@ Features:
      <li>kann dynamischen Farben für Android 12+ folgen</li>
    </ul>
    </li>
-   <li>Tastatur-<a href="https://github.com/HeliBorg/HeliBoard/blob/main/layouts.md">Layouts</a> anpassen (nur verfügbar, wenn <i>Systemsprachen verwenden</i> deaktiviert ist)</li>
+   <li>Tastatur-<a href="https://github.com/GPLaider/KeliBoard/blob/main/layouts.md">Layouts</a> anpassen (nur verfügbar, wenn <i>Systemsprachen verwenden</i> deaktiviert ist)</li>
    <li>Anpassen spezieller Layouts, wie Symbole, Zahlen oder Funktionstastenlayout</li>
    <li>Mehrsprachiges Tippen</li>
    <li>Gleitendes Tippen (<i>nur mit quellgeschlossener Bibliothek</i> ☹️)
