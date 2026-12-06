@@ -24,6 +24,7 @@ class ToolbarKeyLongPressTest {
     private val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     private val prefs = activity.prefs()
     private val oldTimeout = prefs.all[Settings.PREF_KEY_LONGPRESS_TIMEOUT] as Int?
+    private val oldToolbarTimeout = prefs.all[Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT] as Int?
     private lateinit var button: ImageButton
     private var clicks = 0
     private var longClicks = 0
@@ -42,6 +43,8 @@ class ToolbarKeyLongPressTest {
         prefs.edit().apply {
             if (oldTimeout == null) remove(Settings.PREF_KEY_LONGPRESS_TIMEOUT)
             else putInt(Settings.PREF_KEY_LONGPRESS_TIMEOUT, oldTimeout)
+            if (oldToolbarTimeout == null) remove(Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT)
+            else putInt(Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT, oldToolbarTimeout)
         }.commit()
         activity.finish()
     }
@@ -57,6 +60,20 @@ class ToolbarKeyLongPressTest {
         touch(MotionEvent.ACTION_UP)
         advance(1)
         assertEquals(1, longClicks)
+        assertEquals(0, clicks)
+    }
+
+    @Test fun toolbarDelayOverridesGeneralDelay() {
+        prefs.edit()
+            .putInt(Settings.PREF_KEY_LONGPRESS_TIMEOUT, 500)
+            .putInt(Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT, 50)
+            .commit()
+        touch(MotionEvent.ACTION_DOWN)
+        advance(25)
+        assertEquals(0, longClicks)
+        advance(75)
+        assertEquals(1, longClicks)
+        touch(MotionEvent.ACTION_UP)
         assertEquals(0, clicks)
     }
 
