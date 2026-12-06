@@ -1153,11 +1153,11 @@ public class Key implements Comparable<Key> {
                 mHintIconName = null;
             } else {
                 // maybe also always null for comma and period keys
-                final String hintLabel = PopupKeysUtilsKt.getHintLabel(popupSet, params, keySpec);
+                final String hintLabel = PopupKeysUtilsKt.getHintLabel(popupSet, params, popupLookupKey);
                 mHintLabel = needsToUpcase
                         ? StringUtils.toTitleCaseOfKeyLabel(hintLabel, localeForUpcasing)
                         : hintLabel;
-                mHintIconName = mHintLabel != null ? null : PopupKeysUtilsKt.getHintIcon(popupSet, params, keySpec);
+                mHintIconName = mHintLabel != null ? null : PopupKeysUtilsKt.getHintIcon(popupSet, params, popupLookupKey);
             }
 
             String outputText = KeySpecParser.getOutputText(keySpec, code);

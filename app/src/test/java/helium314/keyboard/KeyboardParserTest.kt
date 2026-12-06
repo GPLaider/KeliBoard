@@ -33,6 +33,8 @@ import helium314.keyboard.latin.utils.LayoutType
 import helium314.keyboard.latin.utils.LayoutUtils
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
+import helium314.keyboard.latin.utils.POPUP_KEYS_ORDER_DEFAULT
+import helium314.keyboard.latin.utils.getEnabledPopupKeys
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.SubtypeSettings
@@ -70,6 +72,15 @@ class ParserTest {
         params.mPopupKeyOrder.add(POPUP_KEYS_LAYOUT)
         params.mPopupKeyHintOrder.add(POPUP_KEYS_LAYOUT)
         LocaleKeyboardInfos.addLocaleKeyTextsToParams(latinIME, params, LocaleKeyboardInfos.POPUP_KEYS_NORMAL)
+    }
+
+    @Test fun explicitOutputKeysUseTheirOutputForLanguageHints() {
+        params.mPopupKeyOrder.addAll(getEnabledPopupKeys(POPUP_KEYS_ORDER_DEFAULT))
+        params.mPopupKeyHintOrder.addAll(getEnabledPopupKeys(POPUP_KEYS_ORDER_DEFAULT))
+        val key = LayoutParser.parseJsonString("""[[{ "label": "label|a" }]]""")
+            .single().single().compute(params)!!.toKeyParams(params)
+        assertTrue(key.mPopupKeys.orEmpty().isNotEmpty())
+        assertEquals("à", key.mHintLabel)
     }
 
     // https://github.com/HeliBorg/HeliBoard/issues/2957

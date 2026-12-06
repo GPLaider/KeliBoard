@@ -99,6 +99,25 @@ public final class ImeRegressionTest {
         return context.getContentResolver().call(Uri.parse("content://" + target + ".regressiondictionary"), method, null, null);
     }
 
+    private Rect keyBounds(int code) {
+        return keyBounds(Integer.toString(code));
+    }
+
+    private Rect keyBounds(String code) {
+        Bundle result = context.getContentResolver().call(Uri.parse("content://" + target + ".regressiondictionary"),
+                "key-bounds", code, null);
+        assertNotNull("Keyboard geometry unavailable for " + code, result);
+        int[] bounds = result.getIntArray("bounds");
+        assertNotNull("Key is unavailable in the current layout: " + code, bounds);
+        return new Rect(bounds[0], bounds[1], bounds[0] + bounds[2], bounds[1] + bounds[3]);
+    }
+
+    private void tapCode(int code) {
+        Rect bounds = keyBounds(code);
+        assertTrue(device.click(bounds.centerX(), bounds.centerY()));
+        device.waitForIdle();
+    }
+
     private String keyboardString(String name) throws Exception {
         Context keyboardContext = context.createPackageContext(target, 0);
         int id = keyboardContext.getResources().getIdentifier(name, "string", target);
@@ -546,6 +565,110 @@ public final class ImeRegressionTest {
                 Until.gone(By.res(target, "keyboard_view")), TIMEOUT));
         evidence("19-toolbar-hide");
         step("PASS #2779/#1782/#2951: language switch, hide and autocorrect toolbar actions");
+    }
+
+    @Test public void autocorrectTogglesInPlaceAndCorrectsLeadingDigits() throws Exception {
+        scenario("waves-autocorrect");
+        for (char letter : "teh".toCharArray()) key(String.valueOf(letter)).click();
+        tapCode(' ');
+        text("teh ");
+        toolbarKey("autocorrect").click();
+        for (char letter : "teh".toCharArray()) key(String.valueOf(letter)).click();
+        tapCode(' ');
+        text("teh the ");
+        for (char letter : "7ppercut".toCharArray()) key(String.valueOf(letter)).click();
+        tapCode(' ');
+        text("teh the uppercut ");
+        for (char letter : "2nd".toCharArray()) key(String.valueOf(letter)).click();
+        tapCode(' ');
+        text("teh the uppercut 2nd ");
+        evidence("60-live-autocorrect");
+    }
+
+    @Test public void slidingAwayFromAbcKeepsEmojiAndClipboardPanelsOpen() throws Exception {
+        scenario("waves-panels");
+        for (boolean emoji : new boolean[]{true, false}) {
+            if (emoji) key(keyboardString("spoken_description_emoji")).click();
+            else toolbarKey("clipboard").click();
+            device.waitForIdle();
+            String panel = emoji ? "EMOJI" : "CLIPBOARD";
+            assertEquals(panel, dictionaryFixture("keyboard-shift-state").getString("switchState"));
+            Rect bounds = keyBounds("panel-return");
+            assertTrue(device.swipe(bounds.centerX(), bounds.centerY(), bounds.centerX(),
+                    bounds.centerY() - bounds.height() * 2, 24));
+            assertEquals(panel, dictionaryFixture("keyboard-shift-state").getString("switchState"));
+            evidence(emoji ? "61-emoji-abc-drag" : "62-clipboard-abc-drag");
+            bounds = keyBounds("panel-return");
+            assertTrue(device.click(bounds.centerX(), bounds.centerY()));
+            key("q").click();
+            text(emoji ? "q" : "qq");
+        }
+    }
+
+    @Test public void inlineEmojiSearchIgnoresSmileysButOpensForKeywords() throws Exception {
+        assertTrue(dictionaryFixture("seed-emoji-dict").getBoolean("valid"));
+        try {
+            scenario("waves-inline-emoji");
+            key(keyboardString("spoken_description_to_symbol")).click();
+            tapCode(':');
+            tapCode(')');
+            text(":)");
+            assertFalse(dictionaryFixture("keyboard-shift-state").getBoolean("inlineEmojiSearch"));
+
+            tapCode(' ');
+            key(keyboardString("spoken_description_to_symbol")).click();
+            tapCode(':');
+            key(keyboardString("spoken_description_to_alpha")).click();
+            key("h").click();
+            assertTrue(dictionaryFixture("keyboard-shift-state").getBoolean("inlineEmojiSearch"));
+            evidence("63-inline-emoji-keyword");
+        } finally {
+            dictionaryFixture("cleanup");
+        }
+    }
+
+    @Test public void rtlToolbarArrowsSendTheDirectionsTheyDisplay() throws Exception {
+        scenario("waves-rtl-toolbar");
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            EditorActivity.currentEditor.setText("مرحبا بالعالم");
+            EditorActivity.currentEditor.setSelection(4);
+            EditorActivity.keyDownEvents.clear();
+        });
+        toolbarKey("left").click();
+        toolbarKey("right").click();
+        toolbarKey("word_left").click();
+        toolbarKey("full_left").click();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            ArrayList<KeyEvent> events = EditorActivity.keyDownEvents;
+            assertEquals(KeyEvent.KEYCODE_DPAD_RIGHT, events.get(0).getKeyCode());
+            assertEquals(KeyEvent.KEYCODE_DPAD_LEFT, events.get(1).getKeyCode());
+            assertEquals(KeyEvent.KEYCODE_DPAD_LEFT, events.get(2).getKeyCode());
+            assertTrue(events.get(2).isCtrlPressed());
+            assertEquals(KeyEvent.KEYCODE_MOVE_END, events.get(3).getKeyCode());
+        });
+        evidence("64-rtl-toolbar");
+    }
+
+    @Test public void navigationBarTintFollowsTheKeyboardTheme() throws Exception {
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 35);
+        for (boolean enabled : new boolean[]{true, false}) {
+            scenario(enabled ? "waves-nav-tint" : "waves-nav-untinted");
+            key("q").click();
+            text("q");
+            device.waitForIdle();
+            evidence(enabled ? "65-navigation-tinted" : "66-navigation-untinted");
+            Bitmap screenshot = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            assertNotNull(screenshot);
+            try {
+                int insetPixel = screenshot.getPixel(screenshot.getWidth() / 8, screenshot.getHeight() - 8);
+                Bundle state = dictionaryFixture("navigation-tint-state");
+                assertEquals("The fixture must use the expected color", Color.MAGENTA, state.getInt("themeColor"));
+                assertEquals("Navigation inset pixel " + Integer.toHexString(insetPixel) + ", IME tint " + state,
+                        enabled, insetPixel == Color.MAGENTA);
+            } finally {
+                screenshot.recycle();
+            }
+        }
     }
 
     @Test public void suggestionSizingAndToolbarPaddingWorkOnRealViews() throws Exception {

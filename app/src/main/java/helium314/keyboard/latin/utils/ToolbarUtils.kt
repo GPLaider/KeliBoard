@@ -61,6 +61,7 @@ fun setToolbarButtonsActivatedStateOnPrefChange(buttonsGroup: ViewGroup, key: St
         && key != Settings.PREF_ALWAYS_INCOGNITO_MODE
         && key != GestureDataGatheringSettings.PREF_BACKGROUND_GATHERING_ENABLED
         && key != GestureDataGatheringSettings.PREF_BACKGROUND_DISABLED_BEFORE_TIME_MILLIS
+        && key?.startsWith(Settings.PREF_ENABLE_SPLIT_KEYBOARD) == false
         && key?.startsWith(Settings.PREF_ONE_HANDED_MODE_PREFIX) == false)
         return
 
@@ -73,7 +74,9 @@ private fun setToolbarButtonActivatedState(button: ImageButton) {
     button.isActivated = when (button.tag) {
         INCOGNITO -> button.context.prefs().getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE)
         ONE_HANDED -> Settings.getValues().mOneHandedModeEnabled
-        SPLIT -> Settings.getValues().mIsSplitKeyboardEnabled
+        SPLIT -> Settings.readSplitKeyboardEnabled(button.context.prefs(),
+            button.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE,
+            FoldableUtils.isFolded)
         // Preference listeners can run before SettingsValues reloads. Read the committed
         // user choice directly, as for incognito, so this callback cannot leave a stale icon.
         AUTOCORRECT -> button.context.prefs().getBoolean(Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION)
@@ -82,7 +85,9 @@ private fun setToolbarButtonActivatedState(button: ImageButton) {
     }
 }
 
-fun getCodeForToolbarKey(key: ToolbarKey) = Settings.getInstance().getCustomToolbarKeyCode(key) ?: when (key) {
+fun getCodeForToolbarKey(key: ToolbarKey) = Settings.getInstance().getCustomToolbarKeyCode(key) ?: defaultToolbarKeyCode(key)
+
+private fun defaultToolbarKeyCode(key: ToolbarKey) = when (key) {
     VOICE -> KeyCode.VOICE_INPUT
     CLIPBOARD -> KeyCode.CLIPBOARD
     NUMPAD -> KeyCode.NUMPAD
@@ -276,11 +281,21 @@ fun clearCustomToolbarKeyCodes() {
 
 fun onClickToolbarKey(view: View, onCodeInput: (Int) -> Unit) {
     AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, view, HapticEvent.KEY_PRESS)
-    val code = getCodeForToolbarKey(view.tag as ToolbarKey)
+    val key = view.tag as ToolbarKey
+    val code = Settings.getInstance().getCustomToolbarKeyCode(key)
+        ?: defaultToolbarKeyCode(if (view.scaleX < 0f) when (key) {
+            LEFT -> RIGHT
+            RIGHT -> LEFT
+            WORD_LEFT -> WORD_RIGHT
+            WORD_RIGHT -> WORD_LEFT
+            FULL_LEFT -> FULL_RIGHT
+            FULL_RIGHT -> FULL_LEFT
+            else -> key
+        } else key)
     if (code != KeyCode.UNSPECIFIED) {
         onCodeInput(code)
         // Reflect this tap immediately; preference-listener delivery can lag the setting.
-        if (view is ImageButton && view.tag == AUTOCORRECT) setToolbarButtonActivatedState(view)
+        if (view is ImageButton && (key == AUTOCORRECT || key == SPLIT)) setToolbarButtonActivatedState(view)
     }
 }
 

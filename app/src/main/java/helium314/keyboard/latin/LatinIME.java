@@ -24,15 +24,20 @@ import android.os.Message;
 import android.os.Process;
 import android.util.PrintWriterPrinter;
 import android.util.Printer;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.CompletionInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InlineSuggestion;
 import android.view.inputmethod.InlineSuggestionsRequest;
 import android.view.inputmethod.InlineSuggestionsResponse;
 import android.view.inputmethod.InputMethodSubtype;
+import android.widget.FrameLayout;
 
 import helium314.keyboard.accessibility.AccessibilityUtils;
 import helium314.keyboard.compat.ConfigurationCompatKt;
@@ -129,8 +134,11 @@ public class LatinIME extends InputMethodService implements
 
     final Settings mSettings;
     public final KeyboardActionListener mKeyboardActionListener;
-    private int mOriginalNavBarColor = 0;
-    private int mOriginalNavBarFlags = 0;
+    private Window mTintedNavigationWindow;
+    private int mOriginalNavBarColor;
+    private boolean mOriginalLightNavBar;
+    private boolean mOriginalNavBarContrastEnforced;
+    private View mNavigationBarBackground;
 
     // UIHandler is needed when creating InputLogic
     public final UIHandler mHandler = new UIHandler(this);
@@ -708,6 +716,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        clearNavigationBarColor();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -1859,41 +1868,103 @@ public class LatinIME extends InputMethodService implements
     @SuppressWarnings("deprecation")
     private void setNavigationBarColor() {
         final SettingsValues settingsValues = mSettings.getCurrent();
-        if (!settingsValues.mCustomNavBarColor)
+        if (!settingsValues.mCustomNavBarColor) {
+            clearNavigationBarColor();
             return;
+        }
+        final Window window = getWindow() == null ? null : getWindow().getWindow();
+        if (window == null) return;
         final int color = settingsValues.mColors.get(ColorType.NAVIGATION_BAR);
-        final Window window = getWindow().getWindow();
-        if (window == null)
-            return;
-        mOriginalNavBarColor = window.getNavigationBarColor();
-        window.setNavigationBarColor(color);
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
-            return;
-        final View view = window.getDecorView();
-        mOriginalNavBarFlags = view.getSystemUiVisibility();
-        if (ColorUtilKt.isBrightColor(color)) {
-            view.setSystemUiVisibility(mOriginalNavBarFlags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (mTintedNavigationWindow != window) {
+            clearNavigationBarColor();
+            mTintedNavigationWindow = window;
+            mOriginalLightNavBar = hasLightNavigationBar(window);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                mOriginalNavBarContrastEnforced = window.isNavigationBarContrastEnforced();
+                window.setNavigationBarContrastEnforced(false);
+            } else {
+                mOriginalNavBarColor = window.getNavigationBarColor();
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            colorNavigationBarInset(window, color);
         } else {
-            view.setSystemUiVisibility(mOriginalNavBarFlags & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            window.setNavigationBarColor(color);
+        }
+        setLightNavigationBar(window, ColorUtilKt.isBrightColor(color));
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private void colorNavigationBarInset(final Window window, final int color) {
+        if (mNavigationBarBackground == null && window.getDecorView() instanceof ViewGroup decor) {
+            final View background = new View(this);
+            background.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            // Paint above the input content and beneath the platform's navigation controls.
+            View content = decor.findViewById(android.R.id.content);
+            while (content != null && content.getParent() instanceof View parent && parent != decor) {
+                content = parent;
+            }
+            decor.addView(background, decor.indexOfChild(content) + 1, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM));
+            background.setOnApplyWindowInsetsListener((view, insets) -> {
+                final WindowInsets rootInsets = view.getRootWindowInsets();
+                updateNavigationBarBackgroundHeight(view, rootInsets != null ? rootInsets : insets);
+                return insets;
+            });
+            final WindowInsets insets = decor.getRootWindowInsets();
+            if (insets != null) updateNavigationBarBackgroundHeight(background, insets);
+            background.requestApplyInsets();
+            mNavigationBarBackground = background;
+        }
+        if (mNavigationBarBackground != null) mNavigationBarBackground.setBackgroundColor(color);
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private static void updateNavigationBarBackgroundHeight(final View view, final WindowInsets insets) {
+        final int bottom = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.captionBar()).bottom;
+        final ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params.height != bottom) {
+            params.height = bottom;
+            view.setLayoutParams(params);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean hasLightNavigationBar(final Window window) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && window.getInsetsController() != null) {
+            return (window.getInsetsController().getSystemBarsAppearance()
+                    & WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS) != 0;
+        }
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && (window.getDecorView().getSystemUiVisibility()
+                & View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) != 0;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void setLightNavigationBar(final Window window, final boolean light) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && window.getInsetsController() != null) {
+            final int mask = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            window.getInsetsController().setSystemBarsAppearance(light ? mask : 0, mask);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            final View decor = window.getDecorView();
+            final int mask = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility((decor.getSystemUiVisibility() & ~mask) | (light ? mask : 0));
         }
     }
 
     @SuppressWarnings("deprecation")
     private void clearNavigationBarColor() {
-        final SettingsValues settingsValues = mSettings.getCurrent();
-        if (!settingsValues.mCustomNavBarColor)
-            return;
-        final Window window = getWindow().getWindow();
-        if (window == null) {
-            return;
+        final Window window = mTintedNavigationWindow;
+        if (window == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            if (mNavigationBarBackground != null && mNavigationBarBackground.getParent() instanceof ViewGroup parent)
+                parent.removeView(mNavigationBarBackground);
+            mNavigationBarBackground = null;
+            window.setNavigationBarContrastEnforced(mOriginalNavBarContrastEnforced);
+        } else {
+            window.setNavigationBarColor(mOriginalNavBarColor);
         }
-        window.setNavigationBarColor(mOriginalNavBarColor);
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
-            return;
-        final View view = window.getDecorView();
-        view.setSystemUiVisibility(mOriginalNavBarFlags);
+        setLightNavigationBar(window, mOriginalLightNavBar);
+        mTintedNavigationWindow = null;
     }
 
     // On HUAWEI devices with Android 12: a white bar may appear in landscape mode (issue #231)

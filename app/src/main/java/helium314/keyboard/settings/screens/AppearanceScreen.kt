@@ -203,8 +203,8 @@ fun createAppearanceSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_THEME_DAY_NIGHT, R.string.day_night_mode, R.string.day_night_mode_summary) {
         SwitchPreference(it, Defaults.PREF_THEME_DAY_NIGHT) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
-    Setting(context, Settings.PREF_NAVBAR_COLOR, R.string.theme_navbar, R.string.day_night_mode_summary) {
-        SwitchPreference(it, Defaults.PREF_NAVBAR_COLOR)
+    Setting(context, Settings.PREF_NAVBAR_COLOR, R.string.theme_navbar, R.string.theme_navbar_summary) {
+        SwitchPreference(it, Defaults.PREF_NAVBAR_COLOR) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
     Setting(context, SettingsWithoutKey.BACKGROUND_IMAGE, R.string.customize_background_image) {
         BackgroundImagePref(it, false)

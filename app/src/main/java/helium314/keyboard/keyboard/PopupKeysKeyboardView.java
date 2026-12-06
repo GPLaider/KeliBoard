@@ -39,7 +39,8 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
     private final int[] mCoordinates = CoordinateUtils.newInstance();
 
     private final Drawable mDivider;
-    protected final KeyDetector mKeyDetector;
+    protected final PopupKeysDetector mKeyDetector;
+    private final float mDefaultSlideAllowance;
     private Controller mController = EMPTY_CONTROLLER;
     protected KeyboardActionListener mListener;
     protected Function1<Key, Unit> mOnReleaseKey;
@@ -62,8 +63,8 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
                 R.styleable.PopupKeysKeyboardView, defStyle, R.style.PopupKeysKeyboardView);
         mDivider = popupKeysKeyboardViewAttr.getDrawable(R.styleable.PopupKeysKeyboardView_divider);
         popupKeysKeyboardViewAttr.recycle();
-        mKeyDetector = new PopupKeysDetector(getResources().getDimension(
-                R.dimen.config_popup_keys_keyboard_slide_allowance));
+        mDefaultSlideAllowance = getResources().getDimension(R.dimen.config_popup_keys_keyboard_slide_allowance);
+        mKeyDetector = new PopupKeysDetector(mDefaultSlideAllowance);
     }
 
     @Override
@@ -98,6 +99,9 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
     @Override
     public void setKeyboard(@NonNull final Keyboard keyboard) {
         super.setKeyboard(keyboard);
+        final float defaultKeyHeight = getResources().getDimension(R.dimen.config_popup_keys_keyboard_key_height);
+        mKeyDetector.setSlideAllowance(mDefaultSlideAllowance *
+                Math.max(1f, keyboard.mMostCommonKeyHeight / defaultKeyHeight));
         mKeyDetector.setKeyboard(
                 keyboard, -getPaddingLeft(), -getPaddingTop() + getVerticalCorrection());
         if (AccessibilityUtils.Companion.getInstance().isAccessibilityEnabled()) {

@@ -23,7 +23,7 @@ public final class PopupKeysKeyboard extends Keyboard {
 
     PopupKeysKeyboard(final PopupKeysKeyboardParams params) {
         super(params);
-        mDefaultKeyCoordX = params.getDefaultKeyCoordX() + params.mAbsolutePopupKeyWidth / 2;
+        mDefaultKeyCoordX = params.getDefaultKeyCoordX() + params.mDefaultAbsoluteKeyWidth / 2;
     }
 
     public int getDefaultCoordX() {
@@ -231,9 +231,9 @@ public final class PopupKeysKeyboard extends Keyboard {
         }
 
         public void markAsEdgeKey(final Key key, final int row) {
-            if (row == 0)
+            if (row == mNumRows - 1)
                 key.markAsTopEdge(this);
-            if (isTopRow(row))
+            if (row == 0)
                 key.markAsBottomEdge(this);
         }
 
@@ -344,7 +344,7 @@ public final class PopupKeysKeyboard extends Keyboard {
                 // left of the default position.
                 if (params.mDividerWidth > 0 && pos != 0) {
                     final int dividerX = (pos > 0) ? x - params.mDividerWidth
-                            : x + params.mAbsolutePopupKeyWidth;
+                            : x + params.mDefaultAbsoluteKeyWidth;
                     final Key divider = new PopupKeyDivider(
                             params, dividerX, y, params.mDividerWidth, params.mDefaultAbsoluteRowHeight);
                     params.onAddKey(divider);

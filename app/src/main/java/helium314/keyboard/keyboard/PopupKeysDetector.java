@@ -7,11 +7,15 @@
 package helium314.keyboard.keyboard;
 
 public final class PopupKeysDetector extends KeyDetector {
-    private final int mSlideAllowanceSquare;
-    private final int mSlideAllowanceSquareTop;
+    private int mSlideAllowanceSquare;
+    private int mSlideAllowanceSquareTop;
 
     public PopupKeysDetector(float slideAllowance) {
         super();
+        setSlideAllowance(slideAllowance);
+    }
+
+    void setSlideAllowance(final float slideAllowance) {
         mSlideAllowanceSquare = (int)(slideAllowance * slideAllowance);
         // Top slide allowance is slightly longer (sqrt(2) times) than other edges.
         mSlideAllowanceSquareTop = mSlideAllowanceSquare * 2;

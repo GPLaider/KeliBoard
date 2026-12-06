@@ -87,6 +87,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     public static void switchTo(DrawingProxy drawingProxy) {
+        if (sDrawingProxy != null && sDrawingProxy != drawingProxy) {
+            cancelAllPointerTrackers();
+            for (final PointerTracker tracker : sTrackers) sTimerProxy.cancelKeyTimersOf(tracker);
+            sDrawingProxy.showSlidingKeyInputPreview(null);
+        }
         sDrawingProxy = drawingProxy;
         final Object[] thatArray = sProxyMap.get(drawingProxy); // if it's null, the view we're switching to should not exist
         sParams = (PointerTrackerParams) thatArray[0];
@@ -363,7 +368,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
         if (key.isEnabled()) {
-            sListener.onReleaseKey(primaryCode, withSliding);
+            final boolean isPanelReturn = primaryCode == KeyCode.ALPHA && mKeyboard.mId.getElement().isBottomRow();
+            sListener.onReleaseKey(primaryCode, withSliding && !isPanelReturn);
         }
     }
 
@@ -764,7 +770,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             // the meta lock keys stay enabled after sliding input, but should not
             // (even without sliding input they actually behave the same... this is just about the graphics)
             int code = key.getCode();
-            if (key.isModifier() && code != KeyCode.CTRL_LOCK && code != KeyCode.ALT_LOCK && code != KeyCode.FN_LOCK && code != KeyCode.META_LOCK) {
+            if (key.isModifier() && code != KeyCode.CTRL_LOCK && code != KeyCode.ALT_LOCK && code != KeyCode.FN_LOCK && code != KeyCode.META_LOCK
+                    && !(code == KeyCode.ALPHA && mKeyboard.mId.getElement().isBottomRow())) {
                 KeyboardElement element = mKeyboard.mId.getElement();
                 mIsInSlidingKeyInput = !(code == KeyCode.SHIFT && (element == KeyboardElement.ALPHABET_SHIFT_LOCKED || element == KeyboardElement.DPAD));
             } else {
@@ -1052,7 +1059,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 dragFingerOutFromOldKey(oldKey, x, y);
             }
         }
-        if (mIsInSlidingKeyInput) {
+        if (mIsInSlidingKeyInput && !mIsTrackingForActionDisabled) {
             sDrawingProxy.showSlidingKeyInputPreview(this);
         }
     }

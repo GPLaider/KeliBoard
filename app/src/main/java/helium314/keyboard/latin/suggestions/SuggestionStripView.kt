@@ -29,6 +29,7 @@ import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
+import helium314.keyboard.compat.locale
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
@@ -231,16 +232,24 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setRtl(isRtlLanguage: Boolean) {
-        val newLayoutDirection: Int
-        if (!Settings.getValues().mVarToolbarDirection)
-            newLayoutDirection = LAYOUT_DIRECTION_LOCALE
-        else {
-            newLayoutDirection = if (isRtlLanguage) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
-            direction = if (isRtlLanguage) -1 else 1
-            toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
-        }
+        val newLayoutDirection = if (Settings.getValues().mVarToolbarDirection) {
+            if (isRtlLanguage) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
+        } else TextUtils.getLayoutDirectionFromLocale(resources.configuration.locale())
+        direction = if (newLayoutDirection == LAYOUT_DIRECTION_RTL) -1 else 1
+        toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
+        for (group in listOf(toolbar, pinnedKeys))
+            group.forEach { if (it is ImageButton) updateMirroredToolbarKey(it) }
         layoutDirection = newLayoutDirection
         suggestionsStrip.layoutDirection = newLayoutDirection
+    }
+
+    private fun updateMirroredToolbarKey(button: ImageButton) {
+        button.scaleX = when (button.tag) {
+            ToolbarKey.UNDO, ToolbarKey.REDO, ToolbarKey.DPAD,
+            ToolbarKey.LEFT, ToolbarKey.RIGHT, ToolbarKey.WORD_LEFT, ToolbarKey.WORD_RIGHT,
+            ToolbarKey.FULL_LEFT, ToolbarKey.FULL_RIGHT, ToolbarKey.PAGE_START, ToolbarKey.PAGE_END -> direction.toFloat()
+            else -> 1f
+        }
     }
 
     fun syncToolbarMode() {

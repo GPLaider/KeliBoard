@@ -213,6 +213,35 @@ class RegressionDictionaryProvider : ContentProvider() {
                         putBoolean("numpadPreference", Settings.getValues().mShowsNumpadKey)
                     }
                 }
+                "key-bounds" -> onMain {
+                    val switcher = KeyboardSwitcher.getInstance()
+                    val panel = switcher.visibleKeyboardView.findViewById<helium314.keyboard.keyboard.MainKeyboardView>(R.id.bottom_row_keyboard)
+                    val view = panel ?: checkNotNull(switcher.mainKeyboardView)
+                    val code = if (arg == "panel-return")
+                        helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.ALPHA
+                    else checkNotNull(arg).toInt()
+                    val key = checkNotNull(view.keyboard?.getKey(code)) {
+                        "Key code $arg is missing from ${view.keyboard?.mId?.element}"
+                    }
+                    val location = IntArray(2).also(view::getLocationOnScreen)
+                    Bundle().apply {
+                        putIntArray("bounds", intArrayOf(location[0] + view.paddingLeft + key.x,
+                            location[1] + view.paddingTop + key.y, key.width, key.height))
+                    }
+                }
+                "navigation-tint-state" -> onMain {
+                    val ime = KeyboardSwitcher::class.java.getDeclaredField("mLatinIME").apply { isAccessible = true }
+                        .get(KeyboardSwitcher.getInstance()) as LatinIME
+                    val background = LatinIME::class.java.getDeclaredField("mNavigationBarBackground").apply { isAccessible = true }
+                        .get(ime) as? View
+                    val loc = IntArray(2)
+                    background?.getLocationOnScreen(loc)
+                    Bundle().apply {
+                        putInt("themeColor", Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.NAVIGATION_BAR))
+                        putInt("layerHeight", background?.height ?: -1)
+                        putInt("layerTop", loc[1])
+                    }
+                }
                 "check-clipboard-entry-limit" -> onMain {
                     val dao = checkNotNull(ClipboardDao.getInstance(ctx))
                     dao.listener = null
@@ -365,6 +394,8 @@ class RegressionDictionaryProvider : ContentProvider() {
                         putBoolean("isSymbols", elem == helium314.keyboard.keyboard.KeyboardElement.SYMBOLS
                                 || elem == helium314.keyboard.keyboard.KeyboardElement.SYMBOLS_SHIFTED)
                         putString("switchState", KeyboardSwitcher.getInstance().keyboardSwitchState.name)
+                        putBoolean("inlineEmojiSearch", kb?.mId?.internalAction?.code ==
+                            helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.INLINE_EMOJI_SEARCH_DONE)
                     }
                 }
                 "background-and-emoji-state" -> onMain {

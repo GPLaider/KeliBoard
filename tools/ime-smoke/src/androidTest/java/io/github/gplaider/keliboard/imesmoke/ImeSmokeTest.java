@@ -91,6 +91,7 @@ public final class ImeSmokeTest {
                     .clazz("android.widget.EditText").focused(true)), TIMEOUT);
             assertNotNull("Language search field did not gain focus", searchInput);
             searchInput.setText(main.getDisplayName(resources.getConfiguration().locale));
+            device.waitForIdle();
             UiObject2 language = device.wait(Until.findObject(By.pkg(target)
                     .clazz("android.widget.TextView")
                     .text(localeName(main, resources))), TIMEOUT);

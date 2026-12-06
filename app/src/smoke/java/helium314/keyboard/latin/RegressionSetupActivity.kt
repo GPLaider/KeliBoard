@@ -4,6 +4,7 @@ package helium314.keyboard.latin
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.core.content.edit
 import helium314.keyboard.keyboard.KeyboardSwitcher
@@ -38,11 +39,12 @@ class RegressionSetupActivity : Activity() {
             "recapitalize-backward", "recapitalize-backward-unicode", "recapitalize-forward",
             "option-scaled", "option-toolbar-padding", "option-symbols", "option-tab", "option-repeat", "appearance-split",
             "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "clipboard-clear",
-            "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default" ->
+            "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default",
+            "waves-autocorrect", "waves-panels", "waves-inline-emoji", "waves-nav-tint", "waves-nav-untinted" ->
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
                 .withLayout(LayoutType.MAIN, "azerbaijani")
-            "arabic-swipe" -> SettingsSubtype(Locale.forLanguageTag("ar"), "")
+            "arabic-swipe", "waves-rtl-toolbar" -> SettingsSubtype(Locale.forLanguageTag("ar"), "")
                 .withLayout(LayoutType.MAIN, "arabic")
             "floating-handles" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "unicode-popup", "modifier-popups" -> {
@@ -79,7 +81,7 @@ class RegressionSetupActivity : Activity() {
             putBoolean(Settings.PREF_AUTO_CORRECTION, false)
             putBoolean(Settings.PREF_SHOW_NUMPAD_KEY, scenario != "utility-keys-hidden")
             putBoolean(Settings.PREF_SHOW_DPAD_KEY, scenario != "utility-keys-hidden")
-            putBoolean(Settings.PREF_SHOW_EMOJI_KEY, scenario == "emoji-search-bg" || scenario == "emoji-search-incognito")
+            putBoolean(Settings.PREF_SHOW_EMOJI_KEY, scenario in listOf("emoji-search-bg", "emoji-search-incognito", "waves-panels"))
             putBoolean(Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY, true)
             putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
             val widthPixels = resources.displayMetrics.widthPixels
@@ -122,6 +124,7 @@ class RegressionSetupActivity : Activity() {
             remove(Settings.PREF_SPACE_VERTICAL_SWIPE)
             remove(Settings.PREF_VIBRATE_ON_REPEAT)
             remove(Settings.PREF_VIBRATE_ON)
+            remove(Settings.PREF_VIBRATION_DURATION_SETTINGS)
             putBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD, scenario == "appearance-split")
             if (scenario == "appearance-split") putFloat(
                 helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(Settings.PREF_SPLIT_SPACER_SCALE_PREFIX, 0, 2), 6f)
@@ -155,6 +158,44 @@ class RegressionSetupActivity : Activity() {
                 putInt(Settings.PREF_PERIOD_LONGPRESS_TIMEOUT, 50)
                 putInt(Settings.PREF_TOOLBAR_LONGPRESS_TIMEOUT, 50)
                 putBoolean(Settings.PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD, false)
+            }
+        }
+        preferences.edit(commit = true) {
+            remove(Settings.PREF_MORE_AUTO_CORRECTION)
+            remove(Settings.PREF_AUTO_CORRECT_CONFIDENCE)
+            remove(Settings.PREF_SHOW_NUMBER_ROW)
+            remove(Settings.PREF_INLINE_EMOJI_SEARCH)
+            remove(Settings.PREF_VARIABLE_TOOLBAR_DIRECTION)
+            remove(Settings.PREF_NAVBAR_COLOR)
+            if (preferences.getString(Settings.PREF_THEME_COLORS, null) == "waves-nav")
+                remove(Settings.PREF_THEME_COLORS)
+            when (scenario) {
+                "waves-autocorrect" -> {
+                    putBoolean(Settings.PREF_MORE_AUTO_CORRECTION, true)
+                    putFloat(Settings.PREF_AUTO_CORRECT_CONFIDENCE, 1f)
+                    putBoolean(Settings.PREF_SHOW_NUMBER_ROW, true)
+                    putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name)
+                    putString(Settings.PREF_TOOLBAR_KEYS, "AUTOCORRECT:true")
+                }
+                "waves-panels" -> {
+                    putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name)
+                    putString(Settings.PREF_TOOLBAR_KEYS, "CLIPBOARD:true")
+                }
+                "waves-inline-emoji" -> putBoolean(Settings.PREF_INLINE_EMOJI_SEARCH, true)
+                "waves-rtl-toolbar" -> {
+                    putBoolean(Settings.PREF_VARIABLE_TOOLBAR_DIRECTION, true)
+                    putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name)
+                    putString(Settings.PREF_TOOLBAR_KEYS, "UNDO:true|LEFT:true|RIGHT:true|WORD_LEFT:true|FULL_LEFT:true")
+                }
+                "waves-nav-tint", "waves-nav-untinted" -> {
+                    putBoolean(Settings.PREF_NAVBAR_COLOR, scenario == "waves-nav-tint")
+                    putBoolean(Settings.PREF_THEME_DAY_NIGHT, false)
+                    putString(Settings.PREF_THEME_COLORS, "waves-nav")
+                    putInt(Settings.PREF_USER_MORE_COLORS_PREFIX + "waves-nav", 2)
+                    putString(Settings.PREF_USER_ALL_COLORS_PREFIX + "waves-nav", "NAVIGATION_BAR,${Color.MAGENTA}")
+                    putBoolean(Settings.PREF_VIBRATE_ON, true)
+                    putInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, 25)
+                }
             }
         }
         if (scenario == "longpress-options") writeCustomKeyCodes(preferences,
