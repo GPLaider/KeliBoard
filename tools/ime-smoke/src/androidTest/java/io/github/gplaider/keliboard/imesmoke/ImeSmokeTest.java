@@ -96,7 +96,10 @@ public final class ImeSmokeTest {
                     .clazz("android.widget.TextView")
                     .text(localeName(main, resources))), TIMEOUT);
             assertNotNull("Language not found: " + main, language);
-            language.click();
+            UiObject2 languageRow = language.getParent();
+            assertNotNull("Language row missing: " + main, languageRow);
+            assertTrue("Language row is not clickable: " + main, languageRow.isClickable());
+            languageRow.click();
             UiObject2 title = device.wait(Until.findObject(By.pkg(target).text(
                     label(resources, target, "secondary_locale"))), TIMEOUT);
             assertNotNull("Multilingual typing hidden with one secondary language: " + main, title);
