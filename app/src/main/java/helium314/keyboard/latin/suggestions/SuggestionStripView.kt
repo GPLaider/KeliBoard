@@ -173,10 +173,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             // set min width of the toolbar so the weight of the toolbar keys actually does something
             val width = right - left
             if (width > 0 && toolbar.minimumWidth != width) {
-                toolbar.post {
-                    if (toolbar.minimumWidth != width) {
-                        toolbar.minimumWidth = width
+                if (toolbar.isAttachedToWindow) {
+                    toolbar.post {
+                        if (toolbar.minimumWidth != width) {
+                            toolbar.minimumWidth = width
+                        }
                     }
+                } else {
+                    toolbar.minimumWidth = width
                 }
             }
         }

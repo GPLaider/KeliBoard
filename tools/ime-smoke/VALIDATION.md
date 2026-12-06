@@ -1,5 +1,96 @@
 # IME smoke validation
 
+## Upstream issue batch & KeliBoard brand/icon overhaul — 2026-12-06 (Asia/Seoul)
+
+Branch: `work/upstream-issues-batch-20261206` (base `bf6e8303`).
+Raw device evidence is retained locally under `build/batch-20261206/`.
+
+### Verified upstream fixes
+- **[HeliBoard #2847](https://github.com/HeliBorg/HeliBoard/issues/2847)**:
+  Horizontal spacebar swipe at the start or end of Arabic (RTL) text fell back
+  to `ARROW_LEFT`/`ARROW_RIGHT`, bouncing the cursor back into the word in an
+  infinite loop. `KeyboardActionListenerImpl.onMoveCursorHorizontally` now only
+  falls back to arrow keys when both sides of the cursor return empty text (e.g.
+  terminals that do not expose text via `InputConnection`).
+- **[HeliBoard #2707](https://github.com/HeliBorg/HeliBoard/issues/2707)**:
+  `StringUtilsKt.moveStepsToCharCount`, `moveStepsToCharCountChecked`, and
+  `lastGrapheme` now guard empty text, catch ICU `BreakIterator` exceptions
+  (`IllegalArgumentException: offset out of bounds`), reinitialize the
+  thread-local `BreakIterator`, and fall back safely to UTF-16 code-point
+  stepping.
+- **[HeliBoard #2725](https://github.com/HeliBorg/HeliBoard/issues/2725) / [#2729](https://github.com/HeliBorg/HeliBoard/issues/2729) / [#2709](https://github.com/HeliBorg/HeliBoard/issues/2709)**:
+  Floating keyboard resize near screen edges now pulls margins inward instead of
+  squishing below minimum width/height; drag refreshes margins and window bounds
+  on `ACTION_DOWN` and clamps safely when the frame is narrower than the
+  floating width; `LatinIME.onComputeInsets` computes `touchableRegion` from
+  actual `mInputView` window bounds (eliminating handle click-through and
+  excessive touch blocking below the keyboard); added a themed one-tap dock/exit
+  button (`dock_handle`) in `float_handle_container`.
+- **[HeliBoard #2805](https://github.com/HeliBorg/HeliBoard/issues/2805) / [#2956](https://github.com/HeliBorg/HeliBoard/issues/2956) / [#2757](https://github.com/HeliBorg/HeliBoard/issues/2757) / [#2730](https://github.com/HeliBorg/HeliBoard/issues/2730)**:
+  Removed `android:animateLayoutChanges="true"` on `suggestions_strip_wrapper`
+  (preventing `LayoutTransition` disappearing-child ghost overlap), guarded
+  `SuggestionStripView.removeSuggestion` against showing `suggestionsStrip`
+  while `toolbarContainer` is visible, and replaced one-shot
+  `toolbarContainer.doOnNextLayout` with an `OnLayoutChangeListener` so
+  `toolbar.minimumWidth` tracks width changes.
+- **[HeliBoard #2642](https://github.com/HeliBorg/HeliBoard/issues/2642)**:
+  `LatinIME.updateSuggestionStripView` now calls
+  `SuggestionStripView.syncToolbarMode()` so `TOOLBAR_KEYS` and `EXPANDABLE`
+  toolbars restore after unlocking from locked startup; `InputAttributes.isSameInputType`
+  now compares `IME_FLAG_NO_PERSONALIZED_LEARNING` so clearing incognito flags
+  reloads `SettingsValues`.
+- **[HeliBoard #2697](https://github.com/HeliBorg/HeliBoard/issues/2697)**:
+  `ClipboardHistoryManager.getRecentClipboardSuggestion` now checks
+  `primaryClipDescription` (MIME type + 3-minute timestamp) before fetching
+  `primaryClip` (0 payload Binder IPC reads for expired large clips, and at most
+  1 payload read + 1 `coerceToText` for recent clips).
+- **[HeliBoard #2532](https://github.com/HeliBorg/HeliBoard/issues/2532) & code-audit fixes**:
+  `SuggestionStripLayoutHelper.getTextTypeface` resolves custom/emoji typefaces
+  via `KeyboardTypeface.resolve`; `ClipboardDao.clear()` captures `oldCount`
+  before clearing `cache`; `InputLogic` adds missing `break` after
+  `SEND_INTENT_*` (preventing fallthrough into `IME_HIDE_UI`) and syncs
+  `isComposingWord` with `mWordComposer.isComposingWord()` after
+  `restartSuggestions`; added `#2960` (`"some 3d"` -> `"some 3D"`) regression
+  coverage confirming leading-digit replacement preserves the preceding space.
+- **KeliBoard visual rebranding & cleanup**:
+  Replaced all launcher, adaptive (`ic_launcher_background`,
+  `ic_launcher_foreground`, `ic_launcher_monochrome`), legacy mipmap, Fastlane,
+  logo, and favicon assets with the matte-black `K` keycap identity; removed
+  legacy HeliBoard "HB" SVGs; pointed app links (`Constants.Links`) to
+  `GPLaider/KeliBoard`; removed legacy HeliBoard and Korean-target slogans from
+  strings, Fastlane metadata (27 locales), and repository docs while preserving
+  all required GPL-3.0/Apache-2.0 attribution and upgrade-safe package/IME/DB
+  identifiers.
+
+### Before/after verification
+- **Before-fix proof (`bf6e8303`)**: 11 / 11 new tests in
+  `UpstreamIssueBatch20261206Test` failed on their target assertions prior to
+  applying production fixes.
+- **Unit tests (`:app:testRunTestsUnitTest`)**: **409 / 409 PASS**, zero
+  failures, errors, or skips (including `UpstreamIssueBatch20261206Test` and
+  `XLinkTest`).
+- **Release build & lint (`:app:lintVitalRelease`, `:app:assembleRelease`)**:
+  **PASS**; four-ABI `KeliBoard_4.0.3-release.apk` verified clean manifest
+  (`release_has_smoke_components=0`) with new launcher icon resources
+  (`drawable/ic_launcher_background`, `drawable/ic_launcher_monochrome`,
+  `mipmap/ic_launcher`, `mipmap/ic_launcher_foreground`,
+  `mipmap/ic_launcher_round`).
+- **Debug APK (`:app:assembleDebug`)**: `apksigner verify` v1/v2 **PASS**,
+  `debug_has_smoke_components=0`.
+- **Nothing A063 (`b49e1c7e`, Spacewar, SDK 36)**:
+  - `ImeRegressionTest` (**22 / 22 PASS**), `a063-reg/result.json`, empty
+    `cleanup_errors` and `diagnostic_errors`; screenshots visually verified for
+    `37-arabic-swipe-boundary`, `38-floating-handles-resized`, and
+    `39-floating-docked`.
+  - `ImeSmokeTest` (**1 / 1 PASS**), `a063-smoke/result.json`, empty
+    `cleanup_errors` and `diagnostic_errors`.
+- **Nothing A142 (`000501423003390`, Pacman, SDK 36)**:
+  - `ImeRegressionTest` (**22 / 22 PASS**), `a142-reg/result.json`, empty
+    `cleanup_errors` and `diagnostic_errors`; screenshot visually verified for
+    `38-floating-handles-resized`.
+  - `ImeSmokeTest` (**1 / 1 PASS**), `a142-smoke/result.json`, empty
+    `cleanup_errors` and `diagnostic_errors`.
+
 ## Release 4.0.3 (4030) pre-release verification — 2026-12-06 (Asia/Seoul)
 
 Verified commit `4d5d52a8` (selective integration of popup selection contrast

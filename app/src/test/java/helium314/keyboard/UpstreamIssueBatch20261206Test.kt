@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard
 
+import android.app.Activity
 import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipDescription
@@ -49,6 +50,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowClipboardManager
@@ -272,24 +274,24 @@ class UpstreamIssueBatch20261206Test {
             parent.addView(inputView, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
-            setFloatingSize(latinIME, minWidth + 40, minHeight + 40)
+            setFloatingSize(latinIME, minWidth, minHeight)
             setFloatingKeyboardEnabled(latinIME, true)
             keyboardSwitcher.reloadMainKeyboard()
 
-            val windowFrameField = FloatingKeyboardUtils::class.java.getDeclaredField("windowFrame").apply { isAccessible = true }
-            (windowFrameField.get(FloatingKeyboardUtils) as Rect).set(0, 0, minWidth + 400, minHeight + 600)
+            // Verify drag starts from current lp margins (not stale margins captured at listener attach).
             val lp = inputView.layoutParams as ViewGroup.MarginLayoutParams
-            lp.leftMargin = 180
-            lp.topMargin = 140
+            lp.leftMargin = 40
+            lp.topMargin = 30
 
             val dragHandle = inputView.findViewById<View>(R.id.drag_handle)
             dragHandle.dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 200f, 200f, 0))
             dragHandle.dispatchTouchEvent(MotionEvent.obtain(0, 10, MotionEvent.ACTION_MOVE, 225f, 215f, 0))
-            assertEquals(205, lp.leftMargin, "Drag must start from current leftMargin instead of stale initial margin")
-            assertEquals(155, lp.topMargin, "Drag must start from current topMargin instead of stale initial margin")
+            assertEquals(65, lp.leftMargin, "Drag must start from current leftMargin instead of stale initial margin")
+            assertEquals(45, lp.topMargin, "Drag must start from current topMargin instead of stale initial margin")
 
-            // Narrow available frame smaller than mFloatingWidth must not throw IllegalArgumentException.
-            (windowFrameField.get(FloatingKeyboardUtils) as Rect).set(0, 0, minWidth / 2, minHeight / 2)
+            // Floating size larger than display frame must clamp to 0 instead of throwing IllegalArgumentException.
+            setFloatingSize(latinIME, screenWidth + 200, latinIME.resources.displayMetrics.heightPixels + 200)
+            keyboardSwitcher.reloadMainKeyboard()
             dragHandle.dispatchTouchEvent(MotionEvent.obtain(0, 20, MotionEvent.ACTION_DOWN, 50f, 50f, 0))
             dragHandle.dispatchTouchEvent(MotionEvent.obtain(0, 30, MotionEvent.ACTION_MOVE, 60f, 60f, 0))
             assertEquals(0, lp.leftMargin)
@@ -301,6 +303,7 @@ class UpstreamIssueBatch20261206Test {
     }
 
     // https://github.com/HeliBorg/HeliBoard/issues/2729
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun floatingComputeInsetsMatchesActualInputViewBounds() {
         val prefs = latinIME.prefs()
         val screenWidth = latinIME.resources.displayMetrics.widthPixels
@@ -327,18 +330,27 @@ class UpstreamIssueBatch20261206Test {
                 .putInt(Settings.PREF_FLOATING_POS_Y_PREFIX + screenWidth, 1500)
                 .commit()
 
-            val container = FrameLayout(latinIME)
+            val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+            val container = FrameLayout(activity)
             (inputView.parent as? ViewGroup)?.removeView(inputView)
             container.addView(inputView)
+            activity.setContentView(container)
             container.layout(0, 0, 1080, 2000)
             inputView.layout(120, 420, 620, 900)
             val wrapper = keyboardSwitcher.wrapperView
             wrapper.visibility = View.VISIBLE
             wrapper.layout(0, 0, 500, 400)
+            assertTrue(wrapper.isShown, "wrapper must be attached and shown")
+
+            val loc = IntArray(2)
+            inputView.getLocationInWindow(loc)
+            val expectedRect = Rect(loc[0], loc[1], loc[0] + inputView.width, loc[1] + inputView.height)
+            assertTrue(expectedRect.width() == 500 && expectedRect.height() == 480)
 
             val insets = InputMethodService.Insets()
             latinIME.onComputeInsets(insets)
-            assertEquals(Rect(120, 420, 620, 900), insets.touchableRegion.bounds)
+            assertEquals(expectedRect, insets.touchableRegion.bounds)
+            activity.finish()
         } finally {
             restorePrefs(prefs, keys, original)
             latinIME.onStartInputView(EditorInfo(), false)
@@ -483,12 +495,12 @@ class UpstreamIssueBatch20261206Test {
             val hugeText = "https://example.com/item\n".repeat(5_000) // ~125 KB
             val clip = ClipData.newPlainText("copied text", hugeText)
             val expiredTime = System.currentTimeMillis() - 10 * 60 * 1000L
+            clipboard.setPrimaryClip(clip)
             ReflectionHelpers.callInstanceMethod<Any?>(
                 clip.description,
                 "setTimestamp",
                 ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!, expiredTime)
             )
-            clipboard.setPrimaryClip(clip)
 
             val parent = LinearLayout(latinIME)
             CountingShadowClipboardManager.primaryClipReads = 0
@@ -496,13 +508,14 @@ class UpstreamIssueBatch20261206Test {
             assertEquals(0, CountingShadowClipboardManager.primaryClipReads,
                 "Expired clipboard must be rejected using primaryClipDescription without transferring payload")
 
-            // Now set fresh timestamp -> should read primaryClip at most ONCE (not 3x).
+            // Now set fresh timestamp (after setPrimaryClip, because Robolectric stamps uptime) -> at most 1 read.
+            val freshClip = ClipData.newPlainText("copied text", hugeText)
+            clipboard.setPrimaryClip(freshClip)
             ReflectionHelpers.callInstanceMethod<Any?>(
-                clip.description,
+                freshClip.description,
                 "setTimestamp",
                 ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!, System.currentTimeMillis())
             )
-            clipboard.setPrimaryClip(clip)
             CountingShadowClipboardManager.primaryClipReads = 0
             val suggestionView = latinIME.clipboardHistoryManager.getClipboardSuggestionView(EditorInfo(), parent)
             assertNotNull(suggestionView)
