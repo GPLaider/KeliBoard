@@ -1159,6 +1159,19 @@ class InputLogicTest {
             .requestUpdatingShiftState(Mockito.anyInt(), Mockito.any())
     }
 
+    @Test fun shiftCanSuppressAutospaceBeforeTheNextGesture() {
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_SHIFT_REMOVES_AUTOSPACE, true)
+            putBoolean(Settings.PREF_AUTOSPACE_BEFORE_GESTURE_TYPING, true)
+        }
+        pickSuggestion("hello")
+        functionalKeyPress(KeyCode.SHIFT)
+        assertEquals(SpaceState.NONE, spaceState)
+        inputLogic.onStartBatchInput(settingsValues, KeyboardSwitcher.getInstance(), latinIME.mHandler)
+        glideTypingInput("world")
+        assertEquals("helloworld", text)
+    }
+
     @Test fun inlineEmojiSearchString() {
         assertEquals("test", InputLogic.getInlineEmojiSearchString(":test"))
         assertEquals(null, InputLogic.getInlineEmojiSearchString("test"))
@@ -1168,7 +1181,17 @@ class InputLogicTest {
         assertEquals("test", InputLogic.getInlineEmojiSearchString("🌍:test"))
         assertEquals("test", InputLogic.getInlineEmojiSearchString(",:test"))
         assertEquals(null, InputLogic.getInlineEmojiSearchString(":test\nt"))
-        assertEquals("/48", InputLogic.getInlineEmojiSearchString("2606:127.0.0.1::/48")) // do we want this?
+        assertEquals(null, InputLogic.getInlineEmojiSearchString("2606:127.0.0.1::/48"))
+    }
+
+    @Test fun inlineEmojiSearchIgnoresSmileysAndKeepsKeywordQueries() {
+        for (smiley in listOf(":)", ":-D", ":(", ":/")) {
+            assertEquals(null, InputLogic.getInlineEmojiSearchString(smiley), smiley)
+            assertEquals(false, InputLogic.isStartOfInlineEmojiSearch(smiley[1].code, ':'.code, ' '.code, settingsValues))
+        }
+        assertEquals("+1", InputLogic.getInlineEmojiSearchString(":+1"))
+        assertEquals("thumbs_up", InputLogic.getInlineEmojiSearchString(":thumbs_up"))
+        assertEquals("red heart", InputLogic.getInlineEmojiSearchString(":red heart"))
     }
 
     @Test fun moveCursorHorizontally() {

@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import android.content.Context
+import android.content.res.Configuration
 import android.provider.UserDictionary.Words
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
@@ -11,13 +12,17 @@ import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.dictionary.ExpandableBinaryDictionary
 import helium314.keyboard.latin.makedict.ProbabilityInfo
 import helium314.keyboard.latin.makedict.WordProperty
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.SpacingAndPunctuations
+import helium314.keyboard.latin.utils.DictionaryInfoUtils
 import helium314.keyboard.latin.utils.PersonalDictionaryBackupTest.WordProvider
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.screens.getSortedDictionaryLocales
 import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.robolectric.Robolectric
@@ -54,6 +59,34 @@ class DictionaryLearningTest {
 
     @Test fun readingFrequencyBeforeDictionaryLoadsReturnsNoProbability() {
         assertEquals(Dictionary.NOT_A_PROBABILITY, expandable(Dictionary.TYPE_USER_HISTORY).getFrequency("example"))
+    }
+
+    @Test fun regionalKeyboardFindsInstalledBaseLanguageDictionary() {
+        val directory = File(checkNotNull(DictionaryInfoUtils.getCacheDirectoryForLocale(Locale.ENGLISH, context)))
+        val dictionary = File(directory, "main_en_user.dict").apply { writeText("fixture") }
+        assertTrue(dictionary in DictionaryFactory.getAvailableDictsForLocale(Locale.UK, context, false).first)
+    }
+
+    @Test fun systemRegionalPreferencesDoNotDuplicatePersonalDictionaryLocales() {
+        SubtypeSettings.init(context)
+        val systemLocales = ReflectionHelpers.getField<MutableList<Locale>>(SubtypeSettings, "systemLocales")
+        systemLocales.clear()
+        systemLocales.add(Locale.forLanguageTag("en-GB-u-mu-celsius"))
+        val english = SubtypeSettings.getResourceSubtypesForLocale(Locale.UK).first()
+        SubtypeSettings.addEnabledSubtype(context.prefs(), english)
+        assertEquals(listOf(Locale.UK), getSortedDictionaryLocales().filter { it.language == "en" })
+    }
+
+    @Test fun arabicAndPersianPunctuationSeparatesWordsAndAddsAutospace() {
+        for (tag in listOf("ar", "fa")) {
+            val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+            val punctuation = SpacingAndPunctuations(context.createConfigurationContext(config).resources, true)
+            for (codePoint in listOf(0x060C, 0x061B, 0x061F)) {
+                assertTrue(punctuation.isWordSeparator(codePoint), "$tag: U+${codePoint.toString(16)}")
+                assertTrue(punctuation.isUsuallyFollowedBySpace(codePoint))
+            }
+            assertTrue(punctuation.isSentenceTerminator(0x061F))
+        }
     }
 
     @Test fun repeatedUnknownWordIsPromotedEvenWithLowNormalizedFrequency() {

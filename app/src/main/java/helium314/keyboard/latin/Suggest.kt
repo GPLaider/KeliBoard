@@ -113,6 +113,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val inputStyle = if (resultsArePredictions) {
             if (suggestionResults.mIsBeginningOfSentence) SuggestedWords.INPUT_STYLE_BEGINNING_OF_SENTENCE_PREDICTION
             else SuggestedWords.INPUT_STYLE_PREDICTION
+        } else if (wordComposer.isResumed && inputStyleIfNotPrediction == SuggestedWords.INPUT_STYLE_TYPING) {
+            SuggestedWords.INPUT_STYLE_RECORRECTION
         } else {
             inputStyleIfNotPrediction
         }
@@ -122,12 +124,12 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // If there is an incoming autocorrection, make sure typed word is shown, so user is able to override it.
         // Otherwise, if the relevant setting is enabled, show the typed word in the middle.
         val typedWordWasCapitalized = capitalizedTypedWord != typedWordString
-        val correctToCapitalizedWord = typedWordWasCapitalized && isCorrectionEnabled && Settings.getValues().mAutoCorrectCapitalizedSuggestion
+        val correctToCapitalizedWord = typedWordWasCapitalized && !wordComposer.isResumed && isCorrectionEnabled && Settings.getValues().mAutoCorrectCapitalizedSuggestion
             && !wordComposer.isCursorFrontOrMiddleOfComposingWord && typedWordString.drop(1).none { it.isUpperCase() }
         val indexOfTypedWord = 1 + if (hasAutoCorrection) SuggestedWords.INDEX_OF_AUTO_CORRECTION else SuggestedWords.INDEX_OF_TYPED_WORD
-        if (
+        if (!wordComposer.isResumed &&
             (hasAutoCorrection
-                || (Settings.getValues().mCenterSuggestionTextToEnter && !wordComposer.isResumed)
+                || Settings.getValues().mCenterSuggestionTextToEnter
                 || typedWordWasCapitalized
             ) && suggestionsList.size >= indexOfTypedWord && capitalizedTypedWord.isNotEmpty()) {
             if (typedWordFirstOccurrenceWordInfo != null) {

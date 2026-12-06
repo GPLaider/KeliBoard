@@ -133,10 +133,10 @@ object SubtypeSettings {
             val localeList = LocaleManagerCompat.getSystemLocales(context)
             (0 until localeList.size()).forEach {
                 val locale = localeList[it]
-                if (locale != null) systemLocales.add(locale)
+                if (locale != null) systemLocales.add(locale.stripExtensions())
             }
         } catch (_: Throwable) {
-            systemLocales.add(context.resources.configuration.locale())
+            systemLocales.add(context.resources.configuration.locale().stripExtensions())
         }
         systemSubtypes.clear()
     }

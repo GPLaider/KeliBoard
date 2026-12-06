@@ -15,10 +15,12 @@ import helium314.keyboard.latin.NgramContext.WordInfo
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SpannableStringUtils
+import java.util.Locale
 
 class AndroidSpellCheckerSession(service: AndroidSpellCheckerService) : AndroidWordLevelSpellCheckerSession(service) {
     private val mResources = service.resources
     private var mSentenceLevelAdapter: SentenceLevelAdapter? = null
+    private var mSentenceLocale: Locale? = null
 
     private fun fixWronglyInvalidatedWordWithSingleQuote(textInfo: TextInfo, sentenceSuggestionsInfo: SentenceSuggestionsInfo): SentenceSuggestionsInfo? {
         val typedText = textInfo.charSequence
@@ -91,12 +93,21 @@ class AndroidSpellCheckerSession(service: AndroidSpellCheckerService) : AndroidW
     }
 
     override fun onGetSentenceSuggestionsMultiple(textInfos: Array<TextInfo?>, suggestionsLimit: Int): Array<SentenceSuggestionsInfo?>? {
+        val identity = Binder.clearCallingIdentity()
+        try {
+            return getSentenceSuggestions(textInfos, suggestionsLimit)
+        } finally {
+            Binder.restoreCallingIdentity(identity)
+        }
+    }
+
+    private fun getSentenceSuggestions(textInfos: Array<TextInfo?>, suggestionsLimit: Int): Array<SentenceSuggestionsInfo?>? {
         val retval = splitAndSuggest(textInfos, suggestionsLimit)
         if (retval == null || retval.size != textInfos.size) {
             return retval
         }
         for (i in retval.indices) {
-            val tempSsi = fixWronglyInvalidatedWordWithSingleQuote(textInfos[i]!!, retval[i]!!)
+            val tempSsi = fixWronglyInvalidatedWordWithSingleQuote(textInfos[i] ?: continue, retval[i] ?: continue)
             if (tempSsi != null) {
                 retval[i] = tempSsi
             }
@@ -122,19 +133,15 @@ class AndroidSpellCheckerSession(service: AndroidSpellCheckerService) : AndroidW
         if (textInfos.isNullOrEmpty()) {
             return SentenceLevelAdapter.getEmptySentenceSuggestionsInfo()
         }
-        var sentenceLevelAdapter: SentenceLevelAdapter?
-        synchronized(this) {
-            sentenceLevelAdapter = mSentenceLevelAdapter
-            if (sentenceLevelAdapter == null) {
-                val localeString = getLocale()
-                if (!TextUtils.isEmpty(localeString)) {
-                    sentenceLevelAdapter = SentenceLevelAdapter(mResources, localeString!!.constructLocale())
-                    mSentenceLevelAdapter = sentenceLevelAdapter
-                }
+        val locale = getLocale()?.takeIf { it.isNotEmpty() }?.constructLocale()?.stripExtensions()
+            ?: return SentenceLevelAdapter.getEmptySentenceSuggestionsInfo()
+        val sentenceLevelAdapter = synchronized(this) {
+            if (locale != mSentenceLocale) {
+                mSentenceLevelAdapter = SentenceLevelAdapter(mResources, locale)
+                mSentenceLocale = locale
+                suggestionsCache.clearCache()
             }
-        }
-        if (sentenceLevelAdapter == null) {
-            return SentenceLevelAdapter.getEmptySentenceSuggestionsInfo()
+            checkNotNull(mSentenceLevelAdapter)
         }
         val infosSize = textInfos.size
         val retval = arrayOfNulls<SentenceSuggestionsInfo>(infosSize)

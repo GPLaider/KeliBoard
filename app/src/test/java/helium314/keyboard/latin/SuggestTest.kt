@@ -17,6 +17,7 @@ import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo.KIND_SHORTCUT
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo.KIND_WHITELIST
 import helium314.keyboard.latin.common.ComposedData
 import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.common.CoordinateUtils
 import helium314.keyboard.latin.common.InputPointers
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.dictionary.Dictionary
@@ -682,10 +683,22 @@ class SuggestTest {
         assertEquals(listOf("bur", "BUR", "BUT", "BIT", "BUY", "😢", "BUTTER"), result4.mSuggestedWordInfoList.map { it.mWord })
     }
 
-    private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode): SuggestedWords {
+    @Test fun recorrectionKeepsTheTypedWordInTheVisibleSuggestionSlots() {
+        enableAutocorrect(confidenceVeryAggressive)
+        tapTypingSuggestions = suggestionResults(listOf(suggestion("east", 650000)))
+        val result = getSuggestedWords(false, "eest", CapsMode.OFF, resumed = true)
+        assertEquals(SuggestedWords.INPUT_STYLE_RECORRECTION, result.mInputStyle)
+        assertEquals("eest", result.getWord(0).toString())
+        assertFalse(result.mWillAutoCorrect)
+    }
+
+    private fun getSuggestedWords(gesture: Boolean, typedWord: String, capsMode: CapsMode, resumed: Boolean = false): SuggestedWords {
         val wc = WordComposer()
         if (gesture) wc.setBatchInputPointers(InputPointers(1))
-        if (typedWord.isNotEmpty()) {
+        if (resumed) {
+            wc.setComposingWord(typedWord.codePoints().toArray(),
+                CoordinateUtils.newCoordinateArray(typedWord.codePointCount(0, typedWord.length), -1, -1))
+        } else if (typedWord.isNotEmpty()) {
             StringUtils.toCodePointArray(typedWord).forEach {
                 val e = Event.createEventForCodePointFromAlreadyTypedText(it, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE)
                 wc.applyProcessedEvent(wc.processEvent(e))
@@ -710,7 +723,8 @@ class SuggestTest {
         suggest.clearNextWordSuggestionsCache()
         return suggest.getSuggestedWords(
             wc, NgramContext.EMPTY_PREV_WORDS_INFO, Keyboard(params), Settings.getValues().mSettingsValuesForSuggestion,
-            Settings.getValues().mAutoCorrectEnabled, 0, 0
+            Settings.getValues().mAutoCorrectEnabled,
+            if (resumed) SuggestedWords.INPUT_STYLE_TYPING else SuggestedWords.INPUT_STYLE_NONE, 0
         )
     }
 

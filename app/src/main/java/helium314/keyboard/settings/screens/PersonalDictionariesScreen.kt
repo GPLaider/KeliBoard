@@ -73,18 +73,19 @@ fun getSortedDictionaryLocales(): TreeSet<Locale> {
 
     // Add the main language selected in the "Language and Layouts" setting except "No language"
     for (mainSubtype in getEnabledSubtypes(true)) {
-        val mainLocale = mainSubtype.locale()
+        val mainLocale = mainSubtype.locale().stripExtensions()
         if (mainLocale.toLanguageTag() != SubtypeLocaleUtils.NO_LANGUAGE) {
             sortedLocales.add(mainLocale)
         }
         // Secondary language is added only if main language is selected
         val enabled = getEnabledSubtypes(false)
         for (subtype in enabled) {
-            if (subtype.locale() == mainLocale) sortedLocales.addAll(getSecondaryLocales(subtype.extraValue))
+            if (subtype.locale().stripExtensions() == mainLocale)
+                sortedLocales.addAll(getSecondaryLocales(subtype.extraValue).map(Locale::stripExtensions))
         }
     }
 
-    sortedLocales.addAll(getSystemLocales())
+    sortedLocales.addAll(getSystemLocales().map(Locale::stripExtensions))
     return sortedLocales
 }
 

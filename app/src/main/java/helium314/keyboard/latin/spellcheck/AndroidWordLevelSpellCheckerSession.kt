@@ -33,7 +33,9 @@ import helium314.keyboard.latin.utils.ScriptUtils.script
 import helium314.keyboard.latin.utils.StatsUtils
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeSettings.getSelectedSubtype
+import helium314.keyboard.latin.utils.SubtypeSettings.getEnabledSubtypes
 import helium314.keyboard.latin.utils.SuggestionResults
+import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
 import java.util.Locale
 import java.util.TreeMap
@@ -41,8 +43,6 @@ import kotlin.math.min
 
 abstract class AndroidWordLevelSpellCheckerSession(private val mService: AndroidSpellCheckerService) :
     SpellCheckerService.Session() {
-    private lateinit var locale: Locale
-    private lateinit var script: String // Cache this for performance
     protected val suggestionsCache: SuggestionsCache = SuggestionsCache()
     private val observer = object : ContentObserver(null) {
         override fun onChange(self: Boolean) {
@@ -54,19 +54,7 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
         mService.contentResolver.registerContentObserver(Words.CONTENT_URI, true, observer)
     }
 
-    private fun updateLocale() {
-        val localeString = getLocale()
-        val initialized = this::locale.isInitialized
-        if (!initialized || locale.toString() != localeString) {
-            Log.d(TAG, "Updating locale from ${if (initialized) locale.toString() else "null"} to $localeString")
-            locale = (localeString ?: SubtypeLocaleUtils.NO_LANGUAGE).constructLocale()
-            script = locale.script()
-        }
-    }
-
-    override fun onCreate() {
-        updateLocale()
-    }
+    override fun onCreate() = Unit
 
     // unfortunately this can only return a string, with the obvious issues
     override fun getLocale(): String? {
@@ -76,14 +64,10 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
             val imm = mService.applicationContext.getSystemService(InputMethodManager::class.java)
             val currentInputMethodSubtype = imm?.currentInputMethodSubtype
             if (currentInputMethodSubtype != null) {
-                val localeString = currentInputMethodSubtype.locale
-                if (localeString.isNotEmpty()) {
-                    return localeString // Use keyboard locale if available in the spell checker
-                }
-                // localeString for this app is always empty, get it from settings if possible
-                if (currentInputMethodSubtype.extraValue == "dummy") { // make sure this app is used
-                    return getSelectedSubtype(mService.prefs()).locale
-                }
+                if (currentInputMethodSubtype.extraValue == "dummy")
+                    return getSelectedSubtype(mService.prefs()).locale().stripExtensions().toLanguageTag()
+                val keyboardLocale = currentInputMethodSubtype.locale().stripExtensions()
+                if (keyboardLocale.language.isNotEmpty()) return keyboardLocale.toLanguageTag()
             }
         }
 
@@ -105,7 +89,7 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
      * If the "TEXT" is fully upper case, we test the exact string "TEXT", the lower-cased
      * version of it "text" and the capitalized version of it "Text".
      */
-    private fun isInDictForAnyCapitalization(text: String, capitalizeType: Int): Boolean {
+    private fun isInDictForAnyCapitalization(text: String, capitalizeType: Int, locale: Locale): Boolean {
         // If the word is in there as is, then it's in the dictionary. If not, we'll test lower
         // case versions, but only if the word is not already all-lower case or mixed case.
         if (mService.isValidWord(locale, text)) return true
@@ -135,7 +119,10 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
 
     protected fun onGetSuggestionsInternal(textInfo: TextInfo, ngramContext: NgramContext?, suggestionsLimit: Int): SuggestionsInfo {
         try {
-            updateLocale()
+            val locale = (getLocale() ?: SubtypeLocaleUtils.NO_LANGUAGE).constructLocale().stripExtensions()
+            val script = locale.script()
+            val locales = (sequenceOf(locale) + getEnabledSubtypes(false).asSequence().map { it.locale().stripExtensions() })
+                .distinct().filter { it.script() == script }.toList()
             // It's good to keep this not local specific since the standard ones may show up in other languages also.
             var text = textInfo.text
                 .replace(AndroidSpellCheckerService.APOSTROPHE.toRegex(), AndroidSpellCheckerService.SINGLE_QUOTE)
@@ -151,10 +138,10 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
             val checkability = getCheckabilityInScript(text, script)
             val capitalizeType = StringUtils.getCapitalizationType(text)
             if (Checkabiliy.CHECKABLE != checkability)
-                return getSuggestionInfoForUncheckable(text, capitalizeType, checkability)
+                return getSuggestionInfoForUncheckable(text, capitalizeType, checkability, locales)
 
             // Handle normal words.
-            if (isInDictForAnyCapitalization(text, capitalizeType)) {
+            if (locales.any { isInDictForAnyCapitalization(text, capitalizeType, it) }) {
                 if (DebugFlags.DEBUG_ENABLED) {
                     Log.i(TAG, "onGetSuggestionsInternal() : [$text] is a valid word")
                 }
@@ -205,7 +192,9 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
         }
     }
 
-    private fun getSuggestionInfoForUncheckable(text: String, capitalizeType: Int, checkability: Checkabiliy): SuggestionsInfo {
+    private fun getSuggestionInfoForUncheckable(
+        text: String, capitalizeType: Int, checkability: Checkabiliy, locales: List<Locale>
+    ): SuggestionsInfo {
         if (checkability == Checkabiliy.FIRST_LETTER_UNCHECKABLE
             || checkability == Checkabiliy.TOO_MANY_NON_LETTERS
             || checkability == Checkabiliy.TOO_SHORT
@@ -219,7 +208,9 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
             var allWordsAreValid = true
             // Validate all words on both sides of periods, skip empty tokens due to periods at first/last index
             for (word in splitText) {
-                if (!word.isEmpty() && !mService.isValidWord(locale, word) && !mService.isValidWord(locale, word.lowercase(locale))) {
+                if (word.isNotEmpty() && locales.none {
+                    isInDictForAnyCapitalization(word, StringUtils.getCapitalizationType(word), it)
+                }) {
                     allWordsAreValid = false
                     break
                 }
@@ -231,7 +222,7 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
                 )
             }
         }
-        return if (isInDictForAnyCapitalization(text, capitalizeType))
+        return if (locales.any { isInDictForAnyCapitalization(text, capitalizeType, it) })
             AndroidSpellCheckerService.getInDictEmptySuggestions()
         else
             AndroidSpellCheckerService.getNotInDictEmptySuggestions(!periodOnlyAtLastIndex)

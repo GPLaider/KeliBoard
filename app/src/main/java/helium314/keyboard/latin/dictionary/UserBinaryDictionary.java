@@ -73,9 +73,9 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
     protected UserBinaryDictionary(final Context context, final Locale locale,
                                    final boolean alsoUseMoreRestrictiveLocales,
                                    final File dictFile, final String name) {
-        super(context, getDictName(name, locale, dictFile), locale, TYPE_USER, dictFile);
-        if (null == locale) throw new NullPointerException(); // Catch the error earlier
-        final String localeStr = locale.toString();
+        super(context, getDictName(name, locale.stripExtensions(), dictFile),
+                locale.stripExtensions(), TYPE_USER, dictFile);
+        final String localeStr = mLocale.toString();
         if (SubtypeLocaleUtils.NO_LANGUAGE.equals(localeStr)) {
             // If we don't have a locale, insert into the "all locales" user dictionary.
             mLocaleString = USER_DICTIONARY_ALL_LANGUAGES;

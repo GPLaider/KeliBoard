@@ -46,8 +46,8 @@ object DictionaryFactory {
     }
 
     fun getAvailableDictsForLocale(locale: Locale, context: Context, useEmojiDict: Boolean): Pair<Array<out File>, List<String>> {
-        var cachedDicts = DictionaryInfoUtils.getCachedDictsForLocale(locale, context)
-        if (!useEmojiDict) cachedDicts = cachedDicts.filter { it.name.substringBefore("_") != Dictionary.TYPE_EMOJI }.toTypedArray()
+        val cachedDicts = DictionaryInfoUtils.getDictsForLookup(locale, context)
+            .filter { useEmojiDict || it.nameWithoutExtension.substringBefore("_") != Dictionary.TYPE_EMOJI }
 
         val nonExtractedDicts = mutableListOf<String>()
         DictionaryInfoUtils.getAssetsDictionaryList(context)
@@ -61,7 +61,7 @@ object DictionaryFactory {
                 } ?: return@forEach
                 nonExtractedDicts.add(bestMatch)
             }
-        return cachedDicts to nonExtractedDicts
+        return cachedDicts.toTypedArray() to nonExtractedDicts
     }
 
     /**

@@ -94,6 +94,7 @@ public final class InputLogic {
     // TODO : make all these fields private as soon as possible.
     // Current space state of the input method. This can be any of the above constants.
     private int mSpaceState;
+    private boolean mShiftClearedAutospace;
     // Never null
     public SuggestedWords mSuggestedWords = SuggestedWords.getEmptyInstance();
     public Suggest mSuggest; // non-final for active gesture data gathering, revert when data gathering phase is done (end of 2026 latest)
@@ -160,6 +161,7 @@ public final class InputLogic {
      * @param settingsValues the current settings values
      */
     public void startInput(final String combiningSpec, final SettingsValues settingsValues) {
+        mShiftClearedAutospace = false;
         mEnteredText = null;
         mWordBeingCorrectedByCursor = null;
         mConnection.onStartInput();
@@ -236,6 +238,7 @@ public final class InputLogic {
      * @return the complete transaction object
      */
     public InputTransaction onTextInput(SettingsValues settingsValues, Event event, CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
+        mShiftClearedAutospace = false;
         String rawText = event.getTextToCommit().toString();
         InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
                 SystemClock.uptimeMillis(), mSpaceState,
@@ -311,6 +314,7 @@ public final class InputLogic {
                 BackgroundGatheringCache.INSTANCE.onPickSuggestion(suggestionInfo, mWordComposer.getTypedWord());
         }
 
+        mShiftClearedAutospace = false;
         Event event = Event.createSuggestionPickedEvent(suggestionInfo);
         InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
             SystemClock.uptimeMillis(), mSpaceState, keyboardCapsMode);
@@ -487,6 +491,7 @@ public final class InputLogic {
      */
     public InputTransaction onCodeInput(SettingsValues settingsValues, @NonNull Event event,
             CapsMode keyboardCapsMode, String currentKeyboardScript, LatinIME.UIHandler handler) {
+        if (event.getKeyCode() != KeyCode.SHIFT) mShiftClearedAutospace = false;
         mWordBeingCorrectedByCursor = null;
         mJustRevertedACommit = false;
 
@@ -540,6 +545,10 @@ public final class InputLogic {
                 handleNonFunctionalEvent(currentEvent, inputTransaction, handler);
             }
             currentEvent = currentEvent.getNextEvent();
+        }
+        if (isInlineEmojiSearchAction() && getInlineEmojiSearchString() == null) {
+            setInlineEmojiSearchAction(false);
+            inputTransaction.setRequiresUpdateSuggestions();
         }
         // Cheonjiin's first space commits the composition without inserting a space.
         if (event.getCodePoint() == Constants.CODE_SPACE && processedEvent.getNextEvent() != null
@@ -616,7 +625,7 @@ public final class InputLogic {
             boolean autoShiftHasBeenOverridden =
                     (keyboardSwitcher.getKeyboardCapsMode() == CapsMode.OFF)
                             != (getCurrentAutoCapsState(settingsValues) == 0);
-            if (settingsValues.mAutospaceBeforeGestureTyping)
+            if (settingsValues.mAutospaceBeforeGestureTyping && !mShiftClearedAutospace)
                 mSpaceState = SpaceState.PHANTOM; // influences autoCapsState
             if (!autoShiftHasBeenOverridden) {
                 // When we change the space state, we need to update the shift state of the
@@ -627,6 +636,7 @@ public final class InputLogic {
                 keyboardSwitcher.requestUpdatingShiftState(getCurrentAutoCapsState(settingsValues), getCurrentRecapitalizeState());
             }
         }
+        mShiftClearedAutospace = false;
         mConnection.endBatchEdit();
         mWordComposer.setCapitalizedModeAtStartComposingTime(
                 getActualCapsMode(settingsValues, keyboardSwitcher.getKeyboardCapsMode()));
@@ -763,8 +773,10 @@ public final class InputLogic {
                 performRecapitalization(sv);
                 inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
                 inputTransaction.setRequiresUpdateSuggestions();
-                if (mSpaceState == SpaceState.PHANTOM && sv.mShiftRemovesAutospace)
+                if (mSpaceState == SpaceState.PHANTOM && sv.mShiftRemovesAutospace) {
                     mSpaceState = SpaceState.NONE;
+                    mShiftClearedAutospace = true;
+                }
                 break;
             }
             case KeyCode.CAPS_LOCK: {
@@ -2251,6 +2263,7 @@ public final class InputLogic {
     // TODO: how is this different from startInput ?!
     private void resetEntireInputState(final int newSelStart, final int newSelEnd,
             final boolean clearSuggestionStrip) {
+        mShiftClearedAutospace = false;
         final boolean shouldFinishComposition = mWordComposer.isComposingWord();
         resetComposingState(true /* alsoResetLastComposedWord */);
         if (clearSuggestionStrip) {
@@ -2860,8 +2873,8 @@ public final class InputLogic {
      * Gets the inline emoji search string. Rules:
      * - string starts with last colon before the cursor
      * - the character before the colon has to be non-word, non-digit
-     * - the character after the colon has to be non-space
-     * - the string cannot contain newlines
+     * - the query starts with a letter, number, underscore or plus
+     * - the query can contain multiple words, but no punctuation other than shortcode characters
      * <p>
      * Public for testing.
      */
@@ -2876,16 +2889,22 @@ public final class InputLogic {
             return null;
         }
 
-        if (markerIndex > 0 && ! isValidInlineEmojiSearchPreviousChar(text.codePointAt(markerIndex - 1), Settings.getValues())) {
+        if (markerIndex > 0 && !isValidInlineEmojiSearchPreviousChar(text.codePointBefore(markerIndex), Settings.getValues())) {
             return null;
         }
 
-        if (Character.isWhitespace(text.codePointAt(markerIndex + 1))) {
+        if (!isInlineEmojiQueryStart(text.codePointAt(markerIndex + 1))) {
             return null;
         }
 
-        if (text.indexOf('\n', markerIndex + 2) >= 0) {
-            return null;
+        for (int i = markerIndex + 1; i < text.length();) {
+            final int codePoint = text.codePointAt(i);
+            final int type = Character.getType(codePoint);
+            if (!isInlineEmojiQueryStart(codePoint) && codePoint != '-' && codePoint != ' '
+                    && type != Character.NON_SPACING_MARK && type != Character.COMBINING_SPACING_MARK) {
+                return null;
+            }
+            i += Character.charCount(codePoint);
         }
 
         return text.substring(markerIndex + 1);
@@ -2894,8 +2913,12 @@ public final class InputLogic {
     // public for testing
     public static boolean isStartOfInlineEmojiSearch(int codePoint, int codePointBeforeCursor, int charBeforeBeforeCursor,
                                                       SettingsValues settingsValues) {
-        return codePointBeforeCursor == INLINE_EMOJI_SEARCH_MARKER && codePoint != INLINE_EMOJI_SEARCH_MARKER
-                && ! Character.isWhitespace(codePoint) && isValidInlineEmojiSearchPreviousChar(charBeforeBeforeCursor, settingsValues);
+        return codePointBeforeCursor == INLINE_EMOJI_SEARCH_MARKER && isInlineEmojiQueryStart(codePoint)
+                && isValidInlineEmojiSearchPreviousChar(charBeforeBeforeCursor, settingsValues);
+    }
+
+    private static boolean isInlineEmojiQueryStart(final int codePoint) {
+        return Character.isLetterOrDigit(codePoint) || codePoint == '_' || codePoint == '+';
     }
 
     private static boolean isValidInlineEmojiSearchPreviousChar(int charBeforeBeforeCursor, SettingsValues settingsValues) {

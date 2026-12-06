@@ -1,24 +1,35 @@
 package helium314.keyboard
 
+import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.InputMethodSubtype
 import android.view.textservice.SuggestionsInfo
 import android.view.textservice.TextInfo
 import helium314.keyboard.latin.spellcheck.AndroidSpellCheckerService
 import helium314.keyboard.latin.spellcheck.AndroidSpellCheckerSession
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.locale
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowInputMethodManager
+import org.robolectric.util.ReflectionHelpers
+import org.mockito.Mockito
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertNotEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
-    ShadowInputMethodManager2::class,
+    ShadowSpellcheckerInputMethodManager::class,
     ShadowDictionaryFacilitatorImpl::class,
 ])
 class SpellCheckerTest {
@@ -68,6 +79,41 @@ class SpellCheckerTest {
         }
     }
 
+    @Test fun spellcheckerUsesSubtypeLanguageTagAndRebuildsSentenceIterator() {
+        val sentence = arrayOf<TextInfo?>(TextInfo("Example sentence"))
+        checkService.prefs().edit().putBoolean(Settings.PREF_SPELLCHECK_SUGGEST, false).commit()
+        checker.onGetSentenceSuggestionsMultiple(sentence, 2)
+        val original = ReflectionHelpers.getField<Any>(checker, "mSentenceLevelAdapter")
+
+        ShadowSpellcheckerInputMethodManager.subtype = InputMethodSubtype.InputMethodSubtypeBuilder()
+            .setSubtypeLocale("hi_ZZ").setLanguageTag("hi-Latn").build()
+        checker.onGetSentenceSuggestionsMultiple(sentence, 2)
+        assertEquals("hi-Latn", checker.locale)
+        assertNotSame(original, ReflectionHelpers.getField<Any>(checker, "mSentenceLevelAdapter"))
+    }
+
+    @Test fun spellcheckerAcceptsWordsFromOtherEnabledSameScriptLanguages() {
+        val service = Mockito.spy(checkService)
+        Mockito.doReturn(true).`when`(service).hasMainDictionaryForLocale(Locale.ENGLISH)
+        Mockito.doReturn(true).`when`(service).isValidWord(Locale.FRENCH, "bonjour")
+        SubtypeSettings.init(service)
+        val french = SubtypeSettings.getAllAvailableSubtypes().first { it.locale() == Locale.FRENCH }
+        SubtypeSettings.addEnabledSubtype(service.prefs(), french)
+        service.prefs().edit().putBoolean(Settings.PREF_SPELLCHECK_SUGGEST, false).commit()
+        val result = AndroidSpellCheckerSession(service).onGetSuggestions(TextInfo("Bonjour"), 2)
+        assertEquals(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, result.suggestionsAttributes)
+    }
+
     private fun isTypo(result: SuggestionsInfo) =
         result.suggestionsAttributes and SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO != 0
+}
+
+@Implements(InputMethodManager::class)
+class ShadowSpellcheckerInputMethodManager : ShadowInputMethodManager() {
+    @Implementation
+    override fun getCurrentInputMethodSubtype() = subtype
+
+    companion object {
+        var subtype: InputMethodSubtype = InputMethodSubtype.InputMethodSubtypeBuilder().setSubtypeLocale("en").build()
+    }
 }

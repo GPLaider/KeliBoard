@@ -16,6 +16,7 @@ import helium314.keyboard.latin.define.DecoderSpecificConstants
 import helium314.keyboard.latin.makedict.DictionaryHeader
 import helium314.keyboard.latin.makedict.UnsupportedFormatException
 import helium314.keyboard.latin.settings.SpacingAndPunctuations
+import helium314.keyboard.latin.utils.ScriptUtils.script
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -110,7 +111,18 @@ object DictionaryInfoUtils {
 
     @JvmStatic
     fun getCachedDictForLocaleAndType(locale: Locale, type: String, context: Context): File? =
-        getCachedDictsForLocale(locale, context).firstOrNull { it.name.substringBefore("_") == type }
+        getDictsForLookup(locale, context).firstOrNull { it.nameWithoutExtension.substringBefore("_") == type }
+
+    internal fun getDictsForLookup(locale: Locale, context: Context): List<File> {
+        val exact = locale.stripExtensions()
+        val cached = getCachedDictsForLocale(exact, context).filter { it.isFile }
+        val base = Locale.forLanguageTag(exact.language)
+        val baseInstalled = if (base != exact && base.script() == exact.script()) {
+            getCachedDictsForLocale(base, context).filter { it.isFile && it.name.endsWith(USER_DICTIONARY_SUFFIX) }
+        } else emptyList()
+        return cached.filter { it.name.endsWith(USER_DICTIONARY_SUFFIX) } +
+                baseInstalled + cached.filterNot { it.name.endsWith(USER_DICTIONARY_SUFFIX) }
+    }
 
     fun getCachedDictsForLocale(locale: Locale, context: Context) =
         getCacheDirectoryForLocale(locale, context)?.let { File(it).listFiles() }.orEmpty()
