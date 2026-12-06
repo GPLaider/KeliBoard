@@ -893,6 +893,7 @@ public final class InputLogic {
                 break;
             case KeyCode.SEND_INTENT_ONE, KeyCode.SEND_INTENT_TWO, KeyCode.SEND_INTENT_THREE:
                 IntentUtils.handleSendIntentKey(mLatinIME, event.getKeyCode());
+                break;
             case KeyCode.IME_HIDE_UI:
                 mLatinIME.requestHideSelf(0);
                 break;
@@ -1067,8 +1068,8 @@ public final class InputLogic {
         ) {
             final CharSequence text = mConnection.textBeforeCursorUntilLastWhitespaceOrDoubleSlash();
             final TextRange range = new TextRange(text, 0, text.length(), text.length(), false);
-            isComposingWord = true;
             restartSuggestions(range);
+            isComposingWord = mWordComposer.isComposingWord();
         }
         // TODO: remove isWordConnector() and use isUsuallyFollowedBySpace() instead.
         // See onStartBatchInput() to see how to do it.
@@ -1114,7 +1115,7 @@ public final class InputLogic {
                     || settingsValues.isWordSeparator(Character.codePointBefore(text, firstDigit)))) {
                 final CharSequence digits = text.subSequence(firstDigit, text.length());
                 restartSuggestions(new TextRange(digits, 0, digits.length(), digits.length(), false));
-                isComposingWord = true;
+                isComposingWord = mWordComposer.isComposingWord();
             }
         }
         // We want to find out whether to start composing a new word with this character. If so,

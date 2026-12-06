@@ -371,11 +371,13 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             val (text, backwardMoveSteps) = fetchTextAndMoveSteps(steps) ?: return false
             moveSteps = backwardMoveSteps
             if (moveSteps == 0) {
-                // some apps don't return any text via input connection, and the cursor can't be moved
-                // we fall back to virtually pressing the left/right key one or more times instead
-                repeat(-steps) {
-                    onCodeInput(if (rtl) KeyCode.ARROW_RIGHT else KeyCode.ARROW_LEFT, Constants.NOT_A_COORDINATE,
-                        Constants.NOT_A_COORDINATE, false)
+                // Only fall back to arrow keys when the editor exposes no text on either side
+                // (e.g. terminals). At a genuine boundary, arrow keys can bounce back into RTL text (#2847).
+                if (text.isEmpty() && connection.getTextAfterCursor(1, 0).isNullOrEmpty()) {
+                    repeat(-steps) {
+                        onCodeInput(if (rtl) KeyCode.ARROW_RIGHT else KeyCode.ARROW_LEFT, Constants.NOT_A_COORDINATE,
+                            Constants.NOT_A_COORDINATE, false)
+                    }
                 }
                 if (text.isNotEmpty()) {
                     gestureMoveBackHaptics()
@@ -387,11 +389,11 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             val (text, forwardMoveSteps) = fetchTextAndMoveSteps(steps) ?: return false
             moveSteps = forwardMoveSteps
             if (moveSteps == 0) {
-                // some apps don't return any text via input connection, and the cursor can't be moved
-                // we fall back to virtually pressing the left/right key one or more times instead
-                repeat(steps) {
-                    onCodeInput(if (rtl) KeyCode.ARROW_LEFT else KeyCode.ARROW_RIGHT, Constants.NOT_A_COORDINATE,
-                        Constants.NOT_A_COORDINATE, false)
+                if (text.isEmpty() && connection.getTextBeforeCursor(1, 0).isNullOrEmpty()) {
+                    repeat(steps) {
+                        onCodeInput(if (rtl) KeyCode.ARROW_LEFT else KeyCode.ARROW_RIGHT, Constants.NOT_A_COORDINATE,
+                            Constants.NOT_A_COORDINATE, false)
+                    }
                 }
                 if (text.isNotEmpty()) {
                     gestureMoveForwardHaptics(true)

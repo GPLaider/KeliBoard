@@ -56,8 +56,10 @@ fun readFloatingWidth(context: Context): Int {
 
 fun setFloatingSize(context: Context, width: Int, height: Int) {
     val screenWidth = context.resources.displayMetrics.widthPixels
+    val minWidth = context.resources.getDimensionPixelSize(R.dimen.config_floating_min_width)
+    val minHeight = context.resources.getDimensionPixelSize(R.dimen.config_floating_min_height)
     context.prefs().edit {
-        putInt(Settings.PREF_FLOATING_WIDTH_PREFIX + screenWidth, width)
-        putInt(Settings.PREF_FLOATING_HEIGHT_PREFIX + screenWidth, height)
+        putInt(Settings.PREF_FLOATING_WIDTH_PREFIX + screenWidth, width.coerceAtLeast(minWidth))
+        putInt(Settings.PREF_FLOATING_HEIGHT_PREFIX + screenWidth, height.coerceAtLeast(minHeight))
     }
 }

@@ -829,4 +829,115 @@ public final class ImeRegressionTest {
             evidence("14-modifier-lock-popups");
             step("PASS #2285: Ctrl, Alt and Meta popup locks survive two actual letter taps");
     }
+
+    @Test public void arabicSpacebarSwipeStopsAtWordBoundaries() throws Exception {
+        scenario("arabic-swipe");
+        // Verify Arabic keyboard is visible and fill an Arabic word with cursor at its end.
+        String spaceLabel = keyboardString("spoken_description_space");
+        UiObject2 space = device.wait(Until.findObject(By.pkg(target)
+                .clazz("helium314.keyboard.keyboard.Key").descContains(spaceLabel)), TIMEOUT);
+        if (space == null) {
+            // Arabic subtype spacebar shows the language name ("العربية").
+            space = device.wait(Until.findObject(By.pkg(target)
+                    .clazz("helium314.keyboard.keyboard.Key").descContains("\u0627\u0644\u0639\u0631\u0628\u064A\u0629")), TIMEOUT);
+        }
+        assertNotNull("Arabic spacebar key missing", space);
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            EditorActivity.currentEditor.setText("\u0645\u0631\u062D\u0628\u0627");
+            EditorActivity.currentEditor.setSelection(5);
+        });
+        SystemClock.sleep(300);
+
+        Rect sb = space.getVisibleBounds();
+        int cy = sb.centerY();
+        // Swipe left past the end of Arabic text twice: cursor must stay pinned at 5 and never loop back.
+        for (int i = 0; i < 2; i++) {
+            device.swipe(sb.centerX() + sb.width() / 4, cy, sb.centerX() - sb.width() / 4, cy, 12);
+            SystemClock.sleep(250);
+            int[] sel = new int[2];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                sel[0] = EditorActivity.currentEditor.getSelectionStart();
+                sel[1] = EditorActivity.currentEditor.getSelectionEnd();
+            });
+            assertEquals("Swiping left past end of Arabic word must not loop back into word", 5, sel[0]);
+            assertEquals(5, sel[1]);
+        }
+
+        // Swipe right to move back toward start of the Arabic word, then keep swiping past 0.
+        device.swipe(sb.centerX() - sb.width() / 3, cy, sb.centerX() + sb.width() / 3, cy, 20);
+        SystemClock.sleep(250);
+        int[] afterRight = new int[2];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            afterRight[0] = EditorActivity.currentEditor.getSelectionStart();
+            afterRight[1] = EditorActivity.currentEditor.getSelectionEnd();
+        });
+        assertTrue("Swiping right in Arabic must move cursor toward start, got " + afterRight[0], afterRight[0] < 5);
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> EditorActivity.currentEditor.setSelection(0));
+        SystemClock.sleep(250);
+        for (int i = 0; i < 2; i++) {
+            device.swipe(sb.centerX() - sb.width() / 4, cy, sb.centerX() + sb.width() / 4, cy, 12);
+            SystemClock.sleep(250);
+            int[] sel = new int[2];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                sel[0] = EditorActivity.currentEditor.getSelectionStart();
+                sel[1] = EditorActivity.currentEditor.getSelectionEnd();
+            });
+            assertEquals("Swiping right past start of Arabic word must not loop back into word", 0, sel[0]);
+            assertEquals(0, sel[1]);
+        }
+        evidence("37-arabic-swipe-boundary");
+        step("PASS #2847: Arabic spacebar cursor swipe stops cleanly at both word boundaries without looping");
+    }
+
+    @Test public void floatingKeyboardHandlesStayTouchableNeverSquishAndDockCleanly() throws Exception {
+        scenario("floating-handles");
+        UiObject2 resize = device.wait(Until.findObject(By.res(target, "resize_handle")), TIMEOUT);
+        UiObject2 drag = device.wait(Until.findObject(By.res(target, "drag_handle")), TIMEOUT);
+        UiObject2 dock = device.wait(Until.findObject(By.res(target, "dock_handle")), TIMEOUT);
+        assertNotNull("Floating resize_handle missing", resize);
+        assertNotNull("Floating drag_handle missing", drag);
+        assertNotNull("Floating dock_handle missing", dock);
+
+        Context keyboardContext = context.createPackageContext(target, 0);
+        int minWidthId = keyboardContext.getResources().getIdentifier("config_floating_min_width", "dimen", target);
+        int minHeightId = keyboardContext.getResources().getIdentifier("config_floating_min_height", "dimen", target);
+        int minWidth = keyboardContext.getResources().getDimensionPixelSize(minWidthId);
+        int minHeight = keyboardContext.getResources().getDimensionPixelSize(minHeightId);
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> EditorActivity.backgroundClicks = 0);
+
+        // Drag resize handle outward near the right/bottom edge: must never squish below min dimensions
+        // and must not pass touches through to the app behind.
+        Rect resizeBounds = resize.getVisibleBounds();
+        device.drag(resizeBounds.centerX(), resizeBounds.centerY(),
+                resizeBounds.centerX() + 120, resizeBounds.centerY() + 120, 12);
+        SystemClock.sleep(300);
+
+        UiObject2 kbView = device.wait(Until.findObject(By.res(target, "keyboard_view")), TIMEOUT);
+        assertNotNull("Floating keyboard_view missing after edge resize", kbView);
+        Rect kbBounds = kbView.getVisibleBounds();
+        assertTrue("Floating width squished below min: " + kbBounds.width() + " < " + minWidth, kbBounds.width() >= minWidth);
+        assertTrue("Floating height squished below min: " + kbBounds.height() + " < " + minHeight, kbBounds.height() >= minHeight);
+        int[] bgClicks = new int[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> bgClicks[0] = EditorActivity.backgroundClicks);
+        assertEquals("Floating handle touch must not click through to app behind", 0, bgClicks[0]);
+        evidence("38-floating-handles-resized");
+
+        // Tap dock_handle to exit floating mode cleanly and restore full docked width.
+        dock = device.wait(Until.findObject(By.res(target, "dock_handle")), TIMEOUT);
+        assertNotNull("dock_handle missing before docking", dock);
+        dock.click();
+        assertTrue("dock_handle must disappear after exiting floating mode",
+                device.wait(Until.gone(By.res(target, "dock_handle")), TIMEOUT));
+        UiObject2 dockedKb = device.wait(Until.findObject(By.res(target, "keyboard_view")), TIMEOUT);
+        assertNotNull(dockedKb);
+        assertTrue("Docked keyboard must restore full screen width",
+                dockedKb.getVisibleBounds().width() >= device.getDisplayWidth() * 9 / 10);
+        key("o").click();
+        key("k").click();
+        text("ok");
+        evidence("39-floating-docked");
+        step("PASS #2725/#2729: Floating handles stay touchable, resist edge squishing, and dock cleanly");
+    }
 }

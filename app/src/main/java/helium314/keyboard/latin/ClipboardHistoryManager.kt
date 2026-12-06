@@ -230,8 +230,8 @@ class ClipboardHistoryManager(
         clipboardDao?.listener = listener
     }
 
-    private fun isClipSensitive(inputType: Int): Boolean {
-        ClipboardManagerCompat.getClipSensitivity(clipboardManager.primaryClip?.description)?.let { return it }
+    private fun isClipSensitive(description: ClipDescription?, inputType: Int): Boolean {
+        ClipboardManagerCompat.getClipSensitivity(description)?.let { return it }
         return InputTypeUtils.isPasswordInputType(inputType)
     }
 
@@ -242,23 +242,23 @@ class ClipboardHistoryManager(
 
         val inputType = editorInfo?.inputType ?: InputType.TYPE_NULL
         val now = System.currentTimeMillis()
-        val clipboardData = getRecentClipboardSuggestion(now)
+        val recentClipboard = getRecentClipboardSuggestion(now)
         val screenshotsEnabled = latinIME.prefs().getBoolean(
             Settings.PREF_SUGGEST_RECENT_SCREENSHOTS, Defaults.PREF_SUGGEST_RECENT_SCREENSHOTS
         ) && parent != null && canSuggestRecentScreenshot(latinIME.mSettings.current.mIsLocked, inputType)
         val screenshotObserverEnabled = setScreenshotObserverEnabled(screenshotsEnabled)
         if (parent == null) return null
-        val screenshot = if (screenshotObserverEnabled && clipboardData == null)
+        val screenshot = if (screenshotObserverEnabled && recentClipboard == null)
             getRecentScreenshot(now)
         else null
-        val clipData = clipboardData ?: screenshot?.let {
+        val clipData = recentClipboard?.clipData ?: screenshot?.let {
             ClipData(ClipDescription(it.name, arrayOf(it.mimeType)), ClipData.Item(it.uri))
         } ?: return null
         val clipItem = clipData.getItemAt(0) ?: return null
         val hasText = clipData.description?.hasMimeType("text/*") == true
         val hasImage = clipData.description?.hasMimeType("image/*") == true && clipItem.uri != null
         if (!hasText && !hasImage) return null
-        val content = clipItem.coerceToText(latinIME)
+        val content = if (hasText) recentClipboard?.text ?: clipItem.coerceToText(latinIME) else null
 
         // create the view
         val binding = ClipboardSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
@@ -268,14 +268,14 @@ class ClipboardHistoryManager(
         textView.setCompoundDrawablesRelative(clipIcon, null, null, null)
         if (hasText) {
             if (TextUtils.isEmpty(content)) return null
-            if (InputTypeUtils.isNumberInputType(inputType) && !content.isValidNumber()) return null
+            if (InputTypeUtils.isNumberInputType(inputType) && !content!!.isValidNumber()) return null
             KeyboardTypeface.applyToTextView(textView)
-            textView.text = (if (isClipSensitive(inputType)) "*".repeat(content.length.coerceAtMost(200)) else content)
+            textView.text = (if (isClipSensitive(clipData.description, inputType)) "*".repeat(content!!.length.coerceAtMost(200)) else content!!)
                 .take(200) // truncate displayed text for performance reasons
         }
         val onClickListener = View.OnClickListener {
             dontShowCurrentSuggestion = true
-            if (hasText) latinIME.onTextInput(content.toString())
+            if (hasText) latinIME.onTextInput(content!!.toString())
             else if (screenshot != null) latinIME.mKeyboardActionListener.onContent(
                 InputContentInfoCompat(screenshot.uri, clipData.description, null)
             ) else latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,
@@ -340,17 +340,23 @@ class ClipboardHistoryManager(
         csv.isGone = true
     }
 
-    private fun getRecentClipboardSuggestion(now: Long): ClipData? {
+    private data class RecentClipboard(val clipData: ClipData, val text: CharSequence?)
+
+    private fun getRecentClipboardSuggestion(now: Long): RecentClipboard? {
         if (!latinIME.mSettings.current.mSuggestClipboardContent || dontShowCurrentSuggestion) return null
+        // Check metadata first so expired/unsupported large clips never transfer payloads over Binder IPC (#2697).
+        val description = clipboardManager.primaryClipDescription ?: return null
+        val hasText = description.hasMimeType("text/*")
+        val hasImage = description.hasMimeType("image/*")
+        if (!hasText && !hasImage) return null
+        if (now - ClipboardManagerCompat.getClipTimestamp(description) > RECENT_TIME_MILLIS) return null
         val clipData = clipboardManager.primaryClip ?: return null
         if (clipData.itemCount == 0) return null
         val item = clipData.getItemAt(0) ?: return null
-        val hasText = clipData.description?.hasMimeType("text/*") == true
-        if (hasText && TextUtils.isEmpty(item.coerceToText(latinIME))) return null
-        val supported = hasText ||
-                (clipData.description?.hasMimeType("image/*") == true && item.uri != null)
-        if (!supported || now - ClipboardManagerCompat.getClipTimestamp(clipData) > RECENT_TIME_MILLIS) return null
-        return clipData
+        val text = if (hasText) item.coerceToText(latinIME) else null
+        if (hasText && TextUtils.isEmpty(text)) return null
+        if (hasImage && !hasText && item.uri == null) return null
+        return RecentClipboard(clipData, text)
     }
 
     private fun setScreenshotObserverEnabled(enabled: Boolean): Boolean {

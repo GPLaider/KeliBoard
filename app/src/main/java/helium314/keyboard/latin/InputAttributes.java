@@ -143,9 +143,13 @@ public final class InputAttributes {
     }
 
     public boolean isSameInputType(final EditorInfo editorInfo) {
-        return mEditorInfo != null
-                && normalizeInputType(editorInfo.inputType, mTargetApplicationPackageName) == mInputType
-                && (mEditorInfo.imeOptions & EditorInfo.IME_FLAG_FORCE_ASCII) == (editorInfo.imeOptions & EditorInfo.IME_FLAG_FORCE_ASCII);
+        if (mEditorInfo == null || editorInfo == null) return false;
+        final boolean sameNoLearning = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || (mEditorInfo.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+                    == (editorInfo.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        return normalizeInputType(editorInfo.inputType, mTargetApplicationPackageName) == mInputType
+                && (mEditorInfo.imeOptions & EditorInfo.IME_FLAG_FORCE_ASCII) == (editorInfo.imeOptions & EditorInfo.IME_FLAG_FORCE_ASCII)
+                && sameNoLearning;
     }
 
     private static int normalizeInputType(final int inputType, final String packageName) {

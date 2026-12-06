@@ -603,6 +603,11 @@ final class SuggestionStripLayoutHelper {
     }
 
     private static Typeface getTextTypeface(@Nullable final CharSequence text) {
-        return hasStyleSpan(text, BOLD_SPAN) ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT;
+        final boolean bold = hasStyleSpan(text, BOLD_SPAN);
+        final Typeface base = KeyboardTypeface.resolve(text, bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        if (bold && !base.isBold()) {
+            return Typeface.create(base, Typeface.BOLD);
+        }
+        return base;
     }
 }

@@ -788,6 +788,7 @@ public class LatinIME extends InputMethodService implements
         if (hasSuggestionStripView()) {
             mSuggestionStripView.setRtl(mRichImm.getCurrentSubtype().isRtlSubtype());
             mSuggestionStripView.setListener(this, view);
+            mSuggestionStripView.syncToolbarMode();
         }
     }
 
@@ -1236,11 +1237,20 @@ public class LatinIME extends InputMethodService implements
             int touchRight = visibleKeyboardView.getWidth();
             int touchBottom = inputHeight + EXTENDED_TOUCHABLE_REGION_HEIGHT; // Extend touchable region below the keyboard.
             if (mSettings.getCurrent().mIsFloatingKeyboard) {
-                var xy = FloatingKeyboardUtils.readPosition(this, Integer.MAX_VALUE, Integer.MAX_VALUE);
-                touchLeft = xy.component1();
-                touchTop = xy.component2();
-                touchRight = touchLeft + mSettings.getCurrent().mFloatingWidth;
-                touchBottom = touchTop + inputHeight;
+                if (mInputView.getWidth() > 0 && mInputView.getHeight() > 0) {
+                    final int[] location = new int[2];
+                    mInputView.getLocationInWindow(location);
+                    touchLeft = location[0];
+                    touchTop = mKeyboardSwitcher.isShowingPopupKeysPanel() ? 0 : location[1];
+                    touchRight = location[0] + mInputView.getWidth();
+                    touchBottom = location[1] + mInputView.getHeight();
+                } else {
+                    var xy = FloatingKeyboardUtils.readPosition(this, Integer.MAX_VALUE, Integer.MAX_VALUE);
+                    touchLeft = xy.component1();
+                    touchTop = mKeyboardSwitcher.isShowingPopupKeysPanel() ? 0 : xy.component2();
+                    touchRight = touchLeft + mSettings.getCurrent().mFloatingWidth;
+                    touchBottom = touchTop + inputHeight;
+                }
             }
             outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION;
             outInsets.touchableRegion.set(touchLeft, touchTop, touchRight, touchBottom);

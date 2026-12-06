@@ -82,14 +82,27 @@
         <ImageView
             android:id="@+id/resize_handle"
             android:layout_weight="1"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="@dimen/config_floating_handle_height"
+            android:padding="4dp"
+            android:scaleType="centerInside"
             android:src="@drawable/ic_arrow_horizontal"/>
         <ImageView
             android:id="@+id/drag_handle"
             android:layout_weight="1"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="@dimen/config_floating_handle_height"
+            android:padding="4dp"
+            android:scaleType="centerInside"
             android:src="@drawable/ic_drag_indicator"/>
+        <ImageView
+            android:id="@+id/dock_handle"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="@dimen/config_floating_handle_height"
+            android:padding="4dp"
+            android:scaleType="centerInside"
+            android:contentDescription="@string/floating"
+            android:src="@drawable/sym_keyboard_stop_onehanded_lxx"/>
     </LinearLayout>
 </LinearLayout>

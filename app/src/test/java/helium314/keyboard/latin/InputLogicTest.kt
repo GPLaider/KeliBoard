@@ -114,6 +114,15 @@ class InputLogicTest {
         assertEquals("east", text)
     }
 
+    // https://github.com/HeliBorg/HeliBoard/issues/2960
+    @Test fun `replacing digit-prefixed word after space preserves the preceding space`() {
+        chainInput("some ")
+        chainInput("3d")
+        assertEquals("3d", composer.typedWord)
+        pickSuggestion("3D")
+        assertEquals("some 3D", text)
+    }
+
     // https://github.com/HeliBorg/HeliBoard/issues/2917
     @Test fun multiCharacterTextKeysKeepComposingOutsideTheKeyboardScript() {
         for (word in listOf("\u3057\u3083", "\u0436\u0443", "\u0628\u0627", "\u09ac\u09be")) {

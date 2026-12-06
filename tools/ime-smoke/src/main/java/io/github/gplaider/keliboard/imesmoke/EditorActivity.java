@@ -17,6 +17,7 @@ import java.util.ArrayList;
 /** A disposable editor, so the smoke test never types into a user's app. */
 public final class EditorActivity extends Activity {
     public static EditText currentEditor;
+    public static int backgroundClicks = 0;
     public static final ArrayList<KeyEvent> keyDownEvents = new ArrayList<>();
     public static final ArrayList<String> connectionEvents = new ArrayList<>();
 
@@ -32,6 +33,9 @@ public final class EditorActivity extends Activity {
         super.onCreate(state);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
+        backgroundClicks = 0;
+        layout.setClickable(true);
+        layout.setOnClickListener(v -> backgroundClicks++);
         // Leave room for system bars, including Android 15+ edge-to-edge enforcement.
         layout.setPadding(24, 120, 24, 24);
         TextView title = new TextView(this);

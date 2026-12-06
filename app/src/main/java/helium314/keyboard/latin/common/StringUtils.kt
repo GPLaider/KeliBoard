@@ -292,12 +292,50 @@ val String.isSingleGrapheme: Boolean get() {
     return false
 }
 
+private inline fun <T> withBreakIterator(text: CharSequence, fallback: () -> T, block: (BreakIterator) -> T): T {
+    val str = text.toString()
+    return runCatching {
+        val iterator = localBreakIterator
+        iterator.setText(str)
+        block(iterator)
+    }.recoverCatching {
+        val fresh = initBreakIterator()
+        fresh.setText(str)
+        block(fresh)
+    }.getOrElse { fallback() }
+}
+
+private fun moveStepsCodePointFallback(text: CharSequence, steps: Int): Int {
+    if (steps == 0 || text.isEmpty()) return 0
+    return if (steps > 0) {
+        var pos = 0
+        var moved = 0
+        while (moved < steps && pos < text.length) {
+            pos += Character.charCount(Character.codePointAt(text, pos))
+            moved++
+        }
+        pos
+    } else {
+        var pos = text.length
+        var moved = 0
+        while (moved < -steps && pos > 0) {
+            pos -= Character.charCount(Character.codePointBefore(text, pos))
+            moved++
+        }
+        pos - text.length
+    }
+}
+
 val String.lastGrapheme: String get() {
     if (length <= 1) return this
 
-    val iterator = localBreakIterator
-    iterator.setText(this)
-    val res = substring(iterator.preceding(length))
+    val res = withBreakIterator(
+        this,
+        fallback = { substring(length - Character.charCount(Character.codePointBefore(this, length))) }
+    ) { iterator ->
+        val prev = iterator.preceding(length)
+        if (prev == BreakIterator.DONE) this else substring(prev)
+    }
     val tone = res.indexOfFirst { it == '\uD83C' }
     return if (tone == -1 || singleEmojiRegex.matches(res)) res
     else res.substring(tone) // " 🏼" is detected as single grapheme, but we don't want this
@@ -305,18 +343,18 @@ val String.lastGrapheme: String get() {
 
 /** translates a move of [steps] graphemes in [text] to character count */
 fun moveStepsToCharCount(text: CharSequence, steps: Int): Int {
-    if (steps == 0) return 0
-    val iterator = localBreakIterator
-    iterator.setText(text.toString())
-    if (steps > 0) {
-        repeat(steps) { iterator.next() }
-        return if (iterator.current() == BreakIterator.DONE) text.length
-        else iterator.current()
-    } else {
-        iterator.last()
-        repeat(-steps) { iterator.previous() }
-        return if (iterator.current() == BreakIterator.DONE) -text.length
-        else iterator.current() - text.length
+    if (steps == 0 || text.isEmpty()) return 0
+    return withBreakIterator(text, fallback = { moveStepsCodePointFallback(text, steps) }) { iterator ->
+        if (steps > 0) {
+            repeat(steps) { iterator.next() }
+            if (iterator.current() == BreakIterator.DONE) text.length
+            else iterator.current()
+        } else {
+            iterator.last()
+            repeat(-steps) { iterator.previous() }
+            if (iterator.current() == BreakIterator.DONE) -text.length
+            else iterator.current() - text.length
+        }
     }
 }
 
@@ -348,37 +386,37 @@ private fun isHangulLeadingJamo(codePoint: Int) = codePoint in 0x1100..0x115F ||
  */
 fun moveStepsToCharCountChecked(text: CharSequence, steps: Int, charBeforeText: Int?): Int? {
     if (steps == 0 || text.isEmpty()) return 0
-    val iterator = localBreakIterator
-    iterator.setText(text.toString())
-    var moved = 0
-    if (steps > 0) {
-        // the last cluster may continue beyond the text, so landing on or after its start is unsafe
-        iterator.last()
-        val lastClusterStart = iterator.previous() // never DONE for non-empty text
-        iterator.first()
-        var pos = 0
-        while (moved < steps) {
-            val next = iterator.next()
-            if (next == BreakIterator.DONE) break
-            pos = next
-            moved++
+    return withBreakIterator(text, fallback = { null }) { iterator ->
+        var moved = 0
+        if (steps > 0) {
+            // the last cluster may continue beyond the text, so landing on or after its start is unsafe
+            iterator.last()
+            val lastClusterStart = iterator.previous() // never DONE for non-empty text
+            iterator.first()
+            var pos = 0
+            while (moved < steps) {
+                val next = iterator.next()
+                if (next == BreakIterator.DONE) break
+                pos = next
+                moved++
+            }
+            if (moved < steps || (lastClusterStart != BreakIterator.DONE && pos >= lastClusterStart)) null
+            else pos
+        } else {
+            // if the first cluster may have started before the text, all computed boundaries are unreliable
+            if (charBeforeText != null && clusterMayExtendBefore(text, charBeforeText)) return@withBreakIterator null
+            iterator.last()
+            var pos = text.length
+            while (moved < -steps) {
+                val prev = iterator.previous()
+                if (prev == BreakIterator.DONE) break
+                pos = prev
+                moved++
+            }
+            // running out of clusters is fine only if there is no earlier text
+            if (moved < -steps && charBeforeText != null) null
+            else pos - text.length
         }
-        return if (moved < steps || pos >= lastClusterStart) null
-        else pos
-    } else {
-        // if the first cluster may have started before the text, all computed boundaries are unreliable
-        if (charBeforeText != null && clusterMayExtendBefore(text, charBeforeText)) return null
-        iterator.last()
-        var pos = text.length
-        while (moved < -steps) {
-            val prev = iterator.previous()
-            if (prev == BreakIterator.DONE) break
-            pos = prev
-            moved++
-        }
-        // running out of clusters is fine only if there is no earlier text
-        return if (moved < -steps && charBeforeText != null) null
-        else pos - text.length
     }
 }
 

@@ -42,6 +42,9 @@ class RegressionSetupActivity : Activity() {
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
                 .withLayout(LayoutType.MAIN, "azerbaijani")
+            "arabic-swipe" -> SettingsSubtype(Locale.forLanguageTag("ar"), "")
+                .withLayout(LayoutType.MAIN, "arabic")
+            "floating-handles" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "unicode-popup", "modifier-popups" -> {
                 val layoutName = "custom.regression-$scenario"
                 val layout = if (scenario == "unicode-popup") """
@@ -79,7 +82,21 @@ class RegressionSetupActivity : Activity() {
             putBoolean(Settings.PREF_SHOW_EMOJI_KEY, scenario == "emoji-search-bg" || scenario == "emoji-search-incognito")
             putBoolean(Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY, true)
             putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
-            putBoolean(Settings.PREF_FLOATING_ENABLED_PREFIX + resources.displayMetrics.widthPixels, false)
+            val widthPixels = resources.displayMetrics.widthPixels
+            val heightPixels = resources.displayMetrics.heightPixels
+            putBoolean(Settings.PREF_FLOATING_ENABLED_PREFIX + widthPixels, scenario == "floating-handles")
+            if (scenario == "floating-handles") {
+                val minWidth = resources.getDimensionPixelSize(R.dimen.config_floating_min_width)
+                val minHeight = resources.getDimensionPixelSize(R.dimen.config_floating_min_height)
+                putInt(Settings.PREF_FLOATING_WIDTH_PREFIX + widthPixels, minWidth + 120)
+                putInt(Settings.PREF_FLOATING_HEIGHT_PREFIX + widthPixels, minHeight + 120)
+                putInt(Settings.PREF_FLOATING_POS_X_PREFIX + widthPixels, widthPixels)
+                putInt(Settings.PREF_FLOATING_POS_Y_PREFIX + widthPixels, heightPixels)
+            }
+            remove(Settings.PREF_SPACE_HORIZONTAL_SWIPE)
+            if (scenario == "arabic-swipe") {
+                putString(Settings.PREF_SPACE_HORIZONTAL_SWIPE, "MOVE_CURSOR")
+            }
             putString(Settings.PREF_LANGUAGE_SWITCH_KEY, "internal")
             putBoolean(Settings.PREF_CLIPBOARD_SINGLE_COLUMN, scenario == "clipboard-list")
             for (prefix in listOf(Settings.PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX,
