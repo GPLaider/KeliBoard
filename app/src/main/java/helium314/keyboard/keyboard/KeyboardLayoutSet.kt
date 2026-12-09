@@ -69,7 +69,7 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
         }
     }
 
-    private fun getKeyboard(id: KeyboardId): Keyboard {
+    private fun getKeyboard(id: KeyboardId): Keyboard = synchronized(cacheLock) {
         val ref = keyboardCache[id]
         val cachedKeyboard = ref?.get()
         if (cachedKeyboard != null) {
@@ -277,6 +277,8 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
         // By construction of soft references, anything that is also referenced somewhere else
         // will stay in the cache. So we forcibly keep some references in an array to prevent
         // them from disappearing from sKeyboardCache.
+        // Guard keyboard/layout caches against concurrent UI + Binder spellchecker builds (#2838).
+        private val cacheLock = Any()
         private val forcibleKeyboardCache = arrayOfNulls<Keyboard>(FORCIBLE_CACHE_SIZE)
         private val keyboardCache = HashMap<KeyboardId, SoftReference<Keyboard>>()
         private val uniqueKeysCache = UniqueKeysCache.newInstance()
@@ -291,7 +293,7 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
             clearKeyboardCache()
         }
 
-        private fun clearKeyboardCache() {
+        private fun clearKeyboardCache() = synchronized(cacheLock) {
             keyboardCache.clear()
             uniqueKeysCache.clear()
             LayoutParser.clearCache()

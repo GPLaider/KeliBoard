@@ -24,6 +24,7 @@ import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.utils.ResourceUtils;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -82,8 +83,8 @@ public class KeyboardParams {
     public final ArrayList<Key> mAltCodeKeysWhileTyping = new ArrayList<>();
     @NonNull
     public final KeyboardIconsSet mIconsSet = KeyboardIconsSet.Companion.getInstance();
-    @NonNull // todo: not good, this only works because params are currently always created for the active subtype
-    public final List<Locale> mSecondaryLocales = Settings.getValues().mSecondaryLocales;
+    @NonNull
+    public List<Locale> mSecondaryLocales = Collections.emptyList();
     public final ArrayList<String> mPopupKeyOrder = new ArrayList<>();
     public final ArrayList<String> mPopupKeyHintOrder = new ArrayList<>();
 

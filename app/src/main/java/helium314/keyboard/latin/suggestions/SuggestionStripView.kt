@@ -116,6 +116,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // toolbar views, drawables and setup
     private val toolbar: ViewGroup = findViewById(R.id.toolbar)
     private val toolbarContainer: View = findViewById(R.id.toolbar_container)
+    private val pinnedKeysContainer: View = findViewById(R.id.pinned_keys_container)
     private val pinnedKeys: ViewGroup = findViewById(R.id.pinned_keys)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
@@ -186,8 +187,49 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
 
+        suggestionsStrip.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            val newWidth = right - left
+            val oldWidth = oldRight - oldLeft
+            if (newWidth > 0 && newWidth != oldWidth && !isExternalSuggestionVisible && !suggestedWords.isEmpty) {
+                val relayout = Runnable {
+                    if (!isExternalSuggestionVisible && !suggestedWords.isEmpty && suggestionsStrip.width > 0) {
+                        suggestionsStrip.removeAllViews()
+                        if (DEBUG_SUGGESTIONS) removeAllDebugInfoViews()
+                        startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
+                            context, suggestedWords, suggestionsStrip, this
+                        )
+                    }
+                }
+                if (suggestionsStrip.isAttachedToWindow) suggestionsStrip.post(relayout) else relayout.run()
+            }
+        }
+
         updateKeys()
         setupToolbarIconScale(toolbarExpandKey, toolbarExpandScaleType)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED
+            && pinnedKeysContainer.isVisible && suggestionsStrip.isVisible) {
+            val totalWidth = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(0)
+            val expandWidth = if (toolbarExpandKey.isVisible) toolbarExpandKey.layoutParams.width.coerceAtLeast(0) else 0
+            val availableWidth = (totalWidth - expandWidth).coerceAtLeast(0)
+            val maxPinnedWidth = availableWidth / 2
+            var visiblePinned = 0
+            pinnedKeys.forEach { if (it.isVisible) visiblePinned++ }
+            val desiredPinnedWidth = visiblePinned * toolbarKeyLayoutParams.width.coerceAtLeast(0)
+            val lp = pinnedKeysContainer.layoutParams
+            val targetWidth = if (desiredPinnedWidth > maxPinnedWidth && maxPinnedWidth > 0) {
+                maxPinnedWidth
+            } else {
+                LayoutParams.WRAP_CONTENT
+            }
+            if (lp.width != targetWidth) {
+                lp.width = targetWidth
+                pinnedKeysContainer.layoutParams = lp
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     private lateinit var listener: Listener
@@ -269,6 +311,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setToolbarVisibility(toolbarVisible: Boolean) {
+        pinnedKeysContainer.isVisible = !toolbarVisible
         pinnedKeys.isVisible = !toolbarVisible
         suggestionsStrip.isVisible = !toolbarVisible
         toolbarContainer.isVisible = toolbarVisible
@@ -445,21 +488,21 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             wordView.ellipsize = TextUtils.TruncateAt.END
             val downOk = AtomicBoolean(false)
             wordView.setOnTouchListener { _, motionEvent ->
+                val x = motionEvent.x
+                val y = motionEvent.y
+                val maxX = (wordView.paddingLeft + w).coerceAtLeast(w).toFloat()
+                val iconTop = ((wordView.height - h) / 2f).coerceAtLeast(0f)
+                val iconBottom = (iconTop + h).coerceAtMost(wordView.height.toFloat().coerceAtLeast(h.toFloat()))
+                val inBinBounds = x >= 0f && x <= maxX && y >= iconTop && y <= iconBottom
                 if (motionEvent.action == MotionEvent.ACTION_UP && downOk.get()) {
-                    val x = motionEvent.x
-                    val y = motionEvent.y
-                    if (0 < x && x < w && 0 < y && y < h) {
+                    if (inBinBounds) {
                         removeSuggestion(wordView)
                         wordView.cancelLongPress()
                         wordView.isPressed = false
                         return@setOnTouchListener true
                     }
                 } else if (motionEvent.action == MotionEvent.ACTION_DOWN) {
-                    val x = motionEvent.x
-                    val y = motionEvent.y
-                    if (0 < x && x < w && 0 < y && y < h) {
-                        downOk.set(true)
-                    }
+                    downOk.set(inBinBounds)
                 }
                 false
             }
@@ -511,9 +554,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         suggestedWords.mRawSuggestions?.removeFirst { it.word == word }
 
+        val removedAutoCorrect = suggestedWords.mWillAutoCorrect
+            && suggestedWords.size() > SuggestedWords.INDEX_OF_AUTO_CORRECTION
+            && suggestedWords.getWord(SuggestedWords.INDEX_OF_AUTO_CORRECTION) == word
+
         val newSuggestedWords = SuggestedWords(
             suggestedWordInfos, suggestedWords.mRawSuggestions, suggestedWords.typedWordInfo, suggestedWords.mTypedWordValid,
-            suggestedWords.mWillAutoCorrect, suggestedWords.mIsObsoleteSuggestions, suggestedWords.mInputStyle, suggestedWords.mSequenceNumber
+            suggestedWords.mWillAutoCorrect && !removedAutoCorrect, suggestedWords.mIsObsoleteSuggestions,
+            suggestedWords.mInputStyle, suggestedWords.mSequenceNumber
         )
         setSuggestions(newSuggestedWords, direction != 1)
         if (!toolbarContainer.isVisible) {
@@ -561,6 +609,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         toolbarExpandKey.isVisible = toolbarIsExpandable
 
         toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)
+        pinnedKeysContainer.visibility = suggestionsStrip.visibility
         pinnedKeys.visibility = suggestionsStrip.visibility
         isExternalSuggestionVisible = false
     }

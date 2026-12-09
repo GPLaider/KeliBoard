@@ -57,12 +57,12 @@ object ScriptUtils {
         return when (script) {
             SCRIPT_ARABIC ->
                 // Arabic letters can be in any of the following blocks:
-                // Arabic U+0600..U+06FF
+                // Arabic U+0600..U+06FF (excluding Arabic punctuation ، ؛ ؟)
                 // Arabic Supplement, Thaana U+0750..U+077F, U+0780..U+07BF
                 // Arabic Extended-A U+08A0..U+08FF
                 // Arabic Presentation Forms-A U+FB50..U+FDFF
                 // Arabic Presentation Forms-B U+FE70..U+FEFF
-                codePoint in 0x600..0x6FF
+                (codePoint in 0x600..0x6FF && codePoint != 0x060C && codePoint != 0x061B && codePoint != 0x061F)
                         || codePoint in 0x750..0x7BF
                         || codePoint in 0x8A0..0x8FF
                         || codePoint in 0xFB50..0xFDFF
@@ -81,8 +81,8 @@ object ScriptUtils {
                 // Russian and are not used by our dictionary.
                 codePoint in 0x400..0x52F && Character.isLetter(codePoint)
             SCRIPT_DEVANAGARI ->
-                // Devanagari unicode block is +0900..U+097F
-                codePoint in 0x900..0x97F
+                // Devanagari unicode block is U+0900..U+097F (excluding Danda । and Double Danda ॥)
+                codePoint in 0x900..0x97F && codePoint != 0x0964 && codePoint != 0x0965
             SCRIPT_GEORGIAN ->
                 // Georgian letters are in the Georgian unicode block, U+10A0..U+10FF,
                 // or Georgian supplement block, U+2D00..U+2D2F

@@ -40,7 +40,8 @@ class RegressionSetupActivity : Activity() {
             "option-scaled", "option-toolbar-padding", "option-symbols", "option-tab", "option-repeat", "appearance-split",
             "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "clipboard-clear",
             "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default",
-            "waves-autocorrect", "waves-panels", "waves-inline-emoji", "waves-nav-tint", "waves-nav-untinted" ->
+            "waves-autocorrect", "waves-panels", "waves-inline-emoji", "waves-nav-tint", "waves-nav-untinted",
+            "p1-typing-and-strip" ->
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
                 .withLayout(LayoutType.MAIN, "azerbaijani")
@@ -141,6 +142,7 @@ class RegressionSetupActivity : Activity() {
             if (scenario == "option-toolbar-padding") putFloat(Settings.PREF_TOOLBAR_SIDE_PADDING, 0.1f)
             remove(Settings.PREF_TOOLBAR_MODE)
             remove(Settings.PREF_TOOLBAR_KEYS)
+            remove(Settings.PREF_PINNED_TOOLBAR_KEYS)
             remove(Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES)
             remove(Settings.PREF_KEY_LONGPRESS_TIMEOUT)
             remove(Settings.PREF_PERIOD_LONGPRESS_TIMEOUT)
@@ -195,6 +197,17 @@ class RegressionSetupActivity : Activity() {
                     putString(Settings.PREF_USER_ALL_COLORS_PREFIX + "waves-nav", "NAVIGATION_BAR,${Color.MAGENTA}")
                     putBoolean(Settings.PREF_VIBRATE_ON, true)
                     putInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, 25)
+                }
+                "p1-typing-and-strip" -> {
+                    putBoolean(Settings.PREF_AUTO_CORRECTION, true)
+                    putBoolean(Settings.PREF_MORE_AUTO_CORRECTION, true)
+                    putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, true)
+                    putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false)
+                    putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.EXPANDABLE.name)
+                    putString(
+                        Settings.PREF_PINNED_TOOLBAR_KEYS,
+                        "SELECT_WORD:true|UNDO:true|REDO:true|COPY:true|PASTE:true|CUT:true|SELECT_ALL:true|CLIPBOARD:true"
+                    )
                 }
             }
         }

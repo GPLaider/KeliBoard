@@ -251,7 +251,7 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
                             BinaryDictionary.NOT_A_VALID_TIMESTAMP);
                     if (!TextUtils.isEmpty(shortcut) && shortcut.codePointCount(0, shortcut.length()) <= MAX_WORD_LENGTH) {
                         runGCIfRequiredLocked(true /* mindsBlockByGC */);
-                        addUnigramLocked(shortcut, adjustedFrequency, word,
+                        addUnigramLocked(shortcut.toLowerCase(mLocale), adjustedFrequency, word,
                                 USER_DICT_SHORTCUT_FREQUENCY, true /* isNotAWord */,
                                 false /* isPossiblyOffensive */,
                                 BinaryDictionary.NOT_A_VALID_TIMESTAMP);
@@ -282,6 +282,15 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
         return Collections.unmodifiableMap(result);
     }
 
+    public static ArrayList<SuggestedWordInfo> filterNonExactShortcuts(
+            final ArrayList<SuggestedWordInfo> suggestions) {
+        if (suggestions != null) {
+            suggestions.removeIf(info -> info.isKindOf(SuggestedWordInfo.KIND_SHORTCUT)
+                    && !info.isExactMatch());
+        }
+        return suggestions;
+    }
+
     @Override
     public ArrayList<SuggestedWordInfo> getSuggestions(final ComposedData composedData,
             final NgramContext ngramContext, final long proximityInfoHandle,
@@ -291,6 +300,8 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
                 proximityInfoHandle, settingsValuesForSuggestion, sessionId, weightForLocale,
                 inOutWeightOfLangModelVsSpatialModel);
         if (composedData.mIsBatchMode) return suggestions;
+        // Personal-dictionary shortcuts should only trigger on exact key matches, not fuzzy neighbors (#2510).
+        suggestions = filterNonExactShortcuts(suggestions);
         final List<String> targets = mLongShortcutTargets.get(composedData.mTypedWord.toLowerCase(mLocale));
         if (targets == null) return suggestions;
         if (suggestions == null) suggestions = new ArrayList<>();

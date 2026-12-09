@@ -32,25 +32,26 @@ object LayoutParser {
     private const val TAG = "LayoutParser"
     private val layoutCache = hashMapOf<String, (KeyboardParams) -> MutableList<MutableList<KeyData>>>()
 
-    fun clearCache() = layoutCache.clear()
+    fun clearCache() = synchronized(layoutCache) { layoutCache.clear() }
 
-    fun parseLayout(layoutType: LayoutType, params: KeyboardParams, context: Context): MutableList<MutableList<KeyData>> {
-        if (layoutType == LayoutType.FUNCTIONAL && !params.mId.element.takesFunctionalKeys)
-            return mutableListOf(mutableListOf()) // no functional keys
-        val layoutName = if (layoutType == LayoutType.MAIN)
-            LayoutUtils.getMainLayoutNameForLocale(params.mId.subtype.mainLayoutName, params.mId.locale)
-            else params.mId.subtype.layouts[layoutType]
-                ?: if (layoutType == LayoutType.FUNCTIONAL && params.mId.element.isAlphabet
-                    && params.mId.subtype.mainLayoutName == "korean_cheonjiin") "functional_keys_cheonjiin"
-                else Settings.readDefaultLayoutName(layoutType, context.prefs())
-        return layoutCache.getOrPut(layoutType.name + layoutName) {
-            createCacheLambda(layoutType, layoutName, context)
-        }(params).apply {
-            // popup symbols and numberLabels are changed in KeyboardParser, but should be clean initially
-            // todo: actually the symbols / numberLabels should be handled in a better way that doesn't change the popupSet
-            forEach { row -> row.forEach { it.popup.symbol = null; it.popup.numberLabel = null } }
+    fun parseLayout(layoutType: LayoutType, params: KeyboardParams, context: Context): MutableList<MutableList<KeyData>> =
+        synchronized(layoutCache) {
+            if (layoutType == LayoutType.FUNCTIONAL && !params.mId.element.takesFunctionalKeys)
+                return mutableListOf(mutableListOf()) // no functional keys
+            val layoutName = if (layoutType == LayoutType.MAIN)
+                LayoutUtils.getMainLayoutNameForLocale(params.mId.subtype.mainLayoutName, params.mId.locale)
+                else params.mId.subtype.layouts[layoutType]
+                    ?: if (layoutType == LayoutType.FUNCTIONAL && params.mId.element.isAlphabet
+                        && params.mId.subtype.mainLayoutName == "korean_cheonjiin") "functional_keys_cheonjiin"
+                    else Settings.readDefaultLayoutName(layoutType, context.prefs())
+            layoutCache.getOrPut(layoutType.name + layoutName) {
+                createCacheLambda(layoutType, layoutName, context)
+            }(params).apply {
+                // popup symbols and numberLabels are changed in KeyboardParser, but should be clean initially
+                // todo: actually the symbols / numberLabels should be handled in a better way that doesn't change the popupSet
+                forEach { row -> row.forEach { it.popup.symbol = null; it.popup.numberLabel = null } }
+            }
         }
-    }
 
     /**
      *  Parse for json layout files as used in FlorisBoard, see floris directory for classes taken from FlorisBoard.

@@ -128,6 +128,8 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
                 .replace(AndroidSpellCheckerService.APOSTROPHE.toRegex(), AndroidSpellCheckerService.SINGLE_QUOTE)
                 .replace(quotesStartRegex, "")
                 .replace(quotesEndRegex, "")
+                .replace(leadingPunctuationRegex, "")
+                .replace(trailingPunctuationRegex, "")
 
             scriptToPunctuationRegexMap[script]?.let { text = text.replace(it, "") }
 
@@ -252,6 +254,10 @@ abstract class AndroidWordLevelSpellCheckerSession(private val mService: Android
         private const val QUOTES_REGEX = "([\\u0022\\u0027\\u0060\\u00B4\\u2018\\u2018\\u201C\\u201D])"
         private val quotesStartRegex = "^$QUOTES_REGEX".toRegex()
         private val quotesEndRegex = "$QUOTES_REGEX$".toRegex()
+        // Strip leading/trailing non-period punctuation (e.g. Bengali/Devanagari Danda ।/॥, ?, !, ؟, ,)
+        // while keeping ASCII '.' intact so CONTAINS_PERIOD still detects missing-space typos (#55).
+        private val leadingPunctuationRegex = "^[\\u00A1\\u00BF]+".toRegex()
+        private val trailingPunctuationRegex = "[?!\\u203D\\u061F\\u060C\\u061B\\u0964\\u0965\\u2026,:;]+$".toRegex()
 
         private val scriptToPunctuationRegexMap: MutableMap<String?, Regex> = TreeMap<String?, Regex>().apply {
             // TODO: add other non-English language specific punctuation later.

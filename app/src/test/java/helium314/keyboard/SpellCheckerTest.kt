@@ -104,6 +104,36 @@ class SpellCheckerTest {
         assertEquals(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, result.suggestionsAttributes)
     }
 
+    // https://github.com/HeliBorg/HeliBoard/issues/55
+    @Test fun nonPeriodSentenceTerminatorsAreNotFlaggedAsTypos() {
+        val service = Mockito.spy(checkService)
+        service.prefs().edit().putBoolean(Settings.PREF_SPELLCHECK_SUGGEST, false).commit()
+        Mockito.doReturn(true).`when`(service).hasMainDictionaryForLocale(Locale.ENGLISH)
+        Mockito.doReturn(true).`when`(service).isValidWord(Locale.ENGLISH, "hello")
+        val bn = Locale.forLanguageTag("bn")
+        Mockito.doReturn(true).`when`(service).hasMainDictionaryForLocale(bn)
+        Mockito.doReturn(true).`when`(service).isValidWord(bn, "বাংলা")
+
+        val oldSubtype = ShadowSpellcheckerInputMethodManager.subtype
+        try {
+            ShadowSpellcheckerInputMethodManager.subtype = InputMethodSubtype.InputMethodSubtypeBuilder()
+                .setSubtypeLocale("en").build()
+            val enSession = AndroidSpellCheckerSession(service)
+            assertEquals(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, enSession.onGetSuggestions(TextInfo("hello?"), 2).suggestionsAttributes)
+            assertEquals(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, enSession.onGetSuggestions(TextInfo("hello!"), 2).suggestionsAttributes)
+            assertTrue(isTypo(enSession.onGetSuggestions(TextInfo("zzqxx?"), 2)), "Misspelled word with '?' must still be flagged")
+
+            ShadowSpellcheckerInputMethodManager.subtype = InputMethodSubtype.InputMethodSubtypeBuilder()
+                .setSubtypeLocale("bn").build()
+            val bnSession = AndroidSpellCheckerSession(service)
+            assertEquals(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, bnSession.onGetSuggestions(TextInfo("বাংলা।"), 2).suggestionsAttributes)
+            assertEquals(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY, bnSession.onGetSuggestions(TextInfo("বাংলা॥"), 2).suggestionsAttributes)
+            assertFalse(isTypo(bnSession.onGetSuggestions(TextInfo("।"), 2)), "Standalone Danda must not be flagged")
+        } finally {
+            ShadowSpellcheckerInputMethodManager.subtype = oldSubtype
+        }
+    }
+
     private fun isTypo(result: SuggestionsInfo) =
         result.suggestionsAttributes and SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO != 0
 }

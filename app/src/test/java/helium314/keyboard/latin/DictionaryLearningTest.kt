@@ -111,8 +111,50 @@ class DictionaryLearningTest {
             ReflectionHelpers.setField(facilitator, "dictionaryGroups", listOf(group(dictionaries = dictionaries)))
 
             facilitator.addToUserHistory("Newword", false, NgramContext.BEGINNING_OF_SENTENCE, 1, false)
-            assertTrue(await { provider.insertCalls > 0 }, "History count should promote the manually capitalized word")
+            assertTrue(await { provider.rows.isNotEmpty() }, "History count should promote the manually capitalized word")
             assertEquals("Newword", provider.rows.values.single().getAsString(Words.WORD))
+        } finally {
+            ShadowContentResolver.registerProviderInternal(Words.CONTENT_URI.authority, previous)
+        }
+    }
+
+    // https://github.com/HeliBorg/HeliBoard/issues/1113
+    @Test fun capitalizedKnownWordsAreNotAutoAddedToPersonalDictionary() {
+        val service = Robolectric.setupService(LatinIME::class.java)
+        service.prefs().edit {
+            putBoolean(Settings.PREF_ADD_TO_PERSONAL_DICTIONARY, true)
+            putBoolean(Settings.PREF_AUTO_CORRECTION, false)
+        }
+        val provider = WordProvider()
+        val previous = context.contentResolver.acquireContentProviderClient(Words.CONTENT_URI)?.use { it.localContentProvider }
+        ShadowContentResolver.registerProviderInternal(Words.CONTENT_URI.authority, provider)
+        try {
+            val main = Mockito.mock(Dictionary::class.java)
+            Mockito.`when`(main.isInDictionary("something")).thenReturn(true)
+            Mockito.`when`(main.isValidWord("something")).thenReturn(true)
+            Mockito.`when`(main.isInDictionary("hello")).thenReturn(true)
+            Mockito.`when`(main.isValidWord("hello")).thenReturn(true)
+            val nativeHistory = Mockito.mock(BinaryDictionary::class.java)
+            Mockito.`when`(nativeHistory.getWordProperty("something", false)).thenReturn(
+                WordProperty("something", ProbabilityInfo(10, 1, 0, 5), null, null, false, false)
+            )
+            Mockito.`when`(nativeHistory.getWordProperty("HELLO", false)).thenReturn(
+                WordProperty("HELLO", ProbabilityInfo(10, 1, 0, 5), null, null, false, false)
+            )
+            val history = expandable(Dictionary.TYPE_USER_HISTORY)
+            ReflectionHelpers.setField(history, "mBinaryDictionary", nativeHistory)
+            val dictionaries = mapOf(
+                Dictionary.TYPE_USER_HISTORY to history,
+                Dictionary.TYPE_USER to expandable(Dictionary.TYPE_USER)
+            )
+            val facilitator = DictionaryFacilitatorImpl()
+            ReflectionHelpers.setField(facilitator, "dictionaryGroups", listOf(group(main = main, dictionaries = dictionaries)))
+
+            facilitator.addToUserHistory("Something", false, NgramContext.BEGINNING_OF_SENTENCE, 1, false)
+            facilitator.addToUserHistory("HELLO", false, NgramContext.EMPTY_PREV_WORDS_INFO, 1, false)
+            Thread.sleep(100)
+            assertEquals(0, provider.insertCalls, "Known lowercase words must not be auto-saved capitalized")
+            assertTrue(provider.rows.isEmpty())
         } finally {
             ShadowContentResolver.registerProviderInternal(Words.CONTENT_URI.authority, previous)
         }

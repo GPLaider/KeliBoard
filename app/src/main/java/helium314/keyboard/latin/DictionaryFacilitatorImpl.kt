@@ -406,6 +406,18 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             return // valid word, no reason to auto-add it to personal dict
         if (userDict.isInDictionary(word))
             return // should never happen, but better be safe
+        // Do not auto-save capitalized variants (e.g. sentence-start "Something" or ALL-CAPS "HELLO")
+        // of words already known in lowercase (#1113).
+        val capType = StringUtils.getCapitalizationType(word)
+        val normalizedWord = when (capType) {
+            StringUtils.CAPITALIZE_FIRST -> word.decapitalize(dictionaryGroup.locale)
+            StringUtils.CAPITALIZE_ALL -> word.lowercase(dictionaryGroup.locale)
+            else -> null
+        }
+        if (normalizedWord != null && normalizedWord != word
+            && (isValidWord(normalizedWord, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
+                || userDict.isInDictionary(normalizedWord)))
+            return
 
         // History may store a manually capitalized first word under its decapitalized spelling.
         val historyWord = if (isBeginningOfSentence) word.decapitalize(dictionaryGroup.locale) else word

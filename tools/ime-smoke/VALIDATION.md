@@ -1,5 +1,42 @@
 # IME smoke validation
 
+## P1 cursor, selection, delete, autocorrect, suggestions, and shift wave — 2026-12-09 (Asia/Seoul)
+
+Branch: `work/upstream-issues-batch-20261206` (base `178cf6df`).
+Evidence on 9950: `build/p1-verify-20261209/final-reg-b49e1c7e/` and `build/p1-verify-20261209/final-reg-000501423003390/` (smoke APK SHA-256: `0fe2a0e04f6c55daca90977445cc7d3b8a13dd9097e8487034c49eb4dfb25b1f`).
+Full code-level audit of all **82** open HeliBoard bugs across Cursor/Selection/Delete (34), Autocorrect/Suggestions/Spellcheck (27), and Shift/Caps/Autospace/Punctuation (21) confirmed **27** already fixed on base, **38** external/app/OS/duplicate/no-repro, and **17** reproducible bugs in KeliBoard (15 distinct root causes), all fixed below:
+
+| Scope | Upstream issues | Verified behavior |
+| --- | --- | --- |
+| Combiner cursor/delete safety | #2245 | `InputLogic.restartSuggestions`, `onCodeInput`, and leading-digit pull-in now guard all active combiners (`!TextUtils.isEmpty(getCombiningSpec())`), preventing Bengali Khipro from resuming committed text or deleting after the cursor. |
+| Empty block / OTP backspace | #1806, #1282, #2010 | When no text precedes the cursor (after reloading past the 1024-char cache if `mExpectedSelStart > 0`), `handleBackspaceEvent` unconditionally dispatches `KEYCODE_DEL` instead of only on `TYPE_TEXT_VARIATION_WEB_EDIT_TEXT`. |
+| Selection sync on stale `EditorInfo` & Select Word | #907 | `RichInputConnection.tryFixIncorrectCursorPosition` recovers exact selection bounds from `textBeforeCursor` + `selectedText` even when `initialSel` is stale or collapsed; `selectWord` refreshes `mIC` and uses `this.setSelection(...)` so immediate Backspace/Shift acts on the selected word. |
+| Select All reliability & Ctrl+A fallback | #2297 | `RichInputConnection.selectAll` checks `mIC.getTextBeforeCursor(1, 0)` directly, handles backward full selection, returns whether `performContextMenuAction(selectAll)` succeeded, and `InputLogic` falls back to `Ctrl+A` when it returns `false`. |
+| Delete swipe angle & distance guard | #1971 | `PointerTracker` cancels vertical/steep diagonal drags on `KeyCode.DELETE` and requires leftward motion beyond `sSpaceSwipeActivationDistance` within a horizontal cone before activating Delete swipe, while preserving bidirectional fine adjustment after activation. |
+| Dropped composing span duplication guard | #2635 | `InputLogic.onUpdateSelection` resets `mWordComposer` when the editor drops or shrinks the composing span without moving the cursor, preventing the next Space/separator from duplicating the word. |
+| D-Pad Shift selection | #2420 | `KeyboardActionListenerImpl` supports both held chording and one-handed Shift lock on `KeyboardElement.DPAD` for arrow/navigation keys and horizontal spacebar swipes, while preserving Shift recapitalization on existing selections. |
+| Personal dictionary capitalization pollution | #1113 | `DictionaryFacilitatorImpl.addToPersonalDictionaryIfInvalidButInHistory` skips `CAPITALIZE_FIRST`/`CAPITALIZE_ALL` words whose decapitalized/lowercased form is already valid in any dictionary or `userDict`. |
+| Dotted abbreviations (`i.e.`, `a.i.`) | #1059 | Typing a word character immediately after `.` with no space reverts a period-triggered autocorrection (`"I."` → `"i."`), and a trailing `.` after `<letter>.<word>` commits typed text without autocorrecting. |
+| Browser URI/omnibox autocorrect | #1623 | `SettingsValues` permits autocorrect in `TYPE_TEXT_VARIATION_URI` when `PREF_MORE_AUTO_CORRECTION` or explicit `FLAG_AUTO_CORRECT` is active (keeping email fields protected), and `Suggest.kt` extends the URL guard to `"@.-/"`. |
+| Suggestion strip with many pinned toolbar keys | #784 | `suggestions_strip.xml` wraps `pinned_keys` in a scrollable `pinned_keys_container` capped to `<= 50%` width in `SuggestionStripView.onMeasure`; `SuggestionStripLayoutHelper` dynamically adapts visible slots `3 → 2 → 1` and fixes the `centerWidth <= 0` collapse bug. |
+| Fuzzy personal-dictionary shortcut flooding | #2510 | `UserBinaryDictionary` normalizes shortcuts to lowercase on insertion and filters non-exact `KIND_SHORTCUT` results in `getSuggestions` during non-batch typing. |
+| Non-period sentence terminators in spellchecker | #55 | Added Devanagari/Bengali Danda `।` (`U+0964`) / Double Danda `॥` (`U+0965`) to base spacing/punctuation config, excluded Arabic/Devanagari punctuation from `ScriptUtils.isLetterPartOfScript`, and stripped leading/trailing non-period punctuation in `AndroidWordLevelSpellCheckerSession`. |
+| Trash-can suggestion removal | #2963 | `LatinIME.removeSuggestion` clears `mSuggest`'s next-word cache and any matching `mWordComposer` auto-correction and posts a strip refresh; `SuggestionStripView` centers the bin icon touch bounds vertically and clears stale `mWillAutoCorrect`. |
+| Subtype locale leak & spellchecker layout cache race | #2838 | `KeyboardBuilder` derives `mSecondaryLocales`, `mShowMorePopupKeys`, `mPopupKeyOrder`, and `mPopupKeyHintOrder` from `mParams.mId.subtype` (preserving explicit test overrides); `KeyboardLayoutSet`, `LayoutParser`, and `LocaleKeyboardInfos` synchronize cache access across UI and Binder spellchecker threads. |
+
+Previously verified already-fixed issues audited in this 82-issue P1 sweep (27): `#2793`, `#2702`, `#2481`, `#2335`, `#2213`, `#1793`, `#1689`, `#899`, `#743`, `#2938`, `#2866`, `#2774`, `#2721`, `#2611`, `#2599`, `#2597`, `#2190`, `#2156`, `#2152`, `#1102`, `#2864`, `#2843`, `#2543`, `#2052`, `#1692`, `#1083`, `#631`.
+
+### Verification
+
+- `:app:testRunTestsUnitTest` passed **462 / 462** (up from **446 / 446**: +14 `P1CursorAndTypingTest`, +1 `DictionaryLearningTest`, +1 `SpellCheckerTest`), zero failures, errors, or skips.
+- `:app:lintVitalRelease`, `:app:assembleSmoke`, `:tools:ime-smoke:assembleDebug`, and `:tools:ime-smoke:assembleDebugAndroidTest` passed cleanly.
+- Physical Android 16 regression runs including new `p1PinnedStripAbbreviationAndSelectWordDeleteWork` (zero `cleanup_errors` and `diagnostic_errors`, screenshot `40-p1-pinned-strip-and-ie.png` visually verified):
+
+| Physical Android 16 device | `ImeRegressionTest` | Result |
+| --- | --- | --- |
+| Nothing A063 `b49e1c7e` (ko) | **29 / 29 PASS** (`final-reg-b49e1c7e/result.json`) | Clean restore |
+| Nothing A142 `000501423003390` (en) | **29 / 29 PASS** (`final-reg-000501423003390/result.json`) | Clean restore |
+
 ## Clipboard pinning and P0 crash-hardening wave — 2026-12-09 (Asia/Seoul)
 
 Branch: `work/upstream-issues-batch-20261206` (base `9876ea03`, clipboard pinning commit `767cc264`, followed by the P0 crash-hardening commit).

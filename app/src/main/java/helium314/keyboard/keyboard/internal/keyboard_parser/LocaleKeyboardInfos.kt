@@ -192,13 +192,17 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
         // no caching because this might get called first, and thus can mess with the cache
         // those 2 ways of creating could be unified, but whatever...
         fun getOrCreate(context: Context, locale: Locale): LocaleKeyboardInfos =
-            localeKeyboardInfosCache[locale.toString()]
-                ?: LocaleKeyboardInfos(getStreamForLocale(locale, context), locale)
+            synchronized(localeKeyboardInfosCache) {
+                localeKeyboardInfosCache[locale.toString()]
+            } ?: LocaleKeyboardInfos(getStreamForLocale(locale, context), locale)
 
         fun addLocaleKeyTextsToParams(context: Context, params: KeyboardParams, popupKeysSetting: String) {
             val locales = params.mSecondaryLocales + params.mId.locale
-            params.mLocaleKeyboardInfos = localeKeyboardInfosCache.getOrPut(locales.joinToString { it.toString() } + popupKeysSetting) {
-                createLocaleKeyTexts(context, params, popupKeysSetting)
+            val key = locales.joinToString { it.toString() } + popupKeysSetting
+            params.mLocaleKeyboardInfos = synchronized(localeKeyboardInfosCache) {
+                localeKeyboardInfosCache.getOrPut(key) {
+                    createLocaleKeyTexts(context, params, popupKeysSetting)
+                }
             }
         }
 
@@ -232,7 +236,7 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
                 }
             }
 
-        fun clearCache() = localeKeyboardInfosCache.clear()
+        fun clearCache() = synchronized(localeKeyboardInfosCache) { localeKeyboardInfosCache.clear() }
 
         // cache the texts, so they don't need to be read over and over
         private val localeKeyboardInfosCache = hashMapOf<String, LocaleKeyboardInfos>()

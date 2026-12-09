@@ -169,7 +169,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         }
 
         val consideredWord = typedWordString.dropLast(trailingSingleQuotesCount)
-        if ("@.-".any { typedWordString.contains(it) && firstSuggestionInContainer?.mWord?.contains(it) != true }) return false to false
+        if ("@.-/".any { typedWordString.contains(it) && firstSuggestionInContainer?.mWord?.contains(it) != true }) return false to false
         val firstAndTypedEmptyInfos by lazy { getEmptyWordSuggestions() }
 
         val scoreLimit = Settings.getValues().mScoreLimitForAutocorrect

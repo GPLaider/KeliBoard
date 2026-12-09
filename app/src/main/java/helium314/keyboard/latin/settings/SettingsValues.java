@@ -234,9 +234,18 @@ public class SettingsValues {
         mBlockPotentiallyOffensive = prefs.getBoolean(Settings.PREF_BLOCK_POTENTIALLY_OFFENSIVE, Defaults.PREF_BLOCK_POTENTIALLY_OFFENSIVE);
         mUrlDetectionEnabled = prefs.getBoolean(Settings.PREF_URL_DETECTION, Defaults.PREF_URL_DETECTION);
         mAutoCorrectionEnabledPerUserSettings = prefs.getBoolean(Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION);
+        final boolean moreAutoCorrection = prefs.getBoolean(Settings.PREF_MORE_AUTO_CORRECTION, Defaults.PREF_MORE_AUTO_CORRECTION);
+        final int variation = mInputAttributes.mInputType & InputType.TYPE_MASK_VARIATION;
+        final boolean isUriField = (mInputAttributes.mInputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+                && variation == InputType.TYPE_TEXT_VARIATION_URI;
+        final boolean isEmailField = InputTypeUtils.isEmailVariation(variation)
+                && (mInputAttributes.mInputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT;
         mAutoCorrectEnabled = mAutoCorrectionEnabledPerUserSettings
-                && (mInputAttributes.mInputTypeShouldAutoCorrect || prefs.getBoolean(Settings.PREF_MORE_AUTO_CORRECTION, Defaults.PREF_MORE_AUTO_CORRECTION))
-                && (mUrlDetectionEnabled || !InputTypeUtils.isUriOrEmailType(mInputAttributes.mInputType));
+                && (mInputAttributes.mInputTypeShouldAutoCorrect || moreAutoCorrection)
+                && (mUrlDetectionEnabled
+                        || (!isUriField && !isEmailField)
+                        || (isUriField && (mInputAttributes.mInputTypeShouldAutoCorrect || moreAutoCorrection))
+                        || (isEmailField && mInputAttributes.mInputTypeShouldAutoCorrect));
         mCenterSuggestionTextToEnter = prefs.getBoolean(Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER, Defaults.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER);
         float autoCorrectConfidence = prefs.getFloat(Settings.PREF_AUTO_CORRECT_CONFIDENCE, Defaults.PREF_AUTO_CORRECT_CONFIDENCE);
         // confidence -> threshold and score limit are just some formulas that give something similar to the old values, so that confidence can be in a nice 0-1 range

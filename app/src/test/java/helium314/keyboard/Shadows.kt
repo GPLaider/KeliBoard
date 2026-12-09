@@ -138,11 +138,13 @@ class ShadowInputMethodService : ShadowService() {
         var selectedTextLimit = Int.MAX_VALUE
         var textAfterCursorAvailable = true
         var lastContextMenuAction: Int? = null
+        var contextMenuActionResult = true
         var contextMenuCopiedText: String? = null
         var currentInputType = InputType.TYPE_CLASS_TEXT
         var currentImeOptions = 0
         var currentPrivateImeOptions: String? = null
         var lastKeyEvent: KeyEvent? = null
+        val sentKeyEvents = mutableListOf<KeyEvent>()
         val committedTexts = mutableListOf<CharSequence>()
 
         // convenience for access
@@ -165,11 +167,13 @@ class ShadowInputMethodService : ShadowService() {
             selectedTextLimit = Int.MAX_VALUE
             textAfterCursorAvailable = true
             lastContextMenuAction = null
+            contextMenuActionResult = true
             contextMenuCopiedText = null
             currentInputType = InputType.TYPE_CLASS_TEXT
             currentImeOptions = 0
             currentPrivateImeOptions = null
             lastKeyEvent = null
+            sentKeyEvents.clear()
             committedTexts.clear()
         }
     }
@@ -300,6 +304,7 @@ class ShadowInputMethodService : ShadowService() {
         }
         override fun sendKeyEvent(p0: KeyEvent): Boolean {
             lastKeyEvent = p0
+            sentKeyEvents.add(p0)
             if (p0.action != KeyEvent.ACTION_DOWN) return true // only change the text on key down, like RichInputConnection does
             if (p0.keyCode == KeyEvent.KEYCODE_DEL) {
                 if (selectionEnd == 0) return true // nothing to delete
@@ -344,6 +349,7 @@ class ShadowInputMethodService : ShadowService() {
         override fun performEditorAction(p0: Int): Boolean = TODO("Not yet implemented")
         override fun performContextMenuAction(p0: Int): Boolean {
             lastContextMenuAction = p0
+            if (!contextMenuActionResult) return false
             if (p0 == android.R.id.copy) contextMenuCopiedText = selectedText
             if (p0 == android.R.id.selectAll) {
                 selectionStart = 0

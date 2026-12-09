@@ -1096,4 +1096,42 @@ public final class ImeRegressionTest {
         evidence("39-floating-docked");
         step("PASS #2725/#2729: Floating handles stay touchable, resist edge squishing, and dock cleanly");
     }
+
+    @Test public void p1PinnedStripAbbreviationAndSelectWordDeleteWork() throws Exception {
+        scenario("p1-typing-and-strip");
+
+        UiObject2 wrapper = device.wait(Until.findObject(By.res(target, "suggestions_strip_wrapper")), TIMEOUT);
+        UiObject2 strip = device.wait(Until.findObject(By.res(target, "suggestions_strip")), TIMEOUT);
+        UiObject2 pinnedContainer = device.wait(Until.findObject(By.res(target, "pinned_keys_container")), TIMEOUT);
+        assertNotNull("suggestions_strip_wrapper missing", wrapper);
+        assertNotNull("suggestions_strip missing", strip);
+        assertNotNull("pinned_keys_container missing", pinnedContainer);
+
+        Rect wrapperBounds = wrapper.getVisibleBounds();
+        Rect stripBounds = strip.getVisibleBounds();
+        Rect pinnedBounds = pinnedContainer.getVisibleBounds();
+        assertTrue("suggestions_strip was squished with 8 pinned keys: " + stripBounds.width() + " / " + wrapperBounds.width(),
+                stripBounds.width() >= wrapperBounds.width() * 40 / 100);
+        assertTrue("pinned_keys_container exceeded 55% of strip width: " + pinnedBounds.width() + " / " + wrapperBounds.width(),
+                pinnedBounds.width() <= wrapperBounds.width() * 55 / 100);
+
+        // Type "hello i.e." with autocorrect ON: 'i.' followed immediately by 'e' must revert "I." -> "i.e." (#1059).
+        for (String letter : new String[]{"h", "e", "l", "l", "o"}) key(letter).click();
+        key(keyboardString("spoken_description_space")).click();
+        key("i").click();
+        tapCode(46);
+        key("e").click();
+        tapCode(46);
+        text("hello i.e.");
+        evidence("40-p1-pinned-strip-and-ie");
+
+        // Place cursor inside "hello", tap pinned SELECT_WORD then Delete: must delete "hello" immediately (#907).
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> EditorActivity.currentEditor.setSelection(2));
+        SystemClock.sleep(250);
+        toolbarKey("select_word").click();
+        SystemClock.sleep(200);
+        key(keyboardString("spoken_description_delete")).click();
+        text(" i.e.");
+        step("PASS #784/#1059/#907: 8 pinned keys preserve suggestion strip width, i.e. stays lowercase, and Select Word + Delete works");
+    }
 }

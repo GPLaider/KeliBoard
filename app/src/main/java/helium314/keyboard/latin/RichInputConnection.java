@@ -748,24 +748,55 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         return reloadTextCache();
     }
 
-    public void selectAll() {
-        if (!isConnected()) return;
-        final CharSequence after = getTextAfterCursor(1, 0);
-        if (mExpectedSelStart != mExpectedSelEnd && mExpectedSelStart == 0
-                && after != null && after.length() == 0) { // all text already selected
-            mIC.setSelection(mExpectedSelEnd, mExpectedSelEnd);
-        } else mIC.performContextMenuAction(android.R.id.selectAll);
+    public int getComposingTextLength() {
+        return mComposingText.length();
+    }
+
+    /**
+     * When the text cache has been exhausted (e.g. after deleting past EDITOR_CONTENTS_CACHE_SIZE)
+     * while the cursor is still past index 0, probe the InputConnection and reload the cache.
+     */
+    public boolean reloadTextCacheIfMissingBeforeCursor() {
+        if (mExpectedSelStart <= 0 || getCodePointBeforeCursor() != Constants.NOT_A_CODE) {
+            return false;
+        }
+        final CharSequence before = getTextBeforeCursor(1, 0);
+        if (TextUtils.isEmpty(before)) {
+            return false;
+        }
+        return reloadTextCache();
+    }
+
+    public boolean selectAll() {
+        mIC = mParent.getCurrentInputConnection();
+        if (!isConnected()) return false;
+        final int selLow = Math.min(mExpectedSelStart, mExpectedSelEnd);
+        final int selHigh = Math.max(mExpectedSelStart, mExpectedSelEnd);
+        if (mExpectedSelStart != mExpectedSelEnd && selLow == 0) {
+            final CharSequence before = mIC.getTextBeforeCursor(1, 0);
+            final CharSequence after = getTextAfterCursor(1, 0);
+            if (before != null && before.length() == 0 && after != null && after.length() == 0) {
+                // all text already selected -> collapse selection
+                setSelection(selHigh, selHigh);
+                return true;
+            }
+        }
+        return mIC.performContextMenuAction(android.R.id.selectAll);
     }
 
     public void selectWord(final SpacingAndPunctuations spacingAndPunctuations, final String script) {
+        mIC = mParent.getCurrentInputConnection();
         if (!isConnected()) return;
         if (mExpectedSelStart != mExpectedSelEnd) { // already something selected
-            mIC.setSelection(mExpectedSelEnd, mExpectedSelEnd);
+            final int selHigh = Math.max(mExpectedSelStart, mExpectedSelEnd);
+            setSelection(selHigh, selHigh);
             return;
         }
         final TextRange range = getWordRangeAtCursor(spacingAndPunctuations, script, true);
-        if (range == null) return;
-        mIC.setSelection(mExpectedSelStart - range.getNumberOfCharsInWordBeforeCursor(), mExpectedSelStart + range.getNumberOfCharsInWordAfterCursor());
+        if (range == null || range.length() == 0) return;
+        setSelection(
+                mExpectedSelStart - range.getNumberOfCharsInWordBeforeCursor(),
+                mExpectedSelStart + range.getNumberOfCharsInWordAfterCursor());
     }
 
     public void copyText(final boolean getSelection) {
@@ -1109,25 +1140,35 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         final CharSequence textBeforeCursor = getTextBeforeCursor(
                 Constants.EDITOR_CONTENTS_CACHE_SIZE, 0);
         final CharSequence selectedText = isConnected() ? mIC.getSelectedText(0 /* flags */) : null;
-        if (null == textBeforeCursor ||
-                (!TextUtils.isEmpty(selectedText) && mExpectedSelEnd == mExpectedSelStart)) {
+        final boolean hasSelectedText = !TextUtils.isEmpty(selectedText);
+        if (null == textBeforeCursor) {
             // If textBeforeCursor is null, we have no idea what kind of text field we have or if
             // thinking about the "cursor position" actually makes any sense. In this case we
             // remember a meaningless cursor position. Contrast this with an empty string, which is
             // valid and should mean the cursor is at the start of the text.
-            // Also, if we expect we don't have a selection but we DO have non-empty selected text,
-            // then the framework lied to us about the cursor position. In this case, we should just
-            // revert to the most basic behavior possible for the next action (backspace in
-            // particular comes to mind), so we remember a meaningless cursor position which should
-            // result in degraded behavior from the next input.
-            // Interestingly, in either case, chances are any action the user takes next will result
-            // in a call to onUpdateSelection, which should set things right.
             mExpectedSelStart = mExpectedSelEnd = Constants.NOT_A_CURSOR_POSITION;
         } else {
             final int textLength = textBeforeCursor.length();
             final int selectionLow = Math.min(mExpectedSelStart, mExpectedSelEnd);
             final int selectionHigh = Math.max(mExpectedSelStart, mExpectedSelEnd);
-            if (textLength < Constants.EDITOR_CONTENTS_CACHE_SIZE
+            if (hasSelectedText) {
+                if (textLength < Constants.EDITOR_CONTENTS_CACHE_SIZE) {
+                    // Recover exact selection bounds from textBeforeCursor + selectedText even when
+                    // editorInfo.initialSel{Start,End} was stale or collapsed (#907).
+                    final boolean reversed = mExpectedSelStart > mExpectedSelEnd;
+                    final int selectedEnd = textLength + selectedText.length();
+                    final int high = (selectionLow == textLength && selectionHigh > textLength)
+                            ? Math.max(selectedEnd, selectionHigh)
+                            : selectedEnd;
+                    mExpectedSelStart = reversed ? high : textLength;
+                    mExpectedSelEnd = reversed ? textLength : high;
+                } else {
+                    reloadCursorPosition();
+                    if (mExpectedSelStart == mExpectedSelEnd) {
+                        mExpectedSelStart = mExpectedSelEnd = Constants.NOT_A_CURSOR_POSITION;
+                    }
+                }
+            } else if (textLength < Constants.EDITOR_CONTENTS_CACHE_SIZE
                     && (textLength > selectionLow
                             || selectionLow < Constants.EDITOR_CONTENTS_CACHE_SIZE)) {
                 // It should not be possible to have only one of those variables be

@@ -21,8 +21,14 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.define.DebugFlags
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.getMoreKeys
+import helium314.keyboard.latin.utils.getPopupKeyHintOrder
+import helium314.keyboard.latin.utils.getPopupKeyOrder
+import helium314.keyboard.latin.utils.getSecondaryLocales
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.sumOf
 import org.xmlpull.v1.XmlPullParser
 
@@ -66,15 +72,29 @@ open class KeyboardBuilder<KP : KeyboardParams>(protected val mContext: Context,
 
     private fun setupParams() {
         val sv = Settings.getValues()
+        val subtype = mParams.mId.subtype.rawSubtype
+        val prefs = mContext.prefs()
         mParams.mAllowRedundantPopupKeys = !sv.mRemoveRedundantPopups &&
                 !(mParams.mId.numberRowEnabled && mParams.mId.subtype.mainLayoutName == "korean_cheonjiin")
         mParams.mProximityCharsCorrectionEnabled = mParams.mId.element == KeyboardElement.ALPHABET
                 || (mParams.mId.element.isAlphabet && !mParams.mId.subtype.hasExtraValue(Constants.Subtype.ExtraValue.NO_SHIFT_PROXIMITY_CORRECTION))
 
-        LocaleKeyboardInfos.addLocaleKeyTextsToParams(mContext, mParams, sv.mShowMorePopupKeys)
-        mParams.mPopupKeyOrder.addAll(sv.mPopupKeyOrder)
+        // Derive subtype-specific secondary locales and popup ordering from mParams.mId.subtype
+        // rather than global Settings.getValues() to prevent cross-subtype leaks (#2838).
+        if (mParams.mSecondaryLocales.isEmpty()) {
+            mParams.mSecondaryLocales = getSecondaryLocales(subtype.extraValue)
+        }
+        val showMorePopupKeys = getMoreKeys(
+            subtype,
+            prefs,
+            if (subtype.isAsciiCapable) Defaults.PREF_MORE_POPUP_KEYS else LocaleKeyboardInfos.POPUP_KEYS_NORMAL
+        )
+        val popupKeyOrder = getPopupKeyOrder(subtype, prefs)
+        val popupKeyHintOrder = getPopupKeyHintOrder(subtype, prefs)
+        LocaleKeyboardInfos.addLocaleKeyTextsToParams(mContext, mParams, showMorePopupKeys)
+        mParams.mPopupKeyOrder.addAll(popupKeyOrder)
         // add label source only if popup key type enabled
-        sv.mPopupKeyHintOrder.forEach { if (it in sv.mPopupKeyOrder) mParams.mPopupKeyHintOrder.add(it) }
+        popupKeyHintOrder.forEach { if (it in popupKeyOrder) mParams.mPopupKeyHintOrder.add(it) }
     }
 
     // todo: remnant of old parser, replace it if reasonably simple

@@ -1011,12 +1011,24 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             }
         } else if (code == KeyCode.DELETE) {
             // Delete slider
-            int steps = (x - mStartX) / sPointerStep;
-            if (steps != 0) {
-                if (!mInHorizontalSwipe) {
-                    sTimerProxy.cancelKeyTimersOf(this);
-                    mInHorizontalSwipe = true;
+            final int dX = x - mStartX;
+            final int dY = y - mStartY;
+            if (!mInHorizontalSwipe) {
+                // Ignore vertical/steep diagonal drags (e.g. inaccurate glide strokes clipping Delete, #1971).
+                if (abs(dY) >= sSpaceSwipeActivationDistance && abs(dY) >= abs(dX)) {
+                    mKeySwipeAllowed = false;
+                    sInKeySwipe = false;
+                    cancelTrackingForAction();
+                    return;
                 }
+                if (dX > -sSpaceSwipeActivationDistance || abs(dY) * 2 > abs(dX)) {
+                    return;
+                }
+                sTimerProxy.cancelKeyTimersOf(this);
+                mInHorizontalSwipe = true;
+            }
+            int steps = dX / sPointerStep;
+            if (steps != 0) {
                 mStartX += steps * sPointerStep;
                 sListener.onMoveDeletePointer(steps);
             }
@@ -1108,7 +1120,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // Release the last pressed key.
         setReleasedKeyGraphics(currentKey, true);
 
-        if (mInHorizontalSwipe && currentKey.getCode() == KeyCode.DELETE) {
+        if (mInHorizontalSwipe && currentKey != null && currentKey.getCode() == KeyCode.DELETE) {
             sListener.onUpWithDeletePointerActive();
         }
 

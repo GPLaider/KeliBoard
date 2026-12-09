@@ -417,6 +417,9 @@ public final class InputLogic {
                 oldSelStart != newSelStart || oldSelEnd != newSelEnd // selection changed
                 || !mWordComposer.isComposingWord(); // safe to reset
         final boolean hasOrHadSelection = (oldSelStart != oldSelEnd || newSelStart != newSelEnd);
+        final boolean composingSpanInvalidated = mWordComposer.isComposingWord()
+                && (composingSpanStart < 0 || composingSpanEnd < 0
+                        || composingSpanEnd - composingSpanStart < mConnection.getComposingTextLength());
         final int moveAmount = newSelStart - oldSelStart;
         // As an added small gift from the framework, it happens upon rotation when there
         // is a selection that we get a wrong cursor position delivered to startInput() that
@@ -426,7 +429,10 @@ public final class InputLogic {
         // should be true, but that is if the framework had taken that wrong cursor position
         // into account, which means we have to reset the entire composing state whenever there
         // is or was a selection regardless of whether it changed or not.
-        if (hasOrHadSelection || !TextUtils.isEmpty(mWordComposer.getCombiningSpec())
+        // Also reset when the editor dropped or shrank the composing span so the next separator
+        // cannot duplicate the word (#2635).
+        if (hasOrHadSelection || composingSpanInvalidated
+                || !TextUtils.isEmpty(mWordComposer.getCombiningSpec())
                 || !settingsValues.needsToLookupSuggestions()
                 || (selectionChangedOrSafeToReset
                         && !mWordComposer.moveCursorByAndReturnIfInsideComposingWord(moveAmount))) {
@@ -502,8 +508,9 @@ public final class InputLogic {
         if (GestureDataGatheringKt.useBackgroundGathering && mWordComposer.isComposingWord() && mWordComposer.isCursorFrontOrMiddleOfComposingWord())
             BackgroundGatheringCache.INSTANCE.onEditWord(mWordComposer.getTypedWord());
 
-        // Stateful combiners consume character events before the normal cursor-edit path.
-        if (!TextUtils.isEmpty(mWordComposer.getCombiningSpec()) && !event.isFunctionalKeyEvent()
+        // Stateful combiners consume character and delete events before the normal cursor-edit path.
+        if (!TextUtils.isEmpty(mWordComposer.getCombiningSpec())
+                && (!event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE)
                 && mWordComposer.isCursorFrontOrMiddleOfComposingWord()) {
             final boolean isCursorInFront = mWordComposer.isCursorInFrontOfComposingWord();
             if (!isCursorInFront) {
@@ -672,6 +679,19 @@ public final class InputLogic {
                 SuggestedWords.getEmptyInstance(), true /* dismissGestureFloatingPreviewText */);
     }
 
+    public boolean onSuggestionRemoved(final String word) {
+        mSuggest.clearNextWordSuggestionsCache();
+        final SuggestedWordInfo currentAutoCorrection = mWordComposer.getAutoCorrectionOrNull();
+        if (currentAutoCorrection != null && TextUtils.equals(currentAutoCorrection.mWord, word)) {
+            mWordComposer.setAutoCorrection(null);
+            if (mIsAutoCorrectionIndicatorOn && mWordComposer.isComposingWord()) {
+                mIsAutoCorrectionIndicatorOn = false;
+                setComposingTextInternal(getTextWithUnderline(mWordComposer.getTypedWord()), 1);
+            }
+        }
+        return mWordComposer.isComposingWord();
+    }
+
     // TODO: on the long term, this method should become private, but it will be difficult.
     // Especially, how do we deal with InputMethodService.onDisplayCompletions?
     public void setSuggestedWords(final SuggestedWords suggestedWords) {
@@ -824,9 +844,17 @@ public final class InputLogic {
                 mWordComposer.applyProcessedEvent(event, true);
                 break;
             case KeyCode.CLIPBOARD_SELECT_ALL:
-                mConnection.selectAll();
+                if (mWordComposer.isComposingWord()) {
+                    finishInput();
+                }
+                if (!mConnection.selectAll()) {
+                    sendDownUpKeyEventWithMetaState(KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON);
+                }
                 break;
             case KeyCode.CLIPBOARD_SELECT_WORD:
+                if (mWordComposer.isComposingWord()) {
+                    finishInput();
+                }
                 mConnection.selectWord(sv.mSpacingAndPunctuations, currentKeyboardScript);
                 break;
             case KeyCode.CLIPBOARD_COPY:
@@ -1071,6 +1099,23 @@ public final class InputLogic {
         boolean isComposingWord = mWordComposer.isComposingWord();
         mWordComposer.unsetBatchMode(); // relevant in case we continue a batch word with normal typing
 
+        // If the user immediately continues typing a letter after a period without a space
+        // (e.g. "i.e." or "teh.org"), undo the autocorrection that fired on '.' (#1059).
+        if (!isComposingWord && SpaceState.NONE == inputTransaction.getSpaceState()
+                && settingsValues.isWordCodePoint(codePoint)
+                && !settingsValues.isWordConnector(codePoint)
+                && mLastComposedWord.canRevertCommit()
+                && ".".equals(mLastComposedWord.mSeparatorString)) {
+            final String committedWithDot = mLastComposedWord.mCommittedWord.toString() + ".";
+            if (mConnection.sameAsTextBeforeCursor(committedWithDot)) {
+                unlearnWord(mLastComposedWord.mCommittedWord.toString(), settingsValues,
+                        DictionaryFacilitator.UnlearnEvent.REJECTION);
+                mConnection.deleteTextBeforeCursor(committedWithDot.length());
+                mConnection.commitText(mLastComposedWord.mTypedWord + ".", 1);
+                mLastComposedWord.deactivate();
+            }
+        }
+
         // if we continue directly after a sometimesWordConnector, restart suggestions for the whole word
         // (only with URL detection and suggestions enabled)
         if (settingsValues.mUrlDetectionEnabled && settingsValues.needsToLookupSuggestions()
@@ -1118,7 +1163,7 @@ public final class InputLogic {
         if (!isComposingWord && settingsValues.isWordCodePoint(codePoint)
                 && !settingsValues.isWordConnector(codePoint)
                 && settingsValues.needsToLookupSuggestions()
-                && !"hangul".equals(mWordComposer.getCombiningSpec())
+                && TextUtils.isEmpty(mWordComposer.getCombiningSpec())
                 && Character.isDigit(mConnection.getCodePointBeforeCursor())) {
             final CharSequence text = mConnection.textBeforeCursorUntilLastWhitespaceOrDoubleSlash();
             int firstDigit = text.length();
@@ -1229,7 +1274,9 @@ public final class InputLogic {
         }
         // isComposingWord() may have changed since we stored wasComposing
         if (mWordComposer.isComposingWord()) {
-            if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearchAction()) {
+            final boolean isContinuingAbbreviation = settingsValues.mSpacingAndPunctuations.isAbbreviationMarker(codePoint)
+                    && isContinuingDottedAbbreviation(codePoint);
+            if (settingsValues.mAutoCorrectEnabled && !isInlineEmojiSearchAction() && !isContinuingAbbreviation) {
                 commitCurrentAutoCorrection(settingsValues,
                         StringUtils.newSingleCodePointString(codePoint), handler);
                 inputTransaction.setDidAutoCorrect();
@@ -1323,6 +1370,21 @@ public final class InputLogic {
         }
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+    }
+
+    private boolean isContinuingDottedAbbreviation(final int separatorCodePoint) {
+        final String typedWord = mWordComposer.getTypedWord();
+        if (TextUtils.isEmpty(typedWord)) {
+            return false;
+        }
+        final int typedLen = typedWord.length();
+        final CharSequence before = mConnection.getTextBeforeCursor(typedLen + 3, 0);
+        if (before == null || before.length() < typedLen + 2) {
+            return false;
+        }
+        final int sepIndex = before.length() - typedLen - 1;
+        return before.charAt(sepIndex) == separatorCodePoint
+                && Character.isLetter(Character.codePointBefore(before, sepIndex));
     }
 
     /**
@@ -1487,21 +1549,16 @@ public final class InputLogic {
                     }
                     StatsUtils.onBackspacePressed(totalDeletedLength);
                 } else {
-                    final int codePointBeforeCursor = mConnection.getCodePointBeforeCursor();
+                    int codePointBeforeCursor = mConnection.getCodePointBeforeCursor();
+                    if (codePointBeforeCursor == Constants.NOT_A_CODE
+                            && mConnection.reloadTextCacheIfMissingBeforeCursor()) {
+                        codePointBeforeCursor = mConnection.getCodePointBeforeCursor();
+                    }
                     if (codePointBeforeCursor == Constants.NOT_A_CODE) {
-                        // HACK for backward compatibility with broken apps that haven't realized
-                        // yet that hardware keyboards are not the only way of inputting text.
-                        // Nothing to delete before the cursor. We should not do anything, but many
-                        // broken apps expect something to happen in this case so that they can
-                        // catch it and have their broken interface react. If you need the keyboard
-                        // to do this, you're doing it wrong -- please fix your app.
-                        //  To make this more interesting, web browsers, and apps that are basically
-                        // browsers under the hood, in too many cases don't understand "deleteSurroundingText".
-                        // So we try to send a backspace keypress instead.
-                        if ((getCurrentInputEditorInfo().inputType & InputType.TYPE_MASK_VARIATION)
-                                == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT)
-                            sendDownUpKeyEvent(KeyEvent.KEYCODE_DEL);
-                        else mConnection.deleteTextBeforeCursor(1);
+                        // Nothing cached or reported before the cursor (e.g. start of an empty
+                        // block in Notion/Anytype or an empty web OTP box). Send KEYCODE_DEL so
+                        // key-listener editors can merge rows or move focus back (#1282/#1806/#2010).
+                        sendDownUpKeyEvent(KeyEvent.KEYCODE_DEL);
                         // TODO: Add a new StatsUtils method onBackspaceWhenNoText()
                         return;
                     }
@@ -1958,8 +2015,8 @@ public final class InputLogic {
     }
 
     private void restartSuggestions(final TextRange range) {
-        // Committed Hangul must not become an editable composition after cursor movement.
-        if ("hangul".equals(mWordComposer.getCombiningSpec())) return;
+        // Committed text must not become an editable stateful combiner composition (Hangul, Khipro, etc.).
+        if (!TextUtils.isEmpty(mWordComposer.getCombiningSpec())) return;
         final int numberOfCharsInWordBeforeCursor = range.getNumberOfCharsInWordBeforeCursor();
         final int expectedCursorPosition = mConnection.getExpectedSelectionStart();
         if (numberOfCharsInWordBeforeCursor > expectedCursorPosition) return;

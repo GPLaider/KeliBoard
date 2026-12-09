@@ -51,7 +51,33 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     private var initialSubtype: InputMethodSubtype? = null
     private var subtypeSwitchCount = 0
 
+    // D-Pad Shift selection state (supports both chording and one-handed toggle, #2420)
+    private var dpadShiftState = MetaPressState.UNSET
+    private var dpadShiftStartedWithSelection = false
+
+    private val isOnDpadKeyboard get() = keyboardSwitcher.keyboard?.mId?.element == KeyboardElement.DPAD
+
+    private val isDpadShiftActive get() = isOnDpadKeyboard
+            && dpadShiftState != MetaPressState.UNSET
+
+    private fun clearDpadShiftState() {
+        if (dpadShiftState == MetaPressState.UNSET) return
+        dpadShiftState = MetaPressState.UNSET
+        dpadShiftStartedWithSelection = false
+        keyboardSwitcher.mainKeyboardView?.updateLockState(KeyCode.SHIFT, false)
+    }
+
     override fun onPressKey(primaryCode: Int, repeatCount: Int, pointerCount: Int, hapticEvent: HapticEvent) {
+        if (!isOnDpadKeyboard) clearDpadShiftState()
+        if (primaryCode == KeyCode.SHIFT && isOnDpadKeyboard) {
+            if (dpadShiftState == MetaPressState.LOCKED) {
+                dpadShiftState = MetaPressState.UNSET_ON_RELEASE
+            } else {
+                dpadShiftState = MetaPressState.PRESSED
+                dpadShiftStartedWithSelection = connection.hasSelection()
+                keyboardSwitcher.mainKeyboardView?.updateLockState(KeyCode.SHIFT, true)
+            }
+        }
         metaOnPressKey(primaryCode)
         keyboardSwitcher.onPressKey(primaryCode, pointerCount, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
         // we need to use LatinIME for handling of key-down audio and haptics
@@ -59,11 +85,28 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onLongPressKey(primaryCode: Int) {
+        if (primaryCode == KeyCode.SHIFT && dpadShiftState == MetaPressState.PRESSED) {
+            clearDpadShiftState()
+        }
         metaOnLongPressKey(primaryCode)
         performHapticFeedback(HapticEvent.KEY_LONG_PRESS)
     }
 
     override fun onReleaseKey(primaryCode: Int, withSliding: Boolean) {
+        if (primaryCode == KeyCode.SHIFT && isOnDpadKeyboard) {
+            when (dpadShiftState) {
+                MetaPressState.UNSET_ON_RELEASE -> clearDpadShiftState()
+                MetaPressState.PRESSED -> {
+                    if (dpadShiftStartedWithSelection) {
+                        clearDpadShiftState()
+                    } else {
+                        dpadShiftState = MetaPressState.LOCKED
+                        keyboardSwitcher.mainKeyboardView?.updateLockState(KeyCode.SHIFT, true)
+                    }
+                }
+                else -> {}
+            }
+        }
         metaOnReleaseKey(primaryCode)
         keyboardSwitcher.onReleaseKey(primaryCode, withSliding, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
     }
@@ -137,7 +180,34 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (Settings.getValues().mIsLocked && KeyCode.isIsBlockedWhenLocked(primaryCode))
             return
         val mkv = keyboardSwitcher.mainKeyboardView
-        val eventMetaState = if (mkv.keyboard?.mId?.element?.isAlphabetShiftedManually == true
+        val currentElement = mkv.keyboard?.mId?.element
+        if (currentElement != KeyboardElement.DPAD) clearDpadShiftState()
+        if (primaryCode == KeyCode.SHIFT && currentElement == KeyboardElement.DPAD) {
+            when (dpadShiftState) {
+                MetaPressState.UNSET -> {
+                    // Direct onCodeInput without onPressKey (e.g. popup or tests)
+                    if (!connection.hasSelection()) {
+                        dpadShiftState = MetaPressState.LOCKED
+                        mkv.updateLockState(KeyCode.SHIFT, true)
+                        return
+                    }
+                }
+                MetaPressState.LOCKED -> {
+                    clearDpadShiftState()
+                    return
+                }
+                MetaPressState.UNSET_ON_RELEASE -> return
+                MetaPressState.PRESSED -> {
+                    if (!dpadShiftStartedWithSelection) return
+                    // Existing selection + Shift tap -> let InputLogic recapitalize, then release Shift
+                    dpadShiftState = MetaPressState.UNSET_ON_RELEASE
+                }
+                else -> {}
+            }
+        }
+        val dpadShiftActive = currentElement == KeyboardElement.DPAD && dpadShiftState != MetaPressState.UNSET
+        val shiftForMeta = currentElement?.isAlphabetShiftedManually == true || dpadShiftActive
+        val eventMetaState = if (shiftForMeta
             && (metaState != 0 || primaryCode.isSelectionNavigationKey())
         ) metaState or KeyEvent.META_SHIFT_ON else metaState
 
@@ -148,6 +218,15 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             Event.createSoftwareKeypressEvent(primaryCode, eventMetaState, mkv.getKeyX(x), mkv.getKeyY(y), isKeyRepeat)
         }
         latinIME.onEvent(event)
+        if (dpadShiftActive && primaryCode != KeyCode.SHIFT) {
+            if (primaryCode.isSelectionNavigationKey()) {
+                if (dpadShiftState == MetaPressState.PRESSED) {
+                    dpadShiftState = MetaPressState.UNSET_ON_RELEASE
+                }
+            } else {
+                clearDpadShiftState()
+            }
+        }
         metaAfterCodeInput(primaryCode)
     }
 
@@ -306,6 +385,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun resetMetaState() {
+        clearDpadShiftState()
         metaState = 0
         metaPressStates.forEach { key, _ -> keyboardSwitcher.mainKeyboardView?.updateLockState(key, false) }
         metaPressStates.clear()
@@ -354,12 +434,17 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     private fun onMoveCursorHorizontally(rawSteps: Int): Boolean {
         if (rawSteps == 0) return false
-        if (keyboardSwitcher.keyboard?.mId?.element?.isAlphabetShiftedManually == true) {
+        val currentElement = keyboardSwitcher.keyboard?.mId?.element
+        val dpadShiftActive = currentElement == KeyboardElement.DPAD && dpadShiftState != MetaPressState.UNSET
+        if (currentElement?.isAlphabetShiftedManually == true || dpadShiftActive) {
             inputLogic.finishInput()
             if (rawSteps < 0) gestureMoveBackHaptics() else gestureMoveForwardHaptics()
             val keyCode = if (rawSteps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
             repeat(abs(rawSteps)) {
                 inputLogic.sendDownUpKeyEventWithMetaState(keyCode, metaState or KeyEvent.META_SHIFT_ON)
+            }
+            if (dpadShiftActive && dpadShiftState == MetaPressState.PRESSED) {
+                dpadShiftState = MetaPressState.UNSET_ON_RELEASE
             }
             return true
         }

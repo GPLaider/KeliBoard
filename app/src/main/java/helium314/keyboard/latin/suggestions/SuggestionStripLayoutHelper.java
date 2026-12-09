@@ -57,11 +57,15 @@ final class SuggestionStripLayoutHelper {
     private static final int DEFAULT_MAX_MORE_SUGGESTIONS_ROW = 2;
     private static final int PUNCTUATIONS_IN_STRIP = 5;
     private static final float MIN_TEXT_XSCALE = 0.70f;
+    private static final float MIN_SUGGESTION_SLOT_DP = 64f;
+    private static final float MIN_PUNCTUATION_SLOT_DP = 32f;
 
     public final int mPadding;
     public final int mDividerWidth;
     public final int mSuggestionsStripHeight;
     private final int mSuggestionsCountInStrip;
+    private final int mMinSuggestionSlotWidth;
+    private final int mMinPunctuationSlotWidth;
     public final int mMoreSuggestionsRowHeight;
     private int mMaxMoreSuggestionsRow;
     public final float mMinMoreSuggestionsWidth;
@@ -111,6 +115,10 @@ final class SuggestionStripLayoutHelper {
 
         final Resources res = wordView.getResources();
         mSuggestionsStripHeight = ResourceUtils.getSuggestionStripHeight(res);
+        final float density = res.getDisplayMetrics().density;
+        mMinSuggestionSlotWidth = Math.max(mPadding,
+                Math.round(MIN_SUGGESTION_SLOT_DP * density * Settings.getValues().mSuggestionFontScale));
+        mMinPunctuationSlotWidth = Math.max(mPadding, Math.round(MIN_PUNCTUATION_SLOT_DP * density));
 
         final TypedArray a = context.obtainStyledAttributes(attrs,
                 R.styleable.SuggestionStripView, defStyle, R.style.SuggestionStripView);
@@ -213,22 +221,6 @@ final class SuggestionStripLayoutHelper {
         return spannedWord;
     }
 
-    /**
-     * Convert an index of {@link SuggestedWords} to position in the suggestion strip.
-     * @param indexInSuggestedWords the index of {@link SuggestedWords}.
-     * @param suggestedWords the suggested words list
-     * @return Non-negative integer of the position in the suggestion strip.
-     *         Negative integer if the word of the index shouldn't be shown on the suggestion strip.
-     */
-    private int getPositionInSuggestionStrip(final int indexInSuggestedWords,
-            final SuggestedWords suggestedWords) {
-        final SettingsValues settingsValues = Settings.getValues();
-        final boolean shouldOmitTypedWord = shouldOmitTypedWord(suggestedWords.mInputStyle,
-                settingsValues.mGestureFloatingPreviewTextEnabled, true);
-        return getPositionInSuggestionStrip(indexInSuggestedWords, suggestedWords.mWillAutoCorrect,
-                shouldOmitTypedWord, mCenterPositionInStrip, mTypedWordPositionWhenAutocorrect);
-    }
-
     static boolean shouldOmitTypedWord(final int inputStyle,
             final boolean gestureFloatingPreviewTextEnabled,
             final boolean shouldShowUiToAcceptTypedWord) {
@@ -322,6 +314,19 @@ final class SuggestionStripLayoutHelper {
      * @param placerView the view where the debug info will be placed.
      * @return the start index of more suggestions.
      */
+    private int getEffectiveSuggestionCount(final int stripWidth) {
+        if (stripWidth <= 0) {
+            return mSuggestionsCountInStrip;
+        }
+        for (int count = mSuggestionsCountInStrip; count > 1; count--) {
+            final int available = stripWidth - mPadding * count - mDividerWidth * (count - 1);
+            if (available >= mMinSuggestionSlotWidth * count) {
+                return count;
+            }
+        }
+        return 1;
+    }
+
     public int layoutAndReturnStartIndexOfMoreSuggestions(
             final Context context,
             final SuggestedWords suggestedWords,
@@ -333,28 +338,32 @@ final class SuggestionStripLayoutHelper {
         }
 
         final int wordCountToShow = suggestedWords.getWordCountToShow();
-        final int startIndexOfMoreSuggestions = setupWordViewsAndReturnStartIndexOfMoreSuggestions(
-                suggestedWords, mSuggestionsCountInStrip);
-        final TextView centerWordView = mWordViews.get(mCenterPositionInStrip);
         final int stripWidth = stripView.getWidth();
-        final int centerWidth = getSuggestionWidth(mCenterPositionInStrip, stripWidth);
-        if (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
-                centerWordView.getPaint()) < MIN_TEXT_XSCALE) {
+        final int effectiveCount = getEffectiveSuggestionCount(stripWidth);
+        final int effectiveCenter = effectiveCount / 2;
+        final int effectiveTypedPos = effectiveCenter - 1;
+        final int startIndexOfMoreSuggestions = setupWordViewsAndReturnStartIndexOfMoreSuggestions(
+                suggestedWords, effectiveCount, effectiveCenter, effectiveTypedPos);
+        final TextView centerWordView = mWordViews.get(effectiveCenter);
+        final int centerWidth = getSuggestionWidth(effectiveCenter, stripWidth, effectiveCount, effectiveCenter);
+        if (wordCountToShow == 1 || effectiveCount == 1
+                || (stripWidth > 0 && (centerWidth <= 0
+                        || getTextScaleX(centerWordView.getText(), centerWidth, centerWordView.getPaint()) < MIN_TEXT_XSCALE))) {
             // Layout only the most relevant suggested word at the center of the suggestion strip
             // by consolidating all slots in the strip.
             final int countInStrip = 1;
             mMoreSuggestionsAvailable = (wordCountToShow > countInStrip);
-            layoutWord(context, mCenterPositionInStrip, stripWidth - mPadding);
+            layoutWord(context, effectiveCenter, Math.max(0, stripWidth - mPadding));
             stripView.addView(centerWordView);
             setLayoutWeight(centerWordView, 1.0f, ViewGroup.LayoutParams.MATCH_PARENT);
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {
-                layoutDebugInfo(mCenterPositionInStrip, placerView, stripWidth);
+                layoutDebugInfo(effectiveCenter, placerView, stripWidth);
             }
             final Integer lastIndex = (Integer)centerWordView.getTag();
             return (lastIndex == null ? 0 : lastIndex) + 1;
         }
 
-        final int countInStrip = mSuggestionsCountInStrip;
+        final int countInStrip = effectiveCount;
         mMoreSuggestionsAvailable = (wordCountToShow > countInStrip);
         @SuppressWarnings("unused")
         int x = 0;
@@ -366,10 +375,11 @@ final class SuggestionStripLayoutHelper {
                 x += divider.getMeasuredWidth();
             }
 
-            final int width = getSuggestionWidth(positionInStrip, stripWidth);
+            final int width = getSuggestionWidth(positionInStrip, stripWidth, countInStrip, effectiveCenter);
             final TextView wordView = layoutWord(context, positionInStrip, width);
             stripView.addView(wordView);
-            setLayoutWeight(wordView, getSuggestionWeight(positionInStrip), ViewGroup.LayoutParams.MATCH_PARENT);
+            setLayoutWeight(wordView, getSuggestionWeight(positionInStrip, countInStrip, effectiveCenter),
+                    ViewGroup.LayoutParams.MATCH_PARENT);
             x += wordView.getMeasuredWidth();
 
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {
@@ -439,25 +449,34 @@ final class SuggestionStripLayoutHelper {
         ViewLayoutUtils.placeViewAt(debugInfoView, x - infoWidth, 0, infoWidth, debugInfoView.getMeasuredHeight());
     }
 
-    private int getSuggestionWidth(final int positionInStrip, final int maxWidth) {
-        final int paddings = mPadding * mSuggestionsCountInStrip;
-        final int dividers = mDividerWidth * (mSuggestionsCountInStrip - 1);
+    private int getSuggestionWidth(final int positionInStrip, final int maxWidth,
+            final int countInStrip, final int centerPositionInStrip) {
+        final int paddings = mPadding * countInStrip;
+        final int dividers = mDividerWidth * (countInStrip - 1);
         final int availableWidth = maxWidth - paddings - dividers;
-        return (int)(availableWidth * getSuggestionWeight(positionInStrip));
+        return (int)(availableWidth * getSuggestionWeight(positionInStrip, countInStrip, centerPositionInStrip));
     }
 
-    private float getSuggestionWeight(final int positionInStrip) {
-        if (positionInStrip == mCenterPositionInStrip) {
+    private float getSuggestionWeight(final int positionInStrip, final int countInStrip,
+            final int centerPositionInStrip) {
+        if (countInStrip <= 1) {
+            return 1.0f;
+        }
+        if (countInStrip == 2) {
+            return 0.5f;
+        }
+        if (positionInStrip == centerPositionInStrip) {
             return mCenterSuggestionWeight;
         }
         // TODO: Revisit this for cases of 5 or more suggestions
-        return (1.0f - mCenterSuggestionWeight) / (mSuggestionsCountInStrip - 1);
+        return (1.0f - mCenterSuggestionWeight) / (countInStrip - 1);
     }
 
     private int setupWordViewsAndReturnStartIndexOfMoreSuggestions(
-            final SuggestedWords suggestedWords, final int maxSuggestionInStrip) {
+            final SuggestedWords suggestedWords, final int maxSuggestionInStrip,
+            final int centerPositionInStrip, final int typedWordPositionWhenAutoCorrect) {
         // Clear all suggestions first
-        for (int positionInStrip = 0; positionInStrip < maxSuggestionInStrip; ++positionInStrip) {
+        for (int positionInStrip = 0; positionInStrip < mSuggestionsCountInStrip; ++positionInStrip) {
             final TextView wordView = mWordViews.get(positionInStrip);
             wordView.setText(null);
             wordView.setTag(null);
@@ -466,13 +485,17 @@ final class SuggestionStripLayoutHelper {
                 mDebugInfoViews.get(positionInStrip).setText(null);
             }
         }
+        final SettingsValues settingsValues = Settings.getValues();
+        final boolean shouldOmitTypedWord = shouldOmitTypedWord(suggestedWords.mInputStyle,
+                settingsValues.mGestureFloatingPreviewTextEnabled, true);
         int count = 0;
         int indexInSuggestedWords;
         for (indexInSuggestedWords = 0; indexInSuggestedWords < suggestedWords.size()
                 && count < maxSuggestionInStrip; indexInSuggestedWords++) {
-            final int positionInStrip =
-                    getPositionInSuggestionStrip(indexInSuggestedWords, suggestedWords);
-            if (positionInStrip < 0) {
+            final int positionInStrip = getPositionInSuggestionStrip(
+                    indexInSuggestedWords, suggestedWords.mWillAutoCorrect, shouldOmitTypedWord,
+                    centerPositionInStrip, typedWordPositionWhenAutoCorrect);
+            if (positionInStrip < 0 || positionInStrip >= maxSuggestionInStrip) {
                 continue;
             }
             final TextView wordView = mWordViews.get(positionInStrip);
@@ -492,7 +515,12 @@ final class SuggestionStripLayoutHelper {
 
     private int layoutPunctuationsAndReturnStartIndexOfMoreSuggestions(
             final PunctuationSuggestions punctuationSuggestions, final ViewGroup stripView) {
-        final int countInStrip = Math.min(punctuationSuggestions.size(), PUNCTUATIONS_IN_STRIP);
+        final int stripWidth = stripView.getWidth();
+        int maxCount = PUNCTUATIONS_IN_STRIP;
+        if (stripWidth > 0 && mMinPunctuationSlotWidth > 0) {
+            maxCount = Math.max(1, Math.min(PUNCTUATIONS_IN_STRIP, stripWidth / mMinPunctuationSlotWidth));
+        }
+        final int countInStrip = Math.min(punctuationSuggestions.size(), maxCount);
         for (int positionInStrip = 0; positionInStrip < countInStrip; positionInStrip++) {
             if (positionInStrip != 0) {
                 // Add divider if this isn't the left most suggestion in suggestions strip.
