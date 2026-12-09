@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
     icon from pictogrammers.com
     SPDX-License-Identifier: Apache-2.0
@@ -7,7 +8,16 @@
     android:width="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:fillColor="#FFF"
-        android:pathData="M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z"/>
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:rotation="45"
+        android:scaleX="0.92"
+        android:scaleY="0.92"
+        android:translateX="-1.9"
+        android:translateY="1.9">
+        <path
+            android:fillColor="#FFF"
+            android:pathData="M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z" />
+    </group>
 </vector>

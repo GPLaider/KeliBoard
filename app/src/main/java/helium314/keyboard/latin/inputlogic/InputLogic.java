@@ -838,6 +838,9 @@ public final class InputLogic {
             case KeyCode.CLIPBOARD_CLEAR_HISTORY:
                 mLatinIME.getClipboardHistoryManager().requestClearHistory();
                 break;
+            case KeyCode.CLIPBOARD_PIN_MODE:
+                KeyboardSwitcher.getInstance().toggleClipboardPinMode();
+                break;
             case KeyCode.CLIPBOARD_CUT:
                 if (mConnection.hasSelection()) {
                     mConnection.copyText(true);

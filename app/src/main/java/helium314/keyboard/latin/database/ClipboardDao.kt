@@ -148,9 +148,21 @@ class ClipboardDao private constructor(private val db: Database, private val pre
 
     fun isPinned(index: Int) = cache[index].isPinned
 
+    fun isPinnedById(id: Long) = synchronized(this) {
+        cache.firstOrNull { it.id == id }?.isPinned ?: true
+    }
+
     fun getAt(index: Int) = cache[index]
 
-    fun get(id: Long) = cache.first { it.id == id }
+    fun get(id: Long) = synchronized(this) { cache.firstOrNull { it.id == id } }
+
+    fun findByText(text: String) = synchronized(this) {
+        cache.firstOrNull { it.filename == null && it.text == text }
+    }
+
+    fun findByTimestamp(timestamp: Long) = synchronized(this) {
+        cache.firstOrNull { it.timeStamp == timestamp }
+    }
 
     fun getAll(): List<ClipboardHistoryEntry> = cache
 
@@ -158,8 +170,8 @@ class ClipboardDao private constructor(private val db: Database, private val pre
 
     fun sort() = cache.sort()
 
-    fun togglePinned(id: Long) = synchronized(this) {
-        val entry = cache.first { it.id == id }
+    fun togglePinned(id: Long): Boolean? = synchronized(this) {
+        val entry = cache.firstOrNull { it.id == id } ?: return@synchronized null
         entry.isPinned = !entry.isPinned
         entry.timeStamp = System.currentTimeMillis()
         if (listener != null) {
@@ -174,11 +186,19 @@ class ClipboardDao private constructor(private val db: Database, private val pre
         cv.put(COLUMN_PINNED, entry.isPinned)
         cv.put(COLUMN_TIMESTAMP, entry.timeStamp)
         db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
+        entry.isPinned
     }
 
     // RecyclerView initiates this, so we don't call listener (or we'll get an IndexOutOfRangeException from RecyclerView)
     fun deleteClipAt(index: Int) {
         delete(listOf(cache[index]))
+    }
+
+    fun deleteClipById(id: Long): Boolean = synchronized(this) {
+        val entry = cache.firstOrNull { it.id == id } ?: return@synchronized false
+        if (entry.isPinned) return@synchronized false
+        delete(listOf(entry))
+        true
     }
 
     private fun delete(entries: List<ClipboardHistoryEntry>) = synchronized(this) {

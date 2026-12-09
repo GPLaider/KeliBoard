@@ -834,6 +834,39 @@ public final class ImeRegressionTest {
         step("PASS #2241/#930: actual cancel/back preserve history, confirmed=" + safeToRestore + ", pinned entries kept");
     }
 
+    @Test public void clipboardPinModeAndSectionsWork() throws Exception {
+        scenario("clipboard-clear");
+        dictionaryFixture("seed-clear-clipboard");
+        toolbarKey("clipboard").click();
+        assertTrue(device.wait(Until.hasObject(By.pkg(target).text(keyboardString("clipboard_section_pinned"))), TIMEOUT));
+        assertTrue(device.wait(Until.hasObject(By.pkg(target).text(keyboardString("clipboard_section_recent"))), TIMEOUT));
+        evidence("67-clipboard-sections");
+
+        toolbarKey("pin_clipboard").click();
+        UiObject2 doneButton = device.wait(Until.findObject(By.res(target, "clipboard_pin_mode_done")), TIMEOUT);
+        assertNotNull(doneButton);
+        evidence("68-clipboard-pin-mode");
+
+        UiObject2 unpinnedCard = device.wait(Until.findObject(By.pkg(target).text("KeliBoard unpinned fixture")), TIMEOUT);
+        assertNotNull(unpinnedCard);
+        unpinnedCard.click();
+        // Wait for the IME main-thread click callback to pin the last recent item and remove the Recent header.
+        assertTrue(device.wait(Until.gone(By.pkg(target).text(keyboardString("clipboard_section_recent"))), TIMEOUT));
+        assertTrue(dictionaryFixture("clipboard-pin-state").getBoolean("unpinnedIsPinned"));
+        text(""); // Pin mode taps must not paste into the editor
+        evidence("69-clipboard-pinned-in-mode");
+
+        doneButton = device.wait(Until.findObject(By.res(target, "clipboard_pin_mode_done")), TIMEOUT);
+        assertNotNull(doneButton);
+        doneButton.click();
+        assertTrue(device.wait(Until.gone(By.res(target, "clipboard_pin_mode_done")), TIMEOUT));
+        UiObject2 nowPinnedCard = device.wait(Until.findObject(By.pkg(target).text("KeliBoard unpinned fixture")), TIMEOUT);
+        assertNotNull(nowPinnedCard);
+        nowPinnedCard.click();
+        text("KeliBoard unpinned fixture");
+        step("PASS clipboard pinning: Pinned/Recent sections, Pin Mode toggle without pasting, Done exit and normal paste");
+    }
+
     @Test public void clipboardColumnModesAndLongRetentionWork() throws Exception {
         scenario("clipboard-list");
         Bundle retention = dictionaryFixture("check-clipboard-retention");

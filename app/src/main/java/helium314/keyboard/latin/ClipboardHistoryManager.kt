@@ -186,9 +186,7 @@ class ClipboardHistoryManager(
         }
     }
 
-    fun toggleClipPinned(id: Long) {
-        clipboardDao?.togglePinned(id)
-    }
+    fun toggleClipPinned(id: Long): Boolean? = clipboardDao?.togglePinned(id)
 
     fun requestClearHistory() {
         if (clearHistoryDialog?.isShowing == true) return
@@ -207,10 +205,14 @@ class ClipboardHistoryManager(
 
     fun canRemove(index: Int) = clipboardDao?.isPinned(index) == false
 
+    fun canRemoveById(id: Long) = clipboardDao?.isPinnedById(id) == false
+
     fun removeEntry(index: Int) {
         if (canRemove(index))
             clipboardDao?.deleteClipAt(index)
     }
+
+    fun removeEntryById(id: Long) = clipboardDao?.deleteClipById(id) == true
 
     fun sortHistoryEntries() {
         clipboardDao?.sort()
@@ -223,6 +225,8 @@ class ClipboardHistoryManager(
     fun getHistorySize() = clipboardDao?.count() ?: 0
 
     fun getHistoryEntry(position: Int) = clipboardDao?.getAt(position)
+
+    fun getAllHistoryEntries(): List<ClipboardHistoryEntry> = clipboardDao?.getAll()?.toList().orEmpty()
 
     fun getHistoryEntryContent(id: Long) = clipboardDao?.get(id)
 
@@ -307,6 +311,41 @@ class ClipboardHistoryManager(
             imageView.setOnClickListener(onClickListener)
         }
 
+        val colors = latinIME.mSettings.current.mColors
+        val pinButton = binding.clipboardSuggestionPin
+        val pinnableEntry = if (
+            latinIME.mSettings.current.mClipboardHistoryEnabled
+            && screenshot == null
+            && !isClipSensitive(clipData.description, inputType)
+            && !InputTypeUtils.isAnyPasswordInputType(inputType)
+        ) {
+            if (hasText) clipboardDao?.findByText(content!!.toString())
+            else clipboardDao?.findByTimestamp(ClipboardManagerCompat.getClipTimestamp(clipData))
+        } else null
+        if (pinnableEntry != null) {
+            pinButton.isVisible = true
+            KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.PIN_CLIPBOARD.name, latinIME)?.let {
+                pinButton.setImageDrawable(it)
+            }
+            fun updatePinButton(isPinned: Boolean) {
+                pinButton.isSelected = isPinned
+                pinButton.contentDescription = latinIME.getString(
+                    if (isPinned) R.string.clipboard_unpin_item else R.string.clipboard_pin_item
+                )
+                pinButton.clearColorFilter()
+                colors.setColor(pinButton, if (isPinned) ColorType.CLIPBOARD_PIN else ColorType.REMOVE_SUGGESTION_ICON)
+            }
+            updatePinButton(pinnableEntry.isPinned)
+            pinButton.setOnClickListener {
+                val pinned = toggleClipPinned(pinnableEntry.id) ?: return@setOnClickListener
+                updatePinButton(pinned)
+                AudioAndHapticFeedbackManager.getInstance()
+                    .performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
+            }
+        } else {
+            pinButton.isGone = true
+        }
+
         val closeButton = binding.clipboardSuggestionClose
         closeButton.setImageDrawable(KeyboardIconsSet.instance.getIconDrawable(ToolbarKey.CLOSE_HISTORY.name.lowercase()))
         closeButton.setOnClickListener {
@@ -315,7 +354,6 @@ class ClipboardHistoryManager(
             removeSuggestionView()
         }
 
-        val colors = latinIME.mSettings.current.mColors
         textView.setTextColor(colors.get(ColorType.KEY_TEXT))
         clipIcon?.let { colors.setColor(it, ColorType.CLIPBOARD_SUGGESTION_ICON) }
         colors.setColor(closeButton, ColorType.REMOVE_SUGGESTION_ICON)

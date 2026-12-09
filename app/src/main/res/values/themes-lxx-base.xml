@@ -71,6 +71,7 @@
         parent="MainKeyboardView.LXX_Base"
         >
         <item name="iconPinnedClip">@drawable/ic_clipboard_pin_lxx</item>
+        <item name="iconUnpinnedClip">@drawable/ic_clipboard_pin_outline_lxx</item>
     </style>
     <style
         name="PopupKeysKeyboard.LXX_Base"

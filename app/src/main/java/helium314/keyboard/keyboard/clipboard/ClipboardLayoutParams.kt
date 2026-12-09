@@ -4,7 +4,6 @@ package helium314.keyboard.keyboard.clipboard
 
 import android.content.Context
 import android.view.View
-import android.widget.FrameLayout
 import androidx.recyclerview.widget.RecyclerView
 import helium314.keyboard.keyboard.internal.KeyboardParams
 import helium314.keyboard.latin.R
@@ -40,10 +39,9 @@ class ClipboardLayoutParams(ctx: Context) {
         listHeight = defaultKeyboardHeight - bottomRowKeyboardHeight - bottomPadding + offset.toInt()
     }
 
-    fun setListProperties(recycler: RecyclerView) {
-        (recycler.layoutParams as FrameLayout.LayoutParams).apply {
+    fun setListProperties(container: View) {
+        container.layoutParams = container.layoutParams.apply {
             height = listHeight
-            recycler.layoutParams = this
         }
     }
 

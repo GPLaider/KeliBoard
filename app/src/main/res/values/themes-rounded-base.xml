@@ -79,6 +79,7 @@
         parent="MainKeyboardView.Rounded_Base"
         >
         <item name="iconPinnedClip">@drawable/ic_clipboard_pin_rounded</item>
+        <item name="iconUnpinnedClip">@drawable/ic_clipboard_pin_outline_rounded</item>
     </style>
 
     <style

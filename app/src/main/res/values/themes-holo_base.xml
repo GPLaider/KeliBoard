@@ -85,6 +85,7 @@
             parent="MainKeyboardView.HoloBase"
             >
         <item name="iconPinnedClip">@drawable/ic_clipboard_pin_holo_dark</item>
+        <item name="iconUnpinnedClip">@drawable/ic_clipboard_pin_outline_holo</item>
     </style>
     <style
         name="PopupKeysKeyboard.HoloBase"

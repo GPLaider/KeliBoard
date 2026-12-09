@@ -170,6 +170,7 @@
 
     <declare-styleable name="ClipboardHistoryView">
         <attr name="iconPinnedClip" format="reference" />
+        <attr name="iconUnpinnedClip" format="reference" />
     </declare-styleable>
 
     <declare-styleable name="SuggestionStripView">

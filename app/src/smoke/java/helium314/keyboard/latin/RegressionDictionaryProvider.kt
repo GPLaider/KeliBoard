@@ -305,6 +305,13 @@ class RegressionDictionaryProvider : ContentProvider() {
                         putBoolean("pinned", entries.any { it.text == "KeliBoard pinned fixture" && it.isPinned })
                     }
                 }
+                "clipboard-pin-state" -> onMain {
+                    val entries = checkNotNull(ClipboardDao.getInstance(ctx)).getAll()
+                    Bundle().apply {
+                        putBoolean("unpinnedIsPinned", entries.firstOrNull { it.text == "KeliBoard unpinned fixture" }?.isPinned == true)
+                        putBoolean("pinnedIsPinned", entries.firstOrNull { it.text == "KeliBoard pinned fixture" }?.isPinned == true)
+                    }
+                }
                 "seed-clipboard" -> onMain {
                     val dao = checkNotNull(ClipboardDao.getInstance(ctx))
                     dao.listener = null

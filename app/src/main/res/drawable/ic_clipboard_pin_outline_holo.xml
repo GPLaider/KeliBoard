@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    icon adapted from pictogrammers.com
+    SPDX-License-Identifier: Apache-2.0
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:rotation="45"
+        android:scaleX="0.92"
+        android:scaleY="0.92"
+        android:translateX="-1.9"
+        android:translateY="1.9">
+        <path
+            android:fillColor="#FFF"
+            android:pathData="M14,4V12.83L15.17,14H8.83L10,12.83V4H14M17,2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12V4H17V2Z" />
+    </group>
+</vector>

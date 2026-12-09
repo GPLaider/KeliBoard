@@ -718,4 +718,12 @@
     <string name="prefs_suggestion_height_scale">추천줄과 도구모음 높이</string>
     <string name="prefs_toolbar_side_padding">도구모음 좌우 여백</string>
     <string name="show_numpad_key">기호 배열의 숫자패드 키</string>
+    <string name="pin_clipboard">클립보드 고정</string>
+    <string name="clipboard_section_pinned">고정됨</string>
+    <string name="clipboard_section_recent">최근</string>
+    <string name="clipboard_pin_mode_hint">고정하거나 해제할 항목을 선택하세요</string>
+    <string name="clipboard_pin_mode_done">완료</string>
+    <string name="clipboard_pinned">고정됨</string>
+    <string name="clipboard_pin_item">고정</string>
+    <string name="clipboard_unpin_item">고정 해제</string>
 </resources>

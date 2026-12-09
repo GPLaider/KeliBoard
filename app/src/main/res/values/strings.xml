@@ -1346,4 +1346,12 @@ New dictionary:
     <string name="prefs_suggestion_font_scale">Suggestion text size</string>
     <string name="prefs_suggestion_height_scale">Suggestion and toolbar height</string>
     <string name="prefs_toolbar_side_padding">Toolbar side padding</string>
+    <string name="pin_clipboard" tools:keep="@string/pin_clipboard">Pin clipboard items</string>
+    <string name="clipboard_section_pinned">Pinned</string>
+    <string name="clipboard_section_recent">Recent</string>
+    <string name="clipboard_pin_mode_hint">Tap items to pin or unpin</string>
+    <string name="clipboard_pin_mode_done">Done</string>
+    <string name="clipboard_pinned">Pinned</string>
+    <string name="clipboard_pin_item">Pin</string>
+    <string name="clipboard_unpin_item">Unpin</string>
 </resources>
