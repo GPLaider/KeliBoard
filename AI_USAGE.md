@@ -1,14 +1,15 @@
-# AI / LLM Usage
+# AI / LLM Usage and Contribution Philosophy
 
-AI / LLM usage for code and communication is not completely prohibited, but please don't.
-There are 2 main reasons:
-* **Time**: Generating large volumes of content with LLMs is simple, but reading and trying to understand it takes time.
-Generated text usually is needlessly verbose, and no one can tell which parts you actually care about and what was generated in addition.
-* **Respect**: When someone volunteers to work on your request, they want to deal with an actual human who reacts to feedback.
+**All contributions are welcome.**
 
-Effectively LLMs increase the maintainer workload when there already is too much to do, and it's no fun at all to deal with. _No fun_ may sound irrelevant, but in fact can be very destructive for a hobby project such as KeliBoard.
+Before labeling someone's work as "AI slop" or dismissing someone as a "meat proxy," I want to recognize the person behind the contribution. I welcome everyone who considers contributing because they are willing to share the burden of a problem someone else is experiencing.
 
-1. Communication must happen between humans. You may use AI for translations or similar, but not for generating comments.
-2. Contributions must be made with human interaction, i.e. AI generated PRs and issues are prohibited.
-3. Understand your contributions. AI assistance is acceptable and must be disclosed, but you still should be able to understand and explain the code yourself.
-4. Your contributions need to be compatible with the [project's license](LICENSE). This effectively means an LLM can only be trained on code compatible with GPL3.
+I am genuinely curious about how future contributors approach problems, what tools they use, which AI models they prefer, and which agents they work with. I encourage you to share these details, not as a requirement, but because I would personally love to learn from your experience.
+
+Regardless of which AI or tools you use, I will review and validate your contributions as a maintainer before taking the next steps. That is my responsibility.
+
+In return, I would deeply appreciate it if you fulfilled your responsibility as a contributor by understanding your contribution, responding to feedback, and taking ownership of your work.
+
+**The tools you use do not define your worth as a contributor. Your willingness to help and take responsibility does.**
+
+Let's build something better together.
