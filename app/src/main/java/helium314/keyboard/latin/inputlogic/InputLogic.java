@@ -426,7 +426,7 @@ public final class InputLogic {
         // should be true, but that is if the framework had taken that wrong cursor position
         // into account, which means we have to reset the entire composing state whenever there
         // is or was a selection regardless of whether it changed or not.
-        if (hasOrHadSelection || "hangul".equals(mWordComposer.getCombiningSpec())
+        if (hasOrHadSelection || !TextUtils.isEmpty(mWordComposer.getCombiningSpec())
                 || !settingsValues.needsToLookupSuggestions()
                 || (selectionChangedOrSafeToReset
                         && !mWordComposer.moveCursorByAndReturnIfInsideComposingWord(moveAmount))) {
@@ -471,8 +471,8 @@ public final class InputLogic {
     }
 
     public boolean moveCursorByAndReturnIfInsideComposingWord(int distance) {
-        // Use the caller's finishInput path for Hangul, even within the same word.
-        if ("hangul".equals(mWordComposer.getCombiningSpec())) return false;
+        // Use the caller's finishInput path for active multi-character combiners (e.g. Hangul, Khipro), even within the same word.
+        if (!TextUtils.isEmpty(mWordComposer.getCombiningSpec())) return false;
         return mWordComposer.moveCursorByAndReturnIfInsideComposingWord(distance);
     }
 

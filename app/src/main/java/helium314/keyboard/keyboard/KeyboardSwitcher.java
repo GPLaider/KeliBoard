@@ -217,7 +217,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     private void setKeyboard(final KeyboardElement keyboardElement, @NonNull final KeyboardSwitchState toggleState) {
         // with a hardware keyboard we might get here without ever calling onCreateInputView, so don't crash
-        if (mKeyboardView == null) return;
+        if (mKeyboardView == null || mKeyboardLayoutSet == null) return;
 
         // Make {@link MainKeyboardView} visible and hide {@link EmojiPalettesView}.
         final SettingsValues currentSettingsValues = Settings.getValues();
@@ -333,6 +333,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (DEBUG_ACTION) {
             Log.d(TAG, "setEmojiKeyboard");
         }
+        if (mKeyboardView == null || mMainKeyboardFrame == null || mEmojiPalettesView == null) return;
         mMainKeyboardFrame.setVisibility(View.VISIBLE);
         // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
         // @see #getVisibleKeyboardView() and
@@ -355,6 +356,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (DEBUG_ACTION) {
             Log.d(TAG, "setClipboardKeyboard");
         }
+        if (mKeyboardView == null || mMainKeyboardFrame == null || mClipboardHistoryView == null) return;
         mMainKeyboardFrame.setVisibility(View.VISIBLE);
         // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
         // @see #getVisibleKeyboardView() and
@@ -432,6 +434,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public void onToggleKeyboard(@NonNull final KeyboardSwitchState toggleState) {
+        if (mKeyboardView == null || mMainKeyboardFrame == null) return;
         KeyboardSwitchState currentState = getKeyboardSwitchState();
         Log.w(TAG, "onToggleKeyboard() : Current = " + currentState + " : Toggle = " + toggleState);
         if (currentState == toggleState) {
@@ -700,14 +703,14 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public boolean isShowingPopupKeysPanel() {
-        if (isShowingEmojiPalettes() || isShowingClipboardHistory()) {
+        if (isShowingEmojiPalettes() || isShowingClipboardHistory() || mKeyboardView == null) {
             return false;
         }
         return mKeyboardView.isShowingPopupKeysPanel();
     }
 
     public boolean isShowingStripContainer() {
-        return mStripContainer.isShown();
+        return mStripContainer != null && mStripContainer.isShown();
     }
 
     public EmojiPalettesView getEmojiPalettesView() {

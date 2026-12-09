@@ -224,7 +224,7 @@ public final class WordComposer {
     }
 
     public void setCursorPositionWithinWord(final int posWithinWord) {
-        mCursorPositionWithinWord = posWithinWord;
+        mCursorPositionWithinWord = Math.max(0, Math.min(posWithinWord, mCodePointSize));
         // TODO: compute where that puts us inside the events
     }
 
@@ -254,6 +254,9 @@ public final class WordComposer {
         int cursorPos = mCursorPositionWithinWord;
         // TODO: Don't make that copy. We can do this directly from mTypedWordCache.
         final int[] codePoints = StringUtils.toCodePointArray(mTypedWordCache);
+        if (cursorPos < 0 || cursorPos > codePoints.length) {
+            return false;
+        }
         if (expectedMoveAmount >= 0) {
             // Moving the cursor forward for the expected amount or until the end of the word has
             // been reached, whichever comes first.

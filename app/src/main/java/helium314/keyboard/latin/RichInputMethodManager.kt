@@ -47,6 +47,8 @@ class RichInputMethodManager private constructor() {
 
     val inputMethodInfoOfThisIme get() = inputMethodInfoCache.inputMethodOfThisIme
 
+    val inputMethodInfoOfThisImeOrNull get() = inputMethodInfoCache.inputMethodOfThisImeOrNull
+
     val inputMethodManager: InputMethodManager get() {
         checkInitialized()
         return imm
@@ -127,37 +129,40 @@ class RichInputMethodManager private constructor() {
     }
 
     fun switchToShortcutIme(inputMethodService: InputMethodService) = scope.launch {
-        val imiId = shortcuts.firstOrNull()?.imi?.id ?: return@launch
+        val shortcut = shortcuts.firstOrNull() ?: return@launch
+        val imiId = shortcut.imi.id
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            inputMethodService.switchInputMethod(imiId, shortcuts.first().subtype)
+            inputMethodService.switchInputMethod(imiId, shortcut.subtype)
         } else {
             val token = inputMethodService.window.window?.attributes?.token ?: return@launch
-            @Suppress("Deprecation") imm.setInputMethodAndSubtype(token, imiId, shortcuts.first().subtype)
+            @Suppress("Deprecation") imm.setInputMethodAndSubtype(token, imiId, shortcut.subtype)
         }
     }
 
     // todo: is shortcutIme only voice input, or can it be something else?
     //  if always voice input, rename it and other things like mHasShortcutKey
     private fun updateShortcutIme() {
-        if (DEBUG) {
-            val old = shortcuts.joinToString("; ") { "${it.imi.id}: ${it.subtype.locale()}, ${it.subtype.mode}" }
-            Log.d(TAG, ("Update shortcut IMEs from: $old"))
-        }
-        val richSubtype = currentRichInputMethodSubtype
-        val implicitlyEnabledSubtype = SubtypeSettings.isEnabled(richSubtype.rawSubtype)
-                && !SubtypeSettings.getEnabledSubtypes(false).contains(richSubtype.rawSubtype)
-        val systemLocale = context.resources.configuration.locale()
-        LanguageOnSpacebarUtils.onSubtypeChanged(richSubtype, implicitlyEnabledSubtype, systemLocale)
-        LanguageOnSpacebarUtils.setEnabledSubtypes(SubtypeSettings.getEnabledSubtypes(true))
+        runCatching {
+            if (DEBUG) {
+                val old = shortcuts.joinToString("; ") { "${it.imi.id}: ${it.subtype.locale()}, ${it.subtype.mode}" }
+                Log.d(TAG, ("Update shortcut IMEs from: $old"))
+            }
+            val richSubtype = currentRichInputMethodSubtype
+            val implicitlyEnabledSubtype = SubtypeSettings.isEnabled(richSubtype.rawSubtype)
+                    && !SubtypeSettings.getEnabledSubtypes(false).contains(richSubtype.rawSubtype)
+            val systemLocale = context.resources.configuration.locale()
+            LanguageOnSpacebarUtils.onSubtypeChanged(richSubtype, implicitlyEnabledSubtype, systemLocale)
+            LanguageOnSpacebarUtils.setEnabledSubtypes(SubtypeSettings.getEnabledSubtypes(true))
 
-        // TODO: Update an icon for shortcut IME
-        shortcuts = inputMethodManager.shortcutInputMethodsAndSubtypes.entries.flatMap { (imi, subtypes) ->
-            subtypes.map { Shortcut(imi, it) }
-        }
-        if (DEBUG) {
-            val new = shortcuts.joinToString("; ") { "${it.imi.id}: ${it.subtype.locale()}, ${it.subtype.mode}" }
-            Log.d(TAG, ("Update shortcut IMEs to: $new"))
-        }
+            // TODO: Update an icon for shortcut IME
+            shortcuts = inputMethodManager.shortcutInputMethodsAndSubtypes.entries.flatMap { (imi, subtypes) ->
+                subtypes.map { Shortcut(imi, it) }
+            }
+            if (DEBUG) {
+                val new = shortcuts.joinToString("; ") { "${it.imi.id}: ${it.subtype.locale()}, ${it.subtype.mode}" }
+                Log.d(TAG, ("Update shortcut IMEs to: $new"))
+            }
+        }.onFailure { Log.w(TAG, "failed to update shortcut IMEs", it) }
     }
 
     private fun hasMultipleEnabledSubtypes(shouldIncludeAuxiliarySubtypes: Boolean, imiList: List<InputMethodInfo>): Boolean {
@@ -260,10 +265,15 @@ private class InputMethodInfoCache(private val imm: InputMethodManager, private 
     private val cachedSubtypeListOnlyExplicitlySelected = HashMap<InputMethodInfo, List<InputMethodSubtype>>()
 
     @get:Synchronized
-    val inputMethodOfThisIme: InputMethodInfo get() {
+    val inputMethodOfThisImeOrNull: InputMethodInfo? get() {
         if (cachedThisImeInfo == null)
-            cachedThisImeInfo = imm.inputMethodList.firstOrNull { it.packageName == imePackageName }
-        cachedThisImeInfo?.let { return it }
+            cachedThisImeInfo = runCatching { imm.inputMethodList.firstOrNull { it.packageName == imePackageName } }.getOrNull()
+        return cachedThisImeInfo
+    }
+
+    @get:Synchronized
+    val inputMethodOfThisIme: InputMethodInfo get() {
+        inputMethodOfThisImeOrNull?.let { return it }
         throw RuntimeException("Input method id for $imePackageName not found, only found " +
                 imm.inputMethodList.map { it.packageName })
     }
@@ -273,7 +283,7 @@ private class InputMethodInfoCache(private val imm: InputMethodManager, private 
         val cache = if (allowsImplicitlySelectedSubtypes) cachedSubtypeListWithImplicitlySelected
             else cachedSubtypeListOnlyExplicitlySelected
         cache[imi]?.let { return it }
-        val result = if (imi == inputMethodOfThisIme) {
+        val result = if (imi.packageName == imePackageName) {
             // allowsImplicitlySelectedSubtypes means system should choose if nothing is enabled,
             // use it to fall back to system locales or en_US to avoid returning an empty list
             SubtypeSettings.getEnabledSubtypes(allowsImplicitlySelectedSubtypes)

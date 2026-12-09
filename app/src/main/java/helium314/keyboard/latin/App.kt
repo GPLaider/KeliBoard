@@ -27,15 +27,19 @@ class App : Application() {
 
         val scope = CoroutineScope(Dispatchers.Default)
         scope.launch { // do some uncritical work in background for faster startup
-            SupportedEmojis.load(this@App)
-            LayoutUtilsCustom.removeMissingLayouts(this@App)
-            val packageInfo = packageManager.getPackageInfo(packageName, 0)
-            @Suppress("DEPRECATION")
-            Log.i(
-                "startup", "Starting ${applicationInfo.processName} version ${packageInfo.versionName} (${
-                    packageInfo.versionCode
-                }) on Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
-            )
+            runCatching { SupportedEmojis.load(this@App) }
+                .onFailure { Log.w("startup", "failed to load supported emojis", it) }
+            runCatching { LayoutUtilsCustom.removeMissingLayouts(this@App) }
+                .onFailure { Log.w("startup", "failed to prune missing layouts", it) }
+            runCatching {
+                val packageInfo = packageManager.getPackageInfo(packageName, 0)
+                @Suppress("DEPRECATION")
+                Log.i(
+                    "startup", "Starting ${applicationInfo.processName} version ${packageInfo.versionName} (${
+                        packageInfo.versionCode
+                    }) on Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
+                )
+            }.onFailure { Log.w("startup", "failed to log startup info", it) }
         }
 
         RichInputMethodManager.init(this)

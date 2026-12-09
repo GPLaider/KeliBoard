@@ -64,7 +64,11 @@ public final class BinaryDictionaryUtils {
             if (newDictFile.exists()) {
                 return false;
             }
-            for (final File file : dictFile.listFiles()) {
+            final File[] files = dictFile.listFiles();
+            if (files == null) {
+                return false;
+            }
+            for (final File file : files) {
                 if (!file.isFile()) {
                     continue;
                 }

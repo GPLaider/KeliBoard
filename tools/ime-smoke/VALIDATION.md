@@ -1,5 +1,29 @@
 # IME smoke validation
 
+## Clipboard pinning and P0 crash-hardening wave — 2026-12-09 (Asia/Seoul)
+
+Branch: `work/upstream-issues-batch-20261206` (base `9876ea03`, clipboard pinning commit `767cc264`, followed by the P0 crash-hardening commit).
+Evidence on 9950: `build/p0-verify-20261209/reg-b49e1c7e/` and `build/p0-verify-20261209/reg-000501423003390/` (smoke APK SHA-256: `7b20ab5bd453f301438474b785540a436fd6a2f211fcb24b75228599ae470032`).
+
+| Scope | Upstream issues | Verified behavior |
+| --- | --- | --- |
+| Clipboard pinning (`767cc264`) | — | Samsung-style `Pinned` / `Recent` (`고정됨` / `최근`) full-span section headers, dedicated clipboard Pin Mode (`ToolbarKey.PIN_CLIPBOARD`) replacing the clipboard strip inside `strip_container.xml` without shrinking list height, and 1-tap quick-pin on clipboard suggestions (hidden for password/sensitive clips). |
+| P0 Direct Boot / startup hardening | #2975 | Background `App.onCreate` tasks (`SupportedEmojis.load`, `LayoutUtilsCustom.removeMissingLayouts`, startup log) isolate exceptions via `runCatching`; `AppUpgrade` skips credential-encrypted dict cache cleanup while user/device is locked and guards null `listFiles()`; `DictionaryInfoUtils.getWordListCacheDirectory` returns `null` when `filesDir == null` instead of `"null/dicts"`; `BinaryDictionaryUtils.renameDict` and `FoldableUtils` guard null directory listings, missing `SensorManager`/hinge sensor, and observer unregistration. |
+| P0 IME lookup & uninitialized settings | #1521, #1499 | `RichInputMethodManager` matches `imi.packageName == imePackageName` directly without throwing when system `inputMethodList` omits this IME, isolates background `updateShortcutIme()`, snapshots `mShortcut` in `switchToShortcutIme`, and adds `inputMethodInfoOfThisImeOrNull`; `InputMethodPicker`, `SubtypeSettings`, and `NewDictionaryDialog` guard uninitialized `RichInputMethodManager`, empty locales, and null cache dirs (plus fixing `SubtypeSettings` layout self-comparison). |
+| P0 combiner cursor bounds | #2037 | `WordComposer` clamps `setCursorPositionWithinWord` to `[0, mCodePointSize]` and bounds-checks `moveCursorByAndReturnIfInsideComposingWord`; `InputLogic` protects all active combiners (`!TextUtils.isEmpty(getCombiningSpec())`), not only `"hangul"`. |
+| P0 hardware keyboard null views | #1158 | `KeyboardSwitcher` null-guards `mKeyboardView`, `mMainKeyboardFrame`, `mEmojiPalettesView`, `mClipboardHistoryView`, `mStripContainer`, and `mKeyboardLayoutSet` across `setKeyboard`, `setEmojiKeyboard`, `setClipboardKeyboard`, `onToggleKeyboard`, `isShowingPopupKeysPanel`, and `isShowingStripContainer`. |
+
+### Verification
+
+- `:app:testRunTestsUnitTest` passed **446 / 446** (up from **436 / 436**: +5 `ClipboardPinningTest`, +5 `P0CrashHardeningTest`), zero failures, errors, or skips.
+- `:app:lintVitalRelease` and `:app:assembleSmoke` passed cleanly.
+- Physical Android 16 regression runs (zero `cleanup_errors` and `diagnostic_errors`):
+
+| Physical Android 16 device | `ImeRegressionTest` | Result |
+| --- | --- | --- |
+| Nothing A063 `b49e1c7e` (ko) | **28 / 28 PASS** (`reg-b49e1c7e/result.json`) | Clean restore |
+| Nothing A142 `000501423003390` (en) | **28 / 28 PASS** (`reg-000501423003390/result.json`) | Clean restore |
+
 ## Upstream bug-smash Waves A–C — 2026-12-06 (Asia/Seoul)
 
 The work started at `dab9f8d0` on `work/upstream-issues-batch-20261206`.

@@ -63,11 +63,17 @@ fun NewDictionaryDialog(
             .sortedWith(comparer)
         var locale by remember {
             mutableStateOf(mainLocale
-                ?: RichInputMethodManager.getInstance().findSubtypeForHintLocale(dictLocale)?.locale()
+                ?: (if (RichInputMethodManager.isInitialized()) RichInputMethodManager.getInstance().findSubtypeForHintLocale(dictLocale)?.locale() else null)
                 ?: dictLocale.takeIf { it in locales }
-                ?: locales.first())
+                ?: locales.firstOrNull()
+                ?: dictLocale)
         }
         val cacheDir = DictionaryInfoUtils.getCacheDirectoryForLocale(locale, ctx)
+        if (cacheDir == null) {
+            InfoDialog(stringResource(R.string.dictionary_load_error), onDismissRequest)
+            cachedFile.delete()
+            return
+        }
         val dictFile = File(cacheDir, header.mIdString.substringBefore(":") + "_" + DictionaryInfoUtils.USER_DICTIONARY_SUFFIX)
         val type = header.mIdString.substringBefore(":")
         val info = header.info(LocalConfiguration.current.locale())

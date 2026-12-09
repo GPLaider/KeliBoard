@@ -112,7 +112,8 @@ fun getKnownDictionariesForLocale(locale: Locale, context: Context): List<Pair<S
 }
 
 fun cleanUnusedMainDicts(context: Context) {
-    val dictionaryDir = File(DictionaryInfoUtils.getWordListCacheDirectory(context))
+    val cacheRoot = DictionaryInfoUtils.getWordListCacheDirectory(context) ?: return
+    val dictionaryDir = File(cacheRoot)
     val dirs = dictionaryDir.listFiles() ?: return
     val usedLocaleLanguageTags = hashSetOf<String>()
     SubtypeSettings.getEnabledSubtypes().forEach { subtype ->

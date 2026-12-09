@@ -90,11 +90,16 @@ private object AppUpgrade {
             return
         }
         // clear extracted dictionaries, in case updated version contains newer ones
-        DictionaryInfoUtils.getCacheDirectories(context).forEach {
-            for (file in it.listFiles()!!) {
-                if (!file.name.endsWith(USER_DICTIONARY_SUFFIX))
-                    file.delete()
-            }
+        // skip while credential-encrypted storage is locked (Direct Boot / before first unlock)
+        if (!isUserLocked(context) && !isDeviceLocked(context)) {
+            runCatching {
+                DictionaryInfoUtils.getCacheDirectories(context).forEach { dir ->
+                    dir.listFiles().orEmpty().forEach { file ->
+                        if (!file.name.endsWith(USER_DICTIONARY_SUFFIX))
+                            file.delete()
+                    }
+                }
+            }.onFailure { Log.w("upgrade", "could not clear cached dictionaries", it) }
         }
         if (oldVersion <= 1000) { // upgrade old custom layouts name
             val oldShiftSymbolsFile = getCustomLayoutFile("custom.shift_symbols", context)

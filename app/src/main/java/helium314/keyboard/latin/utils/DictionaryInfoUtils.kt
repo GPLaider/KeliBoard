@@ -66,7 +66,8 @@ object DictionaryInfoUtils {
 
     // we cache the extracted dictionaries in filesDir, because actual cache might be cleared at
     // any time, and we can't permanently check whether the dictionary still exists
-    fun getWordListCacheDirectory(context: Context): String = context.filesDir?.toString() + File.separator + "dicts"
+    fun getWordListCacheDirectory(context: Context): String? =
+        context.filesDir?.let { it.path + File.separator + "dicts" }
 
     /** Reverse escaping done by replaceFileNameDangerousCharacters. */
     fun getWordListIdFromFileName(fname: String): String {
@@ -89,13 +90,17 @@ object DictionaryInfoUtils {
     }
 
     /** Helper method to the list of non-empty cache directories, one for each distinct locale. */
-    fun getCacheDirectories(context: Context) = File(getWordListCacheDirectory(context)).listFiles()
-        ?.filter { it.isDirectory && !it.list().isNullOrEmpty() }.orEmpty()
+    fun getCacheDirectories(context: Context): List<File> {
+        val cacheRoot = getWordListCacheDirectory(context) ?: return emptyList()
+        return File(cacheRoot).listFiles()
+            ?.filter { it.isDirectory && !it.list().isNullOrEmpty() }.orEmpty()
+    }
 
     /** Find out the cache directory associated with a specific locale. */
     fun getCacheDirectoryForLocale(locale: Locale, context: Context): String? {
+        val cacheRoot = getWordListCacheDirectory(context) ?: return null
         val relativeDirectoryName = replaceFileNameDangerousCharacters(locale.toLanguageTag())
-        val absoluteDirectoryName = getWordListCacheDirectory(context) + File.separator + relativeDirectoryName
+        val absoluteDirectoryName = cacheRoot + File.separator + relativeDirectoryName
         val directory = File(absoluteDirectoryName)
         if (!directory.exists() && !directory.mkdirs()) {
             Log.e(TAG, "Could not create the directory for locale $locale")

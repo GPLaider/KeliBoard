@@ -43,8 +43,8 @@ object FoldableUtils {
                 && context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE))
             return true
         if (DebugFlags.DEBUG_ENABLED) {
-            val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-            sm.getSensorList(Sensor.TYPE_ALL).forEach {
+            val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            sm?.getSensorList(Sensor.TYPE_ALL)?.forEach {
                 if (it.name.contains("hinge", true) || it.name.contains("fold", true))
                     Log.v(TAG, "no default hinge sensor, but found ${it.name} with range ${it.maximumRange}")
             }
@@ -140,16 +140,19 @@ object FoldableUtils {
                 sensorForDebug = featureString != null
                 // see https://github.com/ryosoftware/folds/blob/master/app/src/main/java/com/ryosoftware/unfolds/UnfoldsCounterService.kt#L67-L83
                 // -> we could try other sensors
-                val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-                sm.registerListener(sensorListener, sm.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE), SensorManager.SENSOR_DELAY_UI)
-                Log.v(TAG, "using sensor, for debugging only: $sensorForDebug")
+                val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+                val hingeSensor = sm?.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE)
+                if (hingeSensor != null) {
+                    sm.registerListener(sensorListener, hingeSensor, SensorManager.SENSOR_DELAY_UI)
+                    Log.v(TAG, "using sensor, for debugging only: $sensorForDebug")
+                }
             }
         }
 
         fun unregister(context: Context) {
-            context.contentResolver.unregisterContentObserver(featureStringObserver)
-            val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-            sm.unregisterListener(sensorListener)
+            runCatching { context.contentResolver.unregisterContentObserver(featureStringObserver) }
+            val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            sm?.unregisterListener(sensorListener)
         }
     }
 }
