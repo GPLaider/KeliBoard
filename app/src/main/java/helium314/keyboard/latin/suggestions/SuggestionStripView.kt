@@ -122,13 +122,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private val toolbarExpandScaleType = toolbarExpandKey.scaleType
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
+    private val incognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
 
-    private val toolbarKeyLayoutParams = LinearLayout.LayoutParams(
-        resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
-        LinearLayout.LayoutParams.MATCH_PARENT
+    private val toolbarKeyWidth = resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width)
+    private fun createToolbarKeyLayoutParams() = LinearLayout.LayoutParams(
+        toolbarKeyWidth,
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        1f
     )
 
     init {
@@ -158,13 +161,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // toolbar keys setup (no need to hide them any more when locked, because then suggestion strip is gone anyway
         for (key in getEnabledToolbarKeys(context.prefs())) {
             val button = createToolbarKey(context, key)
-            button.layoutParams = toolbarKeyLayoutParams
+            button.layoutParams = createToolbarKeyLayoutParams()
             setupKey(button, colors)
             toolbar.addView(button)
         }
         for (pinnedKey in getPinnedToolbarKeys(context.prefs())) {
             val button = createToolbarKey(context, pinnedKey)
-            button.layoutParams = toolbarKeyLayoutParams
+            button.layoutParams = createToolbarKeyLayoutParams()
             setupKey(button, colors)
             pinnedKeys.addView(button)
             val pinnedKeyInToolbar = toolbar.findViewWithTag<View>(pinnedKey)
@@ -217,7 +220,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val maxPinnedWidth = availableWidth / 2
             var visiblePinned = 0
             pinnedKeys.forEach { if (it.isVisible) visiblePinned++ }
-            val desiredPinnedWidth = visiblePinned * toolbarKeyLayoutParams.width.coerceAtLeast(0)
+            val desiredPinnedWidth = visiblePinned * toolbarKeyWidth.coerceAtLeast(0)
             val lp = pinnedKeysContainer.layoutParams
             val targetWidth = if (desiredPinnedWidth > maxPinnedWidth && maxPinnedWidth > 0) {
                 maxPinnedWidth
@@ -349,7 +352,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             suggestionsStrip.addView(wrapper)
 
             val closeButton = createToolbarKey(context, ToolbarKey.CLOSE_HISTORY)
-            closeButton.layoutParams = toolbarKeyLayoutParams
+            closeButton.layoutParams = createToolbarKeyLayoutParams()
             setupKey(closeButton, Settings.getValues().mColors)
             closeButton.setOnClickListener {
                 listener.removeExternalSuggestions()
@@ -375,8 +378,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
         setToolbarButtonsActivatedStateOnPrefChange(pinnedKeys, key)
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
-        if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE)
-            postDelayed(::updateKeys, 10)
+        if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE) {
+            updateKeys()
+            updateToolbarIconScale(toolbarExpandKey, toolbarExpandScaleType)
+        }
     }
 
     override fun onVisibilityChanged(view: View, visibility: Int) {
@@ -605,7 +610,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val settingsValues = Settings.getValues()
 
         val toolbarIsExpandable = settingsValues.mToolbarMode == ToolbarMode.EXPANDABLE
-        toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
+        val incognitoActive = context.prefs().getBoolean(
+            Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE
+        ) || settingsValues.mInputAttributes.mNoLearning
+        toolbarExpandKey.setImageDrawable(
+            if (toolbarIsExpandable && incognitoActive && incognitoIcon != null) incognitoIcon else toolbarArrowIcon
+        )
         toolbarExpandKey.isVisible = toolbarIsExpandable
 
         toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)
@@ -624,7 +634,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         copy.scaleY = original.scaleY
         copy.contentDescription = original.contentDescription
         setupToolbarIconScale(copy)
-        copy.layoutParams = original.layoutParams
+        copy.layoutParams = createToolbarKeyLayoutParams()
         copy.isActivated = original.isActivated
         setupKey(copy, Settings.getValues().mColors)
         pinnedKeys.addView(copy)

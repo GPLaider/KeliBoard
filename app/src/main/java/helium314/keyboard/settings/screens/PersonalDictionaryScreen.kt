@@ -140,7 +140,7 @@ private fun EditWordDialog(word: Word, locale: Locale?, onDismissRequest: () -> 
                     value = newWord.word,
                     onValueChange = { newWord = newWord.copy(word = it) },
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                    singleLine = true,
+                    maxLines = 4,
                     label = { Text(stringResource(R.string.user_dict_settings_add_word_hint))},
                     keyboardActions = KeyboardActions {
                         if (newWord.word.isNotBlank() && wordValid) {
@@ -178,7 +178,7 @@ private fun EditWordDialog(word: Word, locale: Locale?, onDismissRequest: () -> 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.user_dict_settings_add_locale_option_name), Modifier.fillMaxWidth(0.3f))
                     DropDownField(
-                        items = getSpecificallySortedLocales(locale),
+                        items = getSpecificallySortedLocales(locale, ctx),
                         selectedItem = newLocale,
                         onSelected = { newLocale = it },
                     ) {
@@ -220,8 +220,8 @@ private fun doesWordExist(word: String, locale: Locale?, context: Context): Bool
     }
 }
 
-private fun getSpecificallySortedLocales(firstLocale: Locale?): List<Locale?> {
-    val list: MutableList<Locale?> = getSortedDictionaryLocales().toMutableList()
+private fun getSpecificallySortedLocales(firstLocale: Locale?, context: Context? = null): List<Locale?> {
+    val list: MutableList<Locale?> = getSortedDictionaryLocales(context).toMutableList()
     list.remove(firstLocale)
     list.remove(null)
     list.add(0, firstLocale)

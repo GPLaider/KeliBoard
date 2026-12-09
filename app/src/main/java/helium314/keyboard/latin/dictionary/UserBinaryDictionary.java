@@ -67,8 +67,11 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
     final private String mLocaleString;
     final private boolean mAlsoUseMoreRestrictiveLocales;
     // Native dictionaries (including external glide libraries) have a fixed 48-codepoint
-    // target buffer. Keep longer phrases outside that ABI and offer only exact shortcuts.
+    // target buffer and replace control chars like '\n' with U+FFFD. Keep longer and multiline
+    // phrases outside that ABI and offer only exact shortcuts (#1485/#2407).
     private volatile Map<String, List<String>> mLongShortcutTargets = Collections.emptyMap();
+    // Normalized lowercase digit-starting personal words and shortcuts (#1638).
+    private volatile List<String> mDigitStartingEntries = Collections.emptyList();
 
     protected UserBinaryDictionary(final Context context, final Locale locale,
                                    final boolean alsoUseMoreRestrictiveLocales,
@@ -88,6 +91,9 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
             @Override
             public void onChange(final boolean self, final Uri uri) {
                 setNeedsToRecreate();
+                if (mObserver != null) {
+                    reloadDictionaryIfRequired();
+                }
             }
         };
         context.getContentResolver().registerContentObserver(Words.CONTENT_URI, true, mObserver);
@@ -207,6 +213,7 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
             cursor = mContext.getContentResolver().query(
                     Words.CONTENT_URI, query, request, requestArguments, null);
             mLongShortcutTargets = readLongShortcutTargets(cursor, mLocale);
+            mDigitStartingEntries = readDigitStartingEntries(cursor, mLocale);
             if (populateNative) addWordsLocked(cursor);
         } catch (final SQLiteException | SecurityException e) {
             Log.e(TAG, "SQLiteException in the remote User dictionary process.", e);
@@ -242,8 +249,9 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
                 final String shortcut = indexShortcut >= 0 ? cursor.getString(indexShortcut) : null;
                 final int frequency = cursor.getInt(indexFrequency);
                 final int adjustedFrequency = scaleFrequencyFromDefaultToLatinIme(frequency);
-                // Safeguard against adding really long words.
-                if (!TextUtils.isEmpty(word) && word.codePointCount(0, word.length()) <= MAX_WORD_LENGTH) {
+                // Safeguard against adding really long or multiline words to the native trie
+                // (external glide libs replace '\n'/'\r' with U+FFFD, #2407).
+                if (!TextUtils.isEmpty(word) && !requiresJavaShortcutTarget(word)) {
                     runGCIfRequiredLocked(true /* mindsBlockByGC */);
                     addUnigramLocked(word, adjustedFrequency, null /* shortcutTarget */,
                             0 /* shortcutFreq */, false /* isNotAWord */,
@@ -262,6 +270,41 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
         }
     }
 
+    static boolean requiresJavaShortcutTarget(final String word) {
+        return word.codePointCount(0, word.length()) > MAX_WORD_LENGTH
+                || word.indexOf('\n') >= 0
+                || word.indexOf('\r') >= 0;
+    }
+
+    static List<String> readDigitStartingEntries(final Cursor cursor, final Locale locale) {
+        if (cursor == null) return Collections.emptyList();
+        final int wordIndex = cursor.getColumnIndex(Words.WORD);
+        final int shortcutIndex = cursor.getColumnIndex(Words.SHORTCUT);
+        if (wordIndex < 0) return Collections.emptyList();
+        final LinkedHashSet<String> entries = new LinkedHashSet<>();
+        cursor.moveToPosition(-1);
+        while (cursor.moveToNext()) {
+            final String word = cursor.getString(wordIndex);
+            if (!TextUtils.isEmpty(word) && Character.isDigit(word.codePointAt(0))) {
+                entries.add(word.toLowerCase(locale));
+            }
+            final String shortcut = shortcutIndex >= 0 ? cursor.getString(shortcutIndex) : null;
+            if (!TextUtils.isEmpty(shortcut) && Character.isDigit(shortcut.codePointAt(0))) {
+                entries.add(shortcut.toLowerCase(locale));
+            }
+        }
+        return entries.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(entries));
+    }
+
+    public boolean hasDigitPrefix(final String digits) {
+        if (TextUtils.isEmpty(digits)) return false;
+        final String lower = digits.toLowerCase(mLocale);
+        for (final String entry : mDigitStartingEntries) {
+            if (entry.startsWith(lower)) return true;
+        }
+        return false;
+    }
+
     static Map<String, List<String>> readLongShortcutTargets(final Cursor cursor, final Locale locale) {
         if (cursor == null) return Collections.emptyMap();
         final int wordIndex = cursor.getColumnIndex(Words.WORD);
@@ -273,7 +316,7 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
             final String word = cursor.getString(wordIndex);
             final String shortcut = cursor.getString(shortcutIndex);
             if (TextUtils.isEmpty(word) || TextUtils.isEmpty(shortcut)
-                    || word.codePointCount(0, word.length()) <= MAX_WORD_LENGTH
+                    || !requiresJavaShortcutTarget(word)
                     || shortcut.codePointCount(0, shortcut.length()) > MAX_WORD_LENGTH) continue;
             targets.computeIfAbsent(shortcut.toLowerCase(locale), key -> new LinkedHashSet<>()).add(word);
         }

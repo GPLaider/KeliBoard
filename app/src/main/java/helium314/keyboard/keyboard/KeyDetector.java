@@ -6,6 +6,8 @@
 
 package helium314.keyboard.keyboard;
 
+import android.graphics.Rect;
+
 /**
  * This class handles key detection.
  */
@@ -16,6 +18,8 @@ public class KeyDetector {
     private Keyboard mKeyboard;
     private int mCorrectionX;
     private int mCorrectionY;
+    private int mMinKeyHitLeft;
+    private int mMaxKeyHitRight;
 
     public KeyDetector() {
         this(0.0f /* keyHysteresisDistance */, 0.0f /* keyHysteresisDistanceForSlidingModifier */);
@@ -44,6 +48,16 @@ public class KeyDetector {
         mCorrectionX = (int)correctionX;
         mCorrectionY = (int)correctionY;
         mKeyboard = keyboard;
+        int minLeft = Integer.MAX_VALUE;
+        int maxRight = Integer.MIN_VALUE;
+        for (final Key key : keyboard.getSortedKeys()) {
+            if (key.isSpacer()) continue;
+            final Rect hitBox = key.getHitBox();
+            if (hitBox.left < minLeft) minLeft = hitBox.left;
+            if (hitBox.right > maxRight) maxRight = hitBox.right;
+        }
+        mMinKeyHitLeft = minLeft;
+        mMaxKeyHitRight = maxRight;
     }
 
     public int getKeyHysteresisDistanceSquared(final boolean isSlidingFromModifier) {
@@ -82,6 +96,28 @@ public class KeyDetector {
         final int touchX = getTouchX(x);
         final int touchY = getTouchY(y);
 
+        final Key primaryKey = detectHitKeyAt(touchX, touchY);
+        if (primaryKey != null) {
+            return primaryKey;
+        }
+        // When side padding is set, edge-key hitboxes stop at the padded inset so taps or glide
+        // starts inside the left/right screen edge zones miss every key (#2174). Clamp X into the
+        // actual key span while keeping Key hitboxes untouched for ProximityInfo.
+        if (touchX >= 0 && touchX < mKeyboard.mOccupiedWidth && mMinKeyHitLeft < mMaxKeyHitRight) {
+            final int clampedX;
+            if (touchX < mMinKeyHitLeft) {
+                clampedX = mMinKeyHitLeft;
+            } else if (touchX >= mMaxKeyHitRight) {
+                clampedX = mMaxKeyHitRight - 1;
+            } else {
+                return null;
+            }
+            return detectHitKeyAt(clampedX, touchY);
+        }
+        return null;
+    }
+
+    private Key detectHitKeyAt(final int touchX, final int touchY) {
         int minDistance = Integer.MAX_VALUE;
         Key primaryKey = null;
         for (final Key key: mKeyboard.getNearestKeys(touchX, touchY)) {

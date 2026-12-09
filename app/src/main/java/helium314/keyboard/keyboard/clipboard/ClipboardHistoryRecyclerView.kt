@@ -9,6 +9,7 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import helium314.keyboard.latin.ClipboardHistoryManager
 
 class ClipboardHistoryRecyclerView @JvmOverloads constructor(
@@ -21,8 +22,10 @@ class ClipboardHistoryRecyclerView @JvmOverloads constructor(
     private val clipboardAdapter: ClipboardAdapter? get() = adapter as? ClipboardAdapter
     val historyManager: ClipboardHistoryManager? get() = clipboardAdapter?.clipboardHistoryManager
 
-    @Suppress("unused")
-    private val touchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT) {
+    internal val swipeCallback = object : ItemTouchHelper.SimpleCallback(
+        0,
+        ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+    ) {
         override fun onMove(recyclerView: RecyclerView, viewHolder: ViewHolder, target: ViewHolder) = false
         override fun getSwipeDirs(recyclerView: RecyclerView, viewHolder: ViewHolder): Int {
             val currentAdapter = clipboardAdapter ?: return 0
@@ -33,6 +36,13 @@ class ClipboardHistoryRecyclerView @JvmOverloads constructor(
                 return 0 // block swipe for pinned items
             return super.getSwipeDirs(recyclerView, viewHolder)
         }
+        override fun getSwipeThreshold(viewHolder: ViewHolder): Float {
+            // ItemTouchHelper multiplies threshold by the RecyclerView width, not the item width.
+            // Scale by column count so multi-column cards dismiss with a normal swipe (#2903).
+            val spanCount = (layoutManager as? StaggeredGridLayoutManager)?.spanCount?.coerceAtLeast(1) ?: 1
+            return (0.35f / spanCount).coerceIn(0.15f, 0.35f)
+        }
+        override fun getSwipeEscapeVelocity(defaultValue: Float) = defaultValue * 0.6f
         override fun onSwiped(viewHolder: ViewHolder, dir: Int) {
             val currentAdapter = clipboardAdapter ?: return
             val entry = currentAdapter.getEntryAt(viewHolder.absoluteAdapterPosition) ?: return
@@ -40,7 +50,10 @@ class ClipboardHistoryRecyclerView @JvmOverloads constructor(
                 currentAdapter.refreshItems()
             }
         }
-    }).attachToRecyclerView(this)
+    }
+
+    @Suppress("unused")
+    private val touchHelper = ItemTouchHelper(swipeCallback).attachToRecyclerView(this)
 
     private val adapterDataObserver: AdapterDataObserver = object : AdapterDataObserver() {
         override fun onChanged() {

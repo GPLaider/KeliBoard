@@ -2,6 +2,8 @@
 package io.github.gplaider.keliboard.imesmoke;
 
 import static org.junit.Assert.*;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -16,6 +18,7 @@ import android.view.KeyEvent;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.*;
@@ -1133,5 +1136,60 @@ public final class ImeRegressionTest {
         key(keyboardString("spoken_description_delete")).click();
         text(" i.e.");
         step("PASS #784/#1059/#907: 8 pinned keys preserve suggestion strip width, i.e. stays lowercase, and Select Word + Delete works");
+    }
+
+    @Test public void p1FinalWaveEnterActionMultilinePasteAndIncognitoExpandKeyWork() throws Exception {
+        scenario("p1-final-wave");
+
+        // Expandable toolbar under IME_FLAG_NO_PERSONALIZED_LEARNING keeps expand key visible (#2277).
+        UiObject2 expandKey = device.wait(Until.findObject(By.res(target, "suggestions_strip_toolbar_key")), TIMEOUT);
+        assertNotNull("suggestions_strip_toolbar_key missing in EXPANDABLE incognito mode", expandKey);
+
+        // Type composing text "cat", then tap the Search action key: composition must finish BEFORE
+        // performEditorAction(IME_ACTION_SEARCH), and no newline may be inserted (#2497, #1415).
+        key("c").click();
+        key("a").click();
+        key("t").click();
+        text("cat");
+        tapCode(10);
+        SystemClock.sleep(300);
+        int[] actionState = new int[2];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            actionState[0] = EditorActivity.lastEditorAction;
+            actionState[1] = EditorActivity.lastEditorActionHadComposing ? 1 : 0;
+        });
+        assertEquals("Enter key must invoke IME_ACTION_SEARCH", EditorInfo.IME_ACTION_SEARCH, actionState[0]);
+        assertEquals("Composition must be finished before performEditorAction", 0, actionState[1]);
+        text("cat");
+
+        // Clear editor, place multiline text on clipboard, tap pinned PASTE: must delegate to
+        // android.R.id.paste and preserve line break (#2296).
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            EditorActivity.currentEditor.setText("");
+            EditorActivity.lastContextMenuAction = -1;
+            ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("multiline", "line1\nline2"));
+        });
+        SystemClock.sleep(250);
+        // Ensure the keyboard stays open if the platform dismissed it on IME_ACTION_SEARCH.
+        UiObject2 pasteBtn = device.wait(Until.findObject(By.res(target, "pinned_keys")), 1000);
+        if (pasteBtn == null) {
+            UiObject2 editorObj = device.wait(Until.findObject(By.res(FIXTURE, "smoke_editor")), TIMEOUT);
+            assertNotNull("smoke_editor missing", editorObj);
+            editorObj.click();
+            SystemClock.sleep(300);
+        }
+        toolbarKey("paste").click();
+        SystemClock.sleep(300);
+        int[] pasteAction = new int[1];
+        String[] pastedText = new String[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            pasteAction[0] = EditorActivity.lastContextMenuAction;
+            pastedText[0] = EditorActivity.currentEditor.getText().toString();
+        });
+        assertEquals("Multiline paste must delegate to android.R.id.paste", android.R.id.paste, pasteAction[0]);
+        assertEquals("Multiline paste must preserve line break", "line1\nline2", pastedText[0]);
+        evidence("41-p1-final-wave-verified");
+        step("PASS #2277/#2497/#1415/#2296: Expandable incognito indicator, finalized Search action, and multiline paste all work");
     }
 }

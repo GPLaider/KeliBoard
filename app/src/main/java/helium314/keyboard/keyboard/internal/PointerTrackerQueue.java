@@ -208,6 +208,13 @@ public final class PointerTrackerQueue {
         }
     }
 
+    public void clear() {
+        synchronized (mExpandableArrayOfActivePointers) {
+            mArraySize = 0;
+            mExpandableArrayOfActivePointers.clear();
+        }
+    }
+
     @NonNull
     @Override
     public String toString() {

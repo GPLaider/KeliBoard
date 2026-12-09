@@ -231,6 +231,8 @@ public class LatinIME extends InputMethodService implements
 
         private int mDelayInMillisecondsToUpdateSuggestions;
         private int mDelayInMillisecondsToUpdateShiftState;
+        @Nullable
+        private InputMethodSubtype mPendingSwitchLanguageSubtype;
 
         public UIHandler(@NonNull final LatinIME ownerInstance) {
             super(ownerInstance);
@@ -308,6 +310,7 @@ public class LatinIME extends InputMethodService implements
                     latinIme.deallocateMemory();
                     break;
                 case MSG_SWITCH_LANGUAGE_AUTOMATICALLY:
+                    mPendingSwitchLanguageSubtype = null;
                     latinIme.switchToSubtype((InputMethodSubtype) msg.obj);
                     break;
             }
@@ -367,6 +370,10 @@ public class LatinIME extends InputMethodService implements
             removeMessages(MSG_RESUME_SUGGESTIONS);
         }
 
+        public void cancelResetCaches() {
+            removeMessages(MSG_RESET_CACHES);
+        }
+
         public boolean hasPendingUpdateSuggestions() {
             return hasMessages(MSG_UPDATE_SUGGESTION_STRIP);
         }
@@ -399,6 +406,7 @@ public class LatinIME extends InputMethodService implements
         }
 
         public void removeAllMessages() {
+            mPendingSwitchLanguageSubtype = null;
             for (int i = 0; i <= MSG_LAST; ++i) {
                 removeMessages(i);
             }
@@ -425,7 +433,22 @@ public class LatinIME extends InputMethodService implements
         }
 
         public void postSwitchLanguage(final InputMethodSubtype subtype) {
+            removeMessages(MSG_SWITCH_LANGUAGE_AUTOMATICALLY);
+            mPendingSwitchLanguageSubtype = subtype;
             obtainMessage(MSG_SWITCH_LANGUAGE_AUTOMATICALLY, subtype).sendToTarget();
+        }
+
+        public void flushPendingSwitchLanguage() {
+            final InputMethodSubtype pending = mPendingSwitchLanguageSubtype;
+            if (pending == null) {
+                return;
+            }
+            mPendingSwitchLanguageSubtype = null;
+            removeMessages(MSG_SWITCH_LANGUAGE_AUTOMATICALLY);
+            final LatinIME latinIme = getOwnerInstance();
+            if (latinIme != null) {
+                latinIme.switchToSubtype(pending);
+            }
         }
 
         // Working variables for the following methods.
@@ -600,6 +623,13 @@ public class LatinIME extends InputMethodService implements
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             restartAfterUnlockFilter.addAction(Intent.ACTION_USER_UNLOCKED);
         registerReceiver(mRestartAfterDeviceUnlockReceiver, restartAfterUnlockFilter);
+
+        if (JniUtils.shouldRestartForUserGestureLib(this)) {
+            final int myPid = Process.myPid();
+            Log.i(TAG, "Restarting IME after unlock to load user gesture library: pid=" + myPid);
+            Process.killProcess(myPid);
+            return;
+        }
 
         final IntentFilter emojiSearchFilter = new IntentFilter();
         emojiSearchFilter.addAction(EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION);
@@ -887,6 +917,9 @@ public class LatinIME extends InputMethodService implements
         // also wouldn't be consuming gesture data.
         mGestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER;
         mRichImm.refreshSubtypeCaches();
+        // Apply any pending per-app/hint subtype switch synchronously after refreshing caches and
+        // before loadSettings()/startInput() so fast typing on popup uses the target combiner (#2004).
+        mHandler.flushPendingSwitchLanguage();
         final KeyboardSwitcher switcher = mKeyboardSwitcher;
 
         // If we are starting input in a different text field from before, we'll have to reload
@@ -988,7 +1021,7 @@ public class LatinIME extends InputMethodService implements
             needToCallLoadKeyboardLater = false;
         }
 
-        if (isDifferentTextField) {
+        if (isDifferentTextField || mainKeyboardView.getKeyboard() == null) {
             mainKeyboardView.closing();
             switcher.reloadMainKeyboard();
             if (needToCallLoadKeyboardLater) {
@@ -1006,6 +1039,9 @@ public class LatinIME extends InputMethodService implements
             // Space state must be updated before calling updateShiftState
             switcher.requestUpdatingShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         }
+        // Sync primary clip when input view opens in case background clip callbacks were missed (#2944).
+        mClipboardHistoryManager.syncPrimaryClipIfNeeded();
+
         // Set neutral suggestions and show the toolbar if the "Auto show toolbar" setting is enabled.
         if (!mHandler.hasPendingResumeSuggestions()) {
             mHandler.cancelUpdateSuggestionStrip();
@@ -1032,6 +1068,7 @@ public class LatinIME extends InputMethodService implements
     public void onWindowShown() {
         super.onWindowShown();
         if (isInputViewShown()) {
+            mClipboardHistoryManager.syncPrimaryClipIfNeeded();
             if (mInputView != null && Settings.getValues().mIsFloatingKeyboard)
                 FloatingKeyboardUtils.setFloating(mInputView);
             setNavigationBarColor();
@@ -1219,16 +1256,18 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         final int inputHeight = mInputView.getHeight();
-        if (isImeSuppressedByHardwareKeyboard() && !visibleKeyboardView.isShown()) {
-            // If there is a hardware keyboard and a visible software keyboard view has been hidden,
-            // no visual element will be shown on the screen.
-            // for some reason setting contentTopInsets and visibleTopInsets broke somewhere along the
-            // way from OpenBoard to HeliBoard (GH-702, GH-1455), but not setting anything seems to work
+        final boolean showingStrip = mKeyboardSwitcher.isShowingStripContainer();
+        if (isImeSuppressedByHardwareKeyboard() && !visibleKeyboardView.isShown() && !showingStrip) {
+            // If there is a hardware keyboard and no visual element is shown on screen, report an
+            // empty touchable region so the hidden IME window cannot block touches (#464).
+            outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION;
+            outInsets.touchableRegion.setEmpty();
             mInsetsUpdater.setInsets(outInsets);
             return;
         }
-        final int stripHeight = mKeyboardSwitcher.isShowingStripContainer() ? mKeyboardSwitcher.getStripContainer().getHeight() : 0;
-        int visibleTopY = inputHeight - visibleKeyboardView.getHeight() - stripHeight;
+        final int stripHeight = showingStrip ? mKeyboardSwitcher.getStripContainer().getHeight() : 0;
+        final int keyboardHeight = visibleKeyboardView.isShown() ? visibleKeyboardView.getHeight() : 0;
+        int visibleTopY = inputHeight - keyboardHeight - stripHeight;
         if (Settings.getValues().mIsFloatingKeyboard)
             visibleTopY = getResources().getDisplayMetrics().heightPixels;
 
@@ -1236,11 +1275,11 @@ public class LatinIME extends InputMethodService implements
             mSuggestionStripView.setMoreSuggestionsHeight(visibleTopY);
         }
 
-        // Need to set expanded touchable region only if a keyboard view is being shown.
-        if (visibleKeyboardView.isShown()) {
+        // Need to set expanded touchable region only if a keyboard view or strip is being shown.
+        if (visibleKeyboardView.isShown() || showingStrip) {
             int touchLeft = 0;
             int touchTop = mKeyboardSwitcher.isShowingPopupKeysPanel() ? 0 : visibleTopY;
-            int touchRight = visibleKeyboardView.getWidth();
+            int touchRight = visibleKeyboardView.isShown() ? visibleKeyboardView.getWidth() : mInputView.getWidth();
             int touchBottom = inputHeight + EXTENDED_TOUCHABLE_REGION_HEIGHT; // Extend touchable region below the keyboard.
             if (mSettings.getCurrent().mIsFloatingKeyboard) {
                 if (mInputView.getWidth() > 0 && mInputView.getHeight() > 0) {
@@ -1287,7 +1326,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public boolean onShowInputRequested(final int flags, final boolean configChange) {
-        if (isImeSuppressedByHardwareKeyboard()) {
+        if (isImeSuppressedByHardwareKeyboard() && mSettings.readShowToolbarOnly()) {
             return true;
         }
         return super.onShowInputRequested(flags, configChange);

@@ -212,6 +212,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
     }
 
+    public int getBatchEditNesting() {
+        return mNestLevel;
+    }
+
     /**
      * Reset the cached text and retrieve it again from the editor.
      * <p>
@@ -330,8 +334,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         // TODO: the following is exceedingly error-prone. Right now when the cursor is in the
         //  middle of the composing word mComposingText only holds the part of the composing text
         //  that is before the cursor, so this actually works, but it's terribly confusing. Fix this.
-        mExpectedSelStart += text.length() - mComposingText.length();
-        mExpectedSelEnd = mExpectedSelStart;
+        if (mExpectedSelStart != INVALID_CURSOR_POSITION) {
+            mExpectedSelStart += text.length() - mComposingText.length();
+            mExpectedSelEnd = mExpectedSelStart;
+        }
         mComposingText.setLength(0);
         if (isConnected()) {
             mTempObjectForCommitText.clear();
@@ -595,6 +601,11 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
     }
 
+    public boolean performContextMenuAction(final int id) {
+        mIC = mParent.getCurrentInputConnection();
+        return isConnected() && mIC.performContextMenuAction(id);
+    }
+
     public void performEditorAction(final int actionId) {
         mIC = mParent.getCurrentInputConnection();
         if (isConnected()) {
@@ -617,8 +628,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             switch (keyEvent.getKeyCode()) {
             case KeyEvent.KEYCODE_ENTER:
                 mCommittedTextBeforeComposingText.append("\n");
-                mExpectedSelStart += 1;
-                mExpectedSelEnd = mExpectedSelStart;
+                if (mExpectedSelStart != INVALID_CURSOR_POSITION) {
+                    mExpectedSelStart += 1;
+                    mExpectedSelEnd = mExpectedSelStart;
+                }
                 break;
             case KeyEvent.KEYCODE_DEL:
                 if (0 == mComposingText.length()) {
@@ -639,8 +652,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             case KeyEvent.KEYCODE_UNKNOWN:
                 if (null != keyEvent.getCharacters()) {
                     mCommittedTextBeforeComposingText.append(keyEvent.getCharacters());
-                    mExpectedSelStart += keyEvent.getCharacters().length();
-                    mExpectedSelEnd = mExpectedSelStart;
+                    if (mExpectedSelStart != INVALID_CURSOR_POSITION) {
+                        mExpectedSelStart += keyEvent.getCharacters().length();
+                        mExpectedSelEnd = mExpectedSelStart;
+                    }
                 }
                 break;
             default:
@@ -649,8 +664,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
                     break; // don't append text if there is no actual text
                 final String text = StringUtils.newSingleCodePointString(codePoint);
                 mCommittedTextBeforeComposingText.append(text);
-                mExpectedSelStart += text.length();
-                mExpectedSelEnd = mExpectedSelStart;
+                if (mExpectedSelStart != INVALID_CURSOR_POSITION) {
+                    mExpectedSelStart += text.length();
+                    mExpectedSelEnd = mExpectedSelStart;
+                }
                 break;
             }
         }
@@ -688,10 +705,17 @@ public final class RichInputConnection implements PrivateCommandPerformer {
     // return whether the text was (probably) set correctly
     // unfortunately this is necessary in some cases
     public boolean setComposingText(final CharSequence text, final int newCursorPosition) {
+        return setComposingText(text, newCursorPosition, false);
+    }
+
+    public boolean setComposingText(final CharSequence text, final int newCursorPosition,
+            final boolean skipSanityCheck) {
         if (DEBUG_BATCH_NESTING) checkBatchEdit();
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
-        mExpectedSelStart += text.length() - mComposingText.length();
-        mExpectedSelEnd = mExpectedSelStart;
+        if (mExpectedSelStart != INVALID_CURSOR_POSITION) {
+            mExpectedSelStart += text.length() - mComposingText.length();
+            mExpectedSelEnd = mExpectedSelStart;
+        }
         mComposingText.setLength(0);
         mComposingText.append(text);
         // TODO: support values of newCursorPosition != 1. At this time, this is never called with
@@ -700,7 +724,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             if (DebugFlags.DEBUG_ENABLED)
                 Log.d(TAG, "setting composing text of length "+text.length()); // don't log actual text
             mIC.setComposingText(text, newCursorPosition);
-            if (!Settings.getValues().mInputAttributes.mShouldShowSuggestions && text.length() > 0) {
+            if (!skipSanityCheck && !Settings.getValues().mInputAttributes.mShouldShowSuggestions && text.length() > 0) {
                 // We have a field that disables suggestions, but still committed text is set.
                 // This might lead to weird bugs (e.g. https://github.com/HeliBorg/HeliBoard/issues/225), so better do
                 // a sanity check whether the wanted text has been set.
@@ -708,6 +732,9 @@ public final class RichInputConnection implements PrivateCommandPerformer {
                 final CharSequence lastChar = mIC.getTextBeforeCursor(1, 0);
                 if (lastChar == null || lastChar.length() == 0 || text.charAt(text.length() - 1) != lastChar.charAt(0)) {
                     Log.w(TAG, "did set " + text + ", but got " + mIC.getTextBeforeCursor(text.length(), 0) + " as last character");
+                    mComposingText.setLength(0);
+                    mIC.finishComposingText();
+                    reloadTextCache();
                     return false;
                 }
             }
@@ -849,8 +876,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         // text should never be null, but just in case, it's better to insert nothing than to crash
         if (null == text) text = "";
         mCommittedTextBeforeComposingText.append(text);
-        mExpectedSelStart += text.length() - mComposingText.length();
-        mExpectedSelEnd = mExpectedSelStart;
+        if (mExpectedSelStart != INVALID_CURSOR_POSITION) {
+            mExpectedSelStart += text.length() - mComposingText.length();
+            mExpectedSelEnd = mExpectedSelStart;
+        }
         mComposingText.setLength(0);
         if (isConnected()) {
             mIC.commitCompletion(completionInfo);
@@ -1024,6 +1053,16 @@ public final class RichInputConnection implements PrivateCommandPerformer {
      */
     public boolean isBelatedExpectedUpdate(final int oldSelStart, final int newSelStart,
             final int oldSelEnd, final int newSelEnd, final int composingSpanStart, final int composingSpanEnd) {
+        // If input started before the editor reported an initial cursor position (e.g. fast typing
+        // on popup, #2004), recover expected selection when our active composing span is confirmed.
+        if (mExpectedSelStart == INVALID_CURSOR_POSITION && mExpectedSelEnd == INVALID_CURSOR_POSITION
+                && newSelStart == newSelEnd && mComposingText.length() > 0
+                && composingSpanStart >= 0 && composingSpanEnd == newSelStart
+                && composingSpanEnd - composingSpanStart == mComposingText.length()) {
+            mExpectedSelStart = newSelStart;
+            mExpectedSelEnd = newSelEnd;
+            return true;
+        }
         // This update is "belated" if we are expecting it. That is, mExpectedSelStart and
         // mExpectedSelEnd match the new values that the TextView is updating TO.
         if (mExpectedSelStart == newSelStart && mExpectedSelEnd == newSelEnd) {
@@ -1044,6 +1083,18 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         // is an explicit edit even when the editor reports a stale old selection.
         if (newSelStart == newSelEnd && composingSpanStart >= 0
                 && newSelStart >= composingSpanStart && newSelStart < composingSpanEnd) return false;
+        // If the editor dropped the composing span past the start of our composing word, it
+        // invalidated our composition (e.g. WebView/editor reset, #2948, #662).
+        if (mComposingText.length() > 0
+                && (composingSpanStart < 0 || composingSpanEnd <= composingSpanStart)
+                && newSelStart > mExpectedSelStart - mComposingText.length()) {
+            return false;
+        }
+        // A non-progressing selection report (old == new != expected) means the editor rejected or
+        // reset the selection rather than lagging behind our edits (#2948).
+        if (oldSelStart == newSelStart && oldSelEnd == newSelEnd) {
+            return false;
+        }
         // If neither of the above two cases hold, then the system may be having trouble keeping up
         // with updates. If 1) the selection is a cursor, 2) newSelStart is between oldSelStart
         // and mExpectedSelStart, and 3) newSelEnd is between oldSelEnd and mExpectedSelEnd, then

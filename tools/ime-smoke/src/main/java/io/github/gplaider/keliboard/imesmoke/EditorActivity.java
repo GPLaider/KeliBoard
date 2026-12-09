@@ -18,6 +18,9 @@ import java.util.ArrayList;
 public final class EditorActivity extends Activity {
     public static EditText currentEditor;
     public static int backgroundClicks = 0;
+    public static int lastEditorAction = -1;
+    public static boolean lastEditorActionHadComposing = false;
+    public static int lastContextMenuAction = -1;
     public static final ArrayList<KeyEvent> keyDownEvents = new ArrayList<>();
     public static final ArrayList<String> connectionEvents = new ArrayList<>();
 
@@ -78,6 +81,19 @@ public final class EditorActivity extends Activity {
                         recordConnection(owner, "deleteSurroundingText(" + before + "," + after + ")");
                         return super.deleteSurroundingText(before, after);
                     }
+                    @Override public boolean performEditorAction(int actionCode) {
+                        lastEditorAction = actionCode;
+                        lastEditorActionHadComposing = BaseInputConnection.getComposingSpanStart(owner.getText()) >= 0
+                                && BaseInputConnection.getComposingSpanEnd(owner.getText())
+                                        > BaseInputConnection.getComposingSpanStart(owner.getText());
+                        recordConnection(owner, "performEditorAction(" + actionCode + ")");
+                        return super.performEditorAction(actionCode);
+                    }
+                    @Override public boolean performContextMenuAction(int id) {
+                        lastContextMenuAction = id;
+                        recordConnection(owner, "performContextMenuAction(" + id + ")");
+                        return super.performContextMenuAction(id);
+                    }
                 };
             }
             @Override public boolean onKeyDown(int code, KeyEvent event) {
@@ -94,6 +110,9 @@ public final class EditorActivity extends Activity {
             }
         };
         currentEditor = editor;
+        lastEditorAction = -1;
+        lastEditorActionHadComposing = false;
+        lastContextMenuAction = -1;
         keyDownEvents.clear();
         connectionEvents.clear();
         editor.setId(R.id.smoke_editor);
@@ -121,7 +140,13 @@ public final class EditorActivity extends Activity {
                     | learningFlag | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         }
         String selectionFixture = getIntent().getStringExtra("selectionFixture");
-        if ("recapitalize-backward".equals(selectionFixture) || "recapitalize-forward".equals(selectionFixture)) {
+        if ("p1-final-wave".equals(selectionFixture)) {
+            editor.setSingleLine(false);
+            editor.setMinLines(2);
+            editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+            editor.setImeOptions(EditorInfo.IME_ACTION_SEARCH | learningFlag | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            editor.setOnEditorActionListener((v, actionId, event) -> true);
+        } else if ("recapitalize-backward".equals(selectionFixture) || "recapitalize-forward".equals(selectionFixture)) {
             editor.setText("pre hello world post");
         } else if ("recapitalize-backward-unicode".equals(selectionFixture)) {
             editor.setText("pre stra\u00dfe post");

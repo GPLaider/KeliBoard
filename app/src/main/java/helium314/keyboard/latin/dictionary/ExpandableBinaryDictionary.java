@@ -90,7 +90,7 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
     private final AtomicBoolean mIsReloading;
 
     /** Indicates whether the current dictionary needs to be recreated. */
-    private boolean mNeedsToRecreate;
+    private final AtomicBoolean mNeedsToRecreate;
 
     private final ReentrantReadWriteLock mLock;
 
@@ -135,7 +135,7 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
         mDictFile = getDictFile(context, dictName, dictFile);
         mBinaryDictionary = null;
         mIsReloading = new AtomicBoolean();
-        mNeedsToRecreate = false;
+        mNeedsToRecreate = new AtomicBoolean(false);
         mLock = new ReentrantReadWriteLock();
     }
 
@@ -493,15 +493,15 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
      *
      */
     protected void setNeedsToRecreate() {
-        mNeedsToRecreate = true;
+        mNeedsToRecreate.set(true);
     }
 
     void clearNeedsToRecreate() {
-        mNeedsToRecreate = false;
+        mNeedsToRecreate.set(false);
     }
 
     boolean isNeededToRecreate() {
-        return mNeedsToRecreate;
+        return mNeedsToRecreate.get();
     }
 
     /**
@@ -519,7 +519,7 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
      * Returns whether a dictionary reload is required.
      */
     private boolean isReloadRequired() {
-        return mBinaryDictionary == null || mNeedsToRecreate;
+        return mBinaryDictionary == null || mNeedsToRecreate.get();
     }
 
     /**
@@ -533,7 +533,10 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
         final File dictFile = mDictFile;
         asyncExecuteTaskWithWriteLock(() -> {
             try {
-                if (!dictFile.exists() || isNeededToRecreate()) {
+                // Consume the dirty flag BEFORE rebuilding so any update arriving mid-rebuild
+                // is never lost (#427).
+                final boolean needsRecreate = mNeedsToRecreate.getAndSet(false);
+                if (!dictFile.exists() || needsRecreate) {
                     // If the dictionary file does not exist or contents have been updated,
                     // generate a new one.
                     createNewDictionaryLocked();
@@ -550,9 +553,11 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
                         createNewDictionaryLocked();
                     }
                 }
-                clearNeedsToRecreate();
             } finally {
                 isReloading.set(false);
+                if (mNeedsToRecreate.get()) {
+                    asyncReloadDictionary();
+                }
             }
         });
     }

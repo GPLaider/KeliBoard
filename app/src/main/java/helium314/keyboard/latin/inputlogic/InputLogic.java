@@ -395,7 +395,14 @@ public final class InputLogic {
     public boolean onUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart,
              int newSelEnd, int composingSpanStart, int composingSpanEnd, SettingsValues settingsValues) {
         boolean expectCursorMove = mightBeExpectedCursorMove(); // reset the timer
+        final boolean hasEditorComposingSpan = composingSpanStart >= 0 && composingSpanEnd > composingSpanStart;
         if (mConnection.isBelatedExpectedUpdate(oldSelStart, newSelStart, oldSelEnd, newSelEnd, composingSpanStart, composingSpanEnd)) {
+            if (!mWordComposer.isComposingWord() && hasEditorComposingSpan
+                    && mConnection.getExpectedSelectionStart() == newSelStart
+                    && mConnection.getExpectedSelectionEnd() == newSelEnd) {
+                // Editor still holds a stale composing underline after we already stopped composing (#1823).
+                mConnection.finishComposingText();
+            }
             // return whether we expect a user-initiated explicit cursor move (i.e. not as result of other input, but e.g. space swipe)
             // note that arrow keys are not considered, because for them isBelatedExpectedUpdate returns false
             return expectCursorMove;
@@ -450,7 +457,7 @@ public final class InputLogic {
             // we'd have the suggestion strip noticeably janky. To avoid that, we don't clear
             // it here, which means we'll keep outdated suggestions for a split second but the
             // visual result is better.
-            resetEntireInputState(newSelStart, newSelEnd, false /* clearSuggestionStrip */);
+            resetEntireInputState(newSelStart, newSelEnd, false /* clearSuggestionStrip */, hasEditorComposingSpan);
             // If the user is in the middle of correcting a word, we should learn it before moving
             // the cursor away.
             if (!TextUtils.isEmpty(mWordBeingCorrectedByCursor)) {
@@ -500,6 +507,11 @@ public final class InputLogic {
         if (event.getKeyCode() != KeyCode.SHIFT) mShiftClearedAutospace = false;
         mWordBeingCorrectedByCursor = null;
         mJustRevertedACommit = false;
+        if (!event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE) {
+            // Cancel delayed startup/cursor tasks so they cannot wipe active typing on popup (#2004).
+            handler.cancelResumeSuggestions();
+            handler.cancelResetCaches();
+        }
 
         final long eventTime = SystemClock.uptimeMillis();
 
@@ -712,12 +724,13 @@ public final class InputLogic {
         // Put a blue underline to a word in TextView which will be auto-corrected.
         if (mIsAutoCorrectionIndicatorOn != newAutoCorrectionIndicator && mWordComposer.isComposingWord()) {
             mIsAutoCorrectionIndicatorOn = newAutoCorrectionIndicator;
-            final CharSequence textWithUnderline = getTextWithUnderline(mWordComposer.getTypedWord());
-            // TODO: when called from an updateSuggestionStrip() call that results from a posted
-            // message, this is called outside any batch edit. Potentially, this may result in some
-            // janky flickering of the screen, although the display speed makes it unlikely in
-            // the practice.
-            setComposingTextInternal(textWithUnderline, 1);
+            final String typedWord = mWordComposer.getTypedWord();
+            if (mConnection.getComposingTextLength() == typedWord.length()) {
+                final CharSequence textWithUnderline = getTextWithUnderline(typedWord);
+                mConnection.beginBatchEdit();
+                setComposingTextInternal(textWithUnderline, 1);
+                mConnection.endBatchEdit();
+            }
         }
     }
 
@@ -1158,6 +1171,40 @@ public final class InputLogic {
             resetEntireInputState(mConnection.getExpectedSelectionStart(), mConnection.getExpectedSelectionEnd(), true);
             isComposingWord = false;
         }
+        // Compose numeric-only prefixes when a personal dictionary entry/shortcut starts with
+        // those digits (#1638), keeping standalone numbers uncomposed when no such entry exists.
+        if (!isComposingWord && Character.isDigit(codePoint)
+                && (settingsValues.mInputAttributes.mInputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+                && settingsValues.needsToLookupSuggestions()
+                && TextUtils.isEmpty(mWordComposer.getCombiningSpec())) {
+            final CharSequence text = mConnection.textBeforeCursorUntilLastWhitespaceOrDoubleSlash();
+            int firstDigit = text.length();
+            while (firstDigit > 0) {
+                final int previousCodePoint = Character.codePointBefore(text, firstDigit);
+                if (!Character.isDigit(previousCodePoint)) break;
+                firstDigit -= Character.charCount(previousCodePoint);
+            }
+            if (firstDigit == 0
+                    || settingsValues.isWordSeparator(Character.codePointBefore(text, firstDigit))) {
+                final CharSequence existingDigits = text.subSequence(firstDigit, text.length());
+                final String candidate = existingDigits.toString() + StringUtils.newSingleCodePointString(codePoint);
+                if (mDictionaryFacilitator.hasPersonalDictionaryDigitPrefix(candidate)) {
+                    if (existingDigits.length() > 0) {
+                        final int cursor = mConnection.getExpectedSelectionStart();
+                        if (existingDigits.length() <= cursor) {
+                            final int[] digitCodePoints = StringUtils.toCodePointArray(existingDigits.toString());
+                            mWordComposer.setComposingWord(digitCodePoints,
+                                    mLatinIME.getCoordinatesForCurrentKeyboard(digitCodePoints), false);
+                            mConnection.setComposingRegion(cursor - existingDigits.length(), cursor);
+                            isComposingWord = true;
+                        }
+                    } else {
+                        resetComposingState(false /* alsoResetLastComposedWord */);
+                        isComposingWord = true;
+                    }
+                }
+            }
+        }
         // Pull a leading digit run into composition once a word character follows. This lets
         // number-prefixed shortcuts match without composing standalone numbers.
         if (!isComposingWord && settingsValues.isWordCodePoint(codePoint)
@@ -1261,8 +1308,7 @@ public final class InputLogic {
         final int codePoint = event.getCodePoint();
         final SettingsValues settingsValues = inputTransaction.getSettingsValues();
         final boolean wasComposingWord = mWordComposer.isComposingWord();
-        final boolean wasTypingWord = wasComposingWord
-                || settingsValues.isWordCodePoint(mConnection.getCodePointBeforeCursor());
+        final boolean wasComposingNonDigits = wasComposingWord && !isAllDigits(mWordComposer.getTypedWord());
 
         if (mWordComposer.isCursorFrontOrMiddleOfComposingWord()) {
             // If we are in the middle of a recorrection, we need to commit the recorrection
@@ -1284,6 +1330,8 @@ public final class InputLogic {
                 commitTyped(settingsValues, StringUtils.newSingleCodePointString(codePoint));
             }
         }
+        final boolean wasTypingWord = wasComposingNonDigits
+                || settingsValues.isWordCodePoint(mConnection.getCodePointBeforeCursor());
 
         final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
 
@@ -1358,7 +1406,12 @@ public final class InputLogic {
 
             enterInlineEmojiSearchIfNeeded(codePoint, settingsValues);
 
-            mConnection.commitCodePoint(codePoint);
+            if (codePoint == Constants.CODE_ENTER && settingsValues.mInputAttributes.isTypeNull()) {
+                // Terminal / TYPE_NULL editors expect a hardware Enter key event rather than commitText("\n") (#1415).
+                sendDownUpKeyEvent(KeyEvent.KEYCODE_ENTER);
+            } else {
+                mConnection.commitCodePoint(codePoint);
+            }
 
             if (isInlineEmojiSearchAction()) {
                 inputTransaction.setRequiresUpdateSuggestions();
@@ -1370,6 +1423,20 @@ public final class InputLogic {
         }
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+    }
+
+    private static boolean isAllDigits(final String text) {
+        if (TextUtils.isEmpty(text)) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); ) {
+            final int cp = text.codePointAt(i);
+            if (!Character.isDigit(cp)) {
+                return false;
+            }
+            i += Character.charCount(cp);
+        }
+        return true;
     }
 
     private boolean isContinuingDottedAbbreviation(final int separatorCodePoint) {
@@ -1956,6 +2023,13 @@ public final class InputLogic {
     public void restartSuggestionsOnWordTouchedByCursor(final SettingsValues settingsValues,
             // TODO: remove this argument, put it into settingsValues
             final String currentKeyboardScript) {
+        if (mWordComposer.isComposingWord()
+                && (!TextUtils.isEmpty(mWordComposer.getCombiningSpec())
+                        || !mWordComposer.isCursorFrontOrMiddleOfComposingWord())) {
+            // Do not disturb an active word or stateful combiner composition from a delayed
+            // resume-suggestions callback (#2004).
+            return;
+        }
         // HACK: We may want to special-case some apps that exhibit bad behavior in case of
         // recorrection. This is a temporary, stopgap measure that will be removed later.
         // TODO: remove this.
@@ -2000,7 +2074,10 @@ public final class InputLogic {
         }
         // If for some strange reason (editor bug or so) we measure the text before the cursor as
         // longer than what the entire text is supposed to be, the safe thing to do is bail out.
-        if (range.mHasUrlSpans) return;
+        if (range.mHasUrlSpans) {
+            mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+            return;
+        }
         // If there are links, we don't resume suggestions. Making
         // edits to a linkified text through batch commands would ruin the URL spans, and unless
         // we take very complicated steps to preserve the whole link, we can't do things right so
@@ -2270,7 +2347,22 @@ public final class InputLogic {
      * @param actionId the action to perform
      */
     private void performEditorAction(final int actionId) {
-        mConnection.performEditorAction(actionId);
+        if (mWordComposer.isComposingWord()) {
+            // Commit/finalize active composition before invoking the editor action so browsers and
+            // web fields see finalized text instead of cancelling or inserting a newline (#2497, #1415).
+            finishInput();
+        }
+        final int batchNesting = mConnection.getBatchEditNesting();
+        for (int i = 0; i < batchNesting; i++) {
+            mConnection.endBatchEdit();
+        }
+        try {
+            mConnection.performEditorAction(actionId);
+        } finally {
+            for (int i = 0; i < batchNesting; i++) {
+                mConnection.beginBatchEdit();
+            }
+        }
     }
 
     /**
@@ -2323,8 +2415,13 @@ public final class InputLogic {
     // TODO: how is this different from startInput ?!
     private void resetEntireInputState(final int newSelStart, final int newSelEnd,
             final boolean clearSuggestionStrip) {
+        resetEntireInputState(newSelStart, newSelEnd, clearSuggestionStrip, false);
+    }
+
+    private void resetEntireInputState(final int newSelStart, final int newSelEnd,
+            final boolean clearSuggestionStrip, final boolean forceFinishComposition) {
         mShiftClearedAutospace = false;
-        final boolean shouldFinishComposition = mWordComposer.isComposingWord();
+        final boolean shouldFinishComposition = mWordComposer.isComposingWord() || forceFinishComposition;
         resetComposingState(true /* alsoResetLastComposedWord */);
         if (clearSuggestionStrip) {
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
@@ -2687,6 +2784,10 @@ public final class InputLogic {
      */
     public boolean retryResetCachesAndReturnSuccess(final boolean tryResumeSuggestions,
             final int remainingTries, final LatinIME.UIHandler handler) {
+        if (mWordComposer.isComposingWord()) {
+            // User already started typing; do not wipe active composition caches (#2004).
+            return false;
+        }
         final boolean shouldFinishComposition = mConnection.hasSelection()
                 || !mConnection.isCursorPositionKnown();
         if (!mConnection.resetCachesUponCursorMoveAndReturnSuccess(
@@ -2788,7 +2889,8 @@ public final class InputLogic {
             spannable.setSpan(backgroundColorSpan, 0, spanLength, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE | Spanned.SPAN_COMPOSING);
             composingTextToBeSet = spannable;
         }
-        if (!mConnection.setComposingText(composingTextToBeSet, newCursorPosition))
+        final boolean skipSanityCheck = !TextUtils.isEmpty(mWordComposer.getCombiningSpec());
+        if (!mConnection.setComposingText(composingTextToBeSet, newCursorPosition, skipSanityCheck))
             // inconsistency in set and found composing text, better cancel composing (should be restarted automatically)
             mWordComposer.reset();
     }
@@ -2840,6 +2942,13 @@ public final class InputLogic {
             if (mWordComposer.isComposingWord()) {
                 mConnection.finishComposingText();
                 resetComposingState(true);
+            }
+            // In rich web/contenteditable fields, commitText() can drop newlines (#2296).
+            // Delegate multiline paste to the editor's native paste action when available.
+            if (primaryClip.indexOf('\n') >= 0
+                    && !Settings.getValues().mInputAttributes.isTypeNull()
+                    && mConnection.performContextMenuAction(android.R.id.paste)) {
+                return;
             }
             mConnection.commitText(primaryClip, 1);
         } else if (AppWorkarounds.INSTANCE.doesntCareAboutKeycodePaste(packageName)

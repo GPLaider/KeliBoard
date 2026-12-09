@@ -8,9 +8,13 @@ package helium314.keyboard.latin.utils;
 
 import android.annotation.SuppressLint;
 import android.app.Application;
+import android.content.Context;
 import android.os.Build;
 import android.text.TextUtils;
 
+import androidx.annotation.NonNull;
+
+import helium314.keyboard.compat.IsLockedCompatKt;
 import helium314.keyboard.latin.App;
 import helium314.keyboard.latin.BuildConfig;
 import helium314.keyboard.latin.common.FileUtils;
@@ -64,22 +68,20 @@ public final class JniUtils {
         } catch (Exception e) {
             userSuppliedLibrary = null;
         }
-        if (!BuildConfig.BUILD_TYPE.equals("nouserlib") && userSuppliedLibrary != null) {
+        final boolean userLocked = app != null && IsLockedCompatKt.isUserLocked(app);
+        if (!BuildConfig.BUILD_TYPE.equals("nouserlib") && userSuppliedLibrary != null && !userLocked) {
             if (!FileUtils.isElfFile(userSuppliedLibrary)) {
                 //noinspection ResultOfMethodCallIgnored
                 userSuppliedLibrary.delete();
                 userSuppliedLibrary = null;
             }
         }
-        if (!BuildConfig.BUILD_TYPE.equals("nouserlib") && userSuppliedLibrary != null) {
-            String wantedChecksum = expectedDefaultChecksum();
+        if (!BuildConfig.BUILD_TYPE.equals("nouserlib") && userSuppliedLibrary != null && app != null && !userLocked) {
             try {
-                if (app != null) {
-                    // we want the default preferences, because storing the checksum in device protected storage is discouraged
-                    // see https://developer.android.com/reference/android/content/Context#createDeviceProtectedStorageContext()
-                    // if device is locked, this will throw an IllegalStateException
-                    wantedChecksum = KtxKt.protectedPrefs(app).getString(Settings.PREF_LIBRARY_CHECKSUM, expectedDefaultChecksum());
-                }
+                // we want the default preferences, because storing the checksum in device protected storage is discouraged
+                // see https://developer.android.com/reference/android/content/Context#createDeviceProtectedStorageContext()
+                final String wantedChecksum = KtxKt.protectedPrefs(app)
+                        .getString(Settings.PREF_LIBRARY_CHECKSUM, expectedDefaultChecksum());
                 final String checksum = ChecksumCalculator.INSTANCE.checksum(userSuppliedLibrary);
                 if (TextUtils.equals(wantedChecksum, checksum)) {
                     // try loading the library
@@ -87,7 +89,6 @@ public final class JniUtils {
                     sHaveGestureLib = true; // this is an assumption, any way to actually check?
                 } else {
                     // delete if checksum doesn't match
-                    // this is bad if we can't get the application and the user has a different library than expected...
                     //noinspection ResultOfMethodCallIgnored
                     userSuppliedLibrary.delete();
                     sHaveGestureLib = false;
@@ -124,5 +125,41 @@ public final class JniUtils {
 
     public static void loadNativeLibrary() {
         // Ensures the static initializer is called
+    }
+
+    /**
+     * Returns true if the process started while credential-encrypted storage was locked (so it
+     * loaded the built-in library), the user is now unlocked, and a valid user-supplied gesture
+     * library is present and ready to load on process restart (#2828).
+     */
+    public static boolean shouldRestartForUserGestureLib(@NonNull final Context context) {
+        return shouldRestartForUserGestureLib(context, sHaveGestureLib);
+    }
+
+    static boolean shouldRestartForUserGestureLib(@NonNull final Context context,
+            final boolean haveGestureLib) {
+        if (haveGestureLib || BuildConfig.BUILD_TYPE.equals("nouserlib")) {
+            return false;
+        }
+        if (IsLockedCompatKt.isUserLocked(context)) {
+            return false;
+        }
+        final File filesDir = context.getFilesDir();
+        if (filesDir == null) {
+            return false;
+        }
+        final File userSuppliedLibrary = new File(filesDir, JNI_LIB_IMPORT_FILE_NAME);
+        if (!userSuppliedLibrary.isFile() || !FileUtils.isElfFile(userSuppliedLibrary)) {
+            return false;
+        }
+        try {
+            final String wantedChecksum = KtxKt.protectedPrefs(context)
+                    .getString(Settings.PREF_LIBRARY_CHECKSUM, expectedDefaultChecksum());
+            final String checksum = ChecksumCalculator.INSTANCE.checksum(userSuppliedLibrary);
+            return TextUtils.equals(wantedChecksum, checksum);
+        } catch (Throwable t) {
+            Log.w(TAG, "Could not inspect user-supplied library", t);
+            return false;
+        }
     }
 }

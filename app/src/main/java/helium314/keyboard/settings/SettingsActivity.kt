@@ -184,7 +184,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     }
 
     fun setForceTheme(theme: String?, night: Boolean?) {
-        if (paused) return
+        if (paused && theme != null) return
         if (forceTheme == theme && forceNight == night)
             return
         forceTheme = theme
@@ -233,6 +233,19 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
 
         var forceNight: Boolean? = null
         var forceTheme: String? = null
+
+        fun renameForceTheme(from: String, to: String) {
+            if (forceTheme == from) {
+                forceTheme = to
+            }
+        }
+
+        fun clearForceThemeIfMatching(theme: String) {
+            if (forceTheme == theme) {
+                forceTheme = null
+                forceNight = null
+            }
+        }
     }
 
     override fun onSharedPreferenceChanged(prefereces: SharedPreferences?, key: String?) {

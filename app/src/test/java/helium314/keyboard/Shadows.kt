@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.inputmethodservice.InputMethodService
 import android.os.Bundle
@@ -24,6 +25,7 @@ import com.android.inputmethod.latin.utils.BinaryDictionaryUtils
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.DictionaryFacilitatorImpl
 import helium314.keyboard.latin.common.StringUtils
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowInputMethodManager
@@ -140,6 +142,9 @@ class ShadowInputMethodService : ShadowService() {
         var lastContextMenuAction: Int? = null
         var contextMenuActionResult = true
         var contextMenuCopiedText: String? = null
+        var lastEditorAction: Int? = null
+        var lastEditorActionBatchEditDepth = -1
+        var lastEditorActionHadComposingSpan = false
         var currentInputType = InputType.TYPE_CLASS_TEXT
         var currentImeOptions = 0
         var currentPrivateImeOptions: String? = null
@@ -169,6 +174,9 @@ class ShadowInputMethodService : ShadowService() {
             lastContextMenuAction = null
             contextMenuActionResult = true
             contextMenuCopiedText = null
+            lastEditorAction = null
+            lastEditorActionBatchEditDepth = -1
+            lastEditorActionHadComposingSpan = false
             currentInputType = InputType.TYPE_CLASS_TEXT
             currentImeOptions = 0
             currentPrivateImeOptions = null
@@ -346,7 +354,12 @@ class ShadowInputMethodService : ShadowService() {
         override fun getCursorCapsMode(p0: Int): Int = TODO("Not yet implemented")
         override fun deleteSurroundingTextInCodePoints(p0: Int, p1: Int): Boolean = TODO("Not yet implemented")
         override fun commitCompletion(p0: CompletionInfo?): Boolean = TODO("Not yet implemented")
-        override fun performEditorAction(p0: Int): Boolean = TODO("Not yet implemented")
+        override fun performEditorAction(p0: Int): Boolean {
+            lastEditorAction = p0
+            lastEditorActionBatchEditDepth = batchEdit
+            lastEditorActionHadComposingSpan = composingStart >= 0 && composingEnd > composingStart
+            return true
+        }
         override fun performContextMenuAction(p0: Int): Boolean {
             lastContextMenuAction = p0
             if (!contextMenuActionResult) return false
@@ -354,6 +367,21 @@ class ShadowInputMethodService : ShadowService() {
             if (p0 == android.R.id.selectAll) {
                 selectionStart = 0
                 selectionEnd = text.length
+            }
+            if (p0 == android.R.id.paste) {
+                val app = RuntimeEnvironment.getApplication()
+                val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val item = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+                val pasted = (item?.text ?: item?.coerceToText(app))?.toString()
+                if (pasted != null) {
+                    val start = minOf(selectionStart, selectionEnd)
+                    val end = maxOf(selectionStart, selectionEnd)
+                    text = text.substring(0, start) + pasted + text.substring(end)
+                    selectionStart = start + pasted.length
+                    selectionEnd = selectionStart
+                    composingStart = -1
+                    composingEnd = -1
+                }
             }
             return true
         }

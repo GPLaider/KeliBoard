@@ -63,6 +63,8 @@ class ClipboardHistoryManager(
     private var clipboardDao: ClipboardDao? = null
     private var clearHistoryDialog: AlertDialog? = null
     private var tempPrimaryClip = false
+    private var lastSyncedRawTimestamp = -1L
+    private var suppressedClipText: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refreshScreenshotSuggestion = Runnable {
         if (latinIME.isInputViewShown) latinIME.setNeutralSuggestionStrip()
@@ -96,8 +98,19 @@ class ClipboardHistoryManager(
         mainHandler.removeCallbacks(refreshScreenshotSuggestion)
     }
 
+    private fun isCrossProfileClient(): Boolean {
+        val clientUid = latinIME.currentInputBinding?.uid ?: return false
+        return isCrossProfileClient(clientUid, Process.myUid())
+    }
+
+    private fun ensureClipboardDao(): ClipboardDao? =
+        clipboardDao ?: ClipboardDao.getInstance(latinIME).also { clipboardDao = it }
+
+    private fun getRawClipTimestamp(description: ClipDescription?): Long =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && description != null) description.timestamp else 0L
+
     fun getPrimaryClipIfText(): String? {
-        if (tempPrimaryClip) return null
+        if (tempPrimaryClip || isCrossProfileClient()) return null
         val clipData = clipboardManager.primaryClip ?: return null
         if (clipData.itemCount == 0) return null
         val item = clipData.getItemAt(0) ?: return null
@@ -111,38 +124,84 @@ class ClipboardHistoryManager(
     fun onInputViewHidden() {
         clearHistoryDialog?.dismiss()
         clearHistoryDialog = null
+        clipboardSuggestionView = null
         setScreenshotObserverEnabled(false)
     }
 
     override fun onPrimaryClipChanged() {
-        if (tempPrimaryClip) return
+        if (tempPrimaryClip || isCrossProfileClient()) return
+        suppressedClipText = null
         // Storing clipboard history and showing the current clipboard suggestion are separate settings.
         if (latinIME.mSettings.current.mClipboardHistoryEnabled)
             fetchPrimaryClip()
         dontShowCurrentSuggestion = false
-        if (latinIME.isInputViewShown) latinIME.setNeutralSuggestionStrip()
+        if (latinIME.isInputViewShown) {
+            latinIME.setNeutralSuggestionStrip()
+        } else {
+            clipboardSuggestionView = null
+        }
+    }
+
+    /**
+     * Reconcile primary clip on IME foreground/clipboard open in case Android skipped
+     * OnPrimaryClipChangedListener while the IME was unfocused (#2944), while avoiding
+     * redundant Binder payload fetches when ClipDescription timestamp is unchanged (#2697).
+     */
+    fun syncPrimaryClipIfNeeded() {
+        if (!::clipboardManager.isInitialized || tempPrimaryClip || isCrossProfileClient()) return
+        val settings = latinIME.mSettings.current ?: return
+        if (!settings.mClipboardHistoryEnabled || settings.mIsLocked) return
+        val description = clipboardManager.primaryClipDescription ?: return
+        val rawTimestamp = getRawClipTimestamp(description)
+        if (rawTimestamp > 0L) {
+            if (rawTimestamp == lastSyncedRawTimestamp) return
+            if (fetchPrimaryClip()) {
+                dontShowCurrentSuggestion = false
+            }
+            return
+        }
+        // Fallback for clips without a platform timestamp (API < 26 or synthetic test clips).
+        if (!description.hasMimeType("text/*")) return
+        val clipData = clipboardManager.primaryClip ?: return
+        if (clipData.itemCount == 0) return
+        val clipItem = clipData.getItemAt(0) ?: return
+        val content = (clipItem.text ?: clipItem.coerceToText(latinIME))?.toString()
+        if (content.isNullOrEmpty() || content == suppressedClipText) return
+        val dao = ensureClipboardDao() ?: return
+        val latest = dao.getAll().firstOrNull { !it.isPinned }
+        if (latest?.text == content && latest.filename == null) return
+        dao.addClip(ClipboardManagerCompat.getClipTimestamp(clipData), false, content)
+        dontShowCurrentSuggestion = false
     }
 
     // todo for later
     //  setting whether to store sensitive clip data?
     //  care about other clip items than first?
-    private fun fetchPrimaryClip() {
-        if (tempPrimaryClip) return // avoid updating history
-        val clientUid = latinIME.currentInputBinding?.uid
-        if (clientUid != null && isCrossProfileClient(clientUid, Process.myUid())) return
-        val clipData = clipboardManager.primaryClip ?: return
-        if (clipData.itemCount == 0) return
-        val clipItem = clipData.getItemAt(0) ?: return
-        val description = clipData.description ?: return
+    private fun fetchPrimaryClip(): Boolean {
+        if (tempPrimaryClip || isCrossProfileClient()) return false // avoid updating history
+        val clipData = clipboardManager.primaryClip ?: return false
+        if (clipData.itemCount == 0) return false
+        val clipItem = clipData.getItemAt(0) ?: return false
+        val description = clipData.description ?: return false
+        val rawTimestamp = getRawClipTimestamp(description)
+        if (rawTimestamp > 0L) lastSyncedRawTimestamp = rawTimestamp
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
+        val dao = ensureClipboardDao()
 
-        if (description.hasMimeType("text/*")) {
-            val content = clipItem.coerceToText(latinIME)
-            if (TextUtils.isEmpty(content)) return
-            clipboardDao?.addClip(timeStamp, false, content.toString())
+        val textContent = clipItem.text ?: if (description.hasMimeType("text/*"))
+            clipItem.coerceToText(latinIME) else null
+        if (!TextUtils.isEmpty(textContent)) {
+            val text = textContent.toString()
+            if (text == suppressedClipText && rawTimestamp == 0L) return false
+            suppressedClipText = null
+            dao?.addClip(timeStamp, false, text)
+            return true
         } else if (maySaveFromUri(clipItem.uri, latinIME)) {
-            clipboardDao?.addClipUri(timeStamp, false, clipItem.uri, description, latinIME)
+            suppressedClipText = null
+            dao?.addClipUri(timeStamp, false, clipItem.uri, description, latinIME)
+            return true
         }
+        return false
     }
 
     // fallback method because in some apps there is no supported mime type and commitContend does nothing,
@@ -198,40 +257,68 @@ class ClipboardHistoryManager(
     }
 
     fun clearHistory() {
-        clipboardDao?.clearNonPinned()
+        val rawTs = if (::clipboardManager.isInitialized) getRawClipTimestamp(clipboardManager.primaryClipDescription) else 0L
+        if (rawTs > 0L) lastSyncedRawTimestamp = rawTs
+        suppressedClipText = null
+        ensureClipboardDao()?.clearNonPinned()
         ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
         removeClipboardSuggestion()
     }
 
-    fun canRemove(index: Int) = clipboardDao?.isPinned(index) == false
+    fun canRemove(index: Int) = ensureClipboardDao()?.isPinned(index) == false
 
-    fun canRemoveById(id: Long) = clipboardDao?.isPinnedById(id) == false
+    fun canRemoveById(id: Long) = ensureClipboardDao()?.isPinnedById(id) == false
 
     fun removeEntry(index: Int) {
-        if (canRemove(index))
-            clipboardDao?.deleteClipAt(index)
+        if (canRemove(index)) {
+            val entry = ensureClipboardDao()?.getAt(index)
+            rememberDeletedPrimaryClip(entry)
+            ensureClipboardDao()?.deleteClipAt(index)
+        }
     }
 
-    fun removeEntryById(id: Long) = clipboardDao?.deleteClipById(id) == true
+    fun removeEntryById(id: Long): Boolean {
+        val entry = ensureClipboardDao()?.get(id)
+        val removed = ensureClipboardDao()?.deleteClipById(id) == true
+        if (removed) rememberDeletedPrimaryClip(entry)
+        return removed
+    }
+
+    private fun rememberDeletedPrimaryClip(entry: ClipboardHistoryEntry?) {
+        if (entry == null) return
+        if (entry.text != null) suppressedClipText = entry.text
+        if (::clipboardManager.isInitialized) {
+            val rawTs = getRawClipTimestamp(clipboardManager.primaryClipDescription)
+            if (rawTs > 0L && rawTs == entry.timeStamp) {
+                lastSyncedRawTimestamp = rawTs
+            }
+        }
+    }
 
     fun sortHistoryEntries() {
-        clipboardDao?.sort()
+        ensureClipboardDao()?.sort()
     }
 
     // We do not want to update history while user is visualizing it, so we check retention only
     // when history is about to be shown
-    fun prepareClipboardHistory() = clipboardDao?.clearOldClips(true)
+    fun prepareClipboardHistory() {
+        syncPrimaryClipIfNeeded()
+        ensureClipboardDao()?.clearOldClips(true)
+    }
 
-    fun getHistorySize() = clipboardDao?.count() ?: 0
+    fun getHistorySize(): Int = if (isCrossProfileClient()) 0 else ensureClipboardDao()?.count() ?: 0
 
-    fun getHistoryEntry(position: Int) = clipboardDao?.getAt(position)
+    fun getHistoryEntry(position: Int): ClipboardHistoryEntry? =
+        if (isCrossProfileClient()) null else ensureClipboardDao()?.getAt(position)
 
-    fun getAllHistoryEntries(): List<ClipboardHistoryEntry> = clipboardDao?.getAll()?.toList().orEmpty()
+    fun getAllHistoryEntries(): List<ClipboardHistoryEntry> =
+        if (isCrossProfileClient()) emptyList() else ensureClipboardDao()?.getAll()?.toList().orEmpty()
 
-    fun getHistoryEntryContent(id: Long) = clipboardDao?.get(id)
+    fun getHistoryEntryContent(id: Long): ClipboardHistoryEntry? =
+        if (isCrossProfileClient()) null else ensureClipboardDao()?.get(id)
 
     fun setHistoryChangeListener(listener: ClipboardDao.Listener?) {
-        clipboardDao?.listener = listener
+        ensureClipboardDao()?.listener = listener
     }
 
     private fun isClipSensitive(description: ClipDescription?, inputType: Int): Boolean {
@@ -381,7 +468,7 @@ class ClipboardHistoryManager(
     private data class RecentClipboard(val clipData: ClipData, val text: CharSequence?)
 
     private fun getRecentClipboardSuggestion(now: Long): RecentClipboard? {
-        if (!latinIME.mSettings.current.mSuggestClipboardContent || dontShowCurrentSuggestion) return null
+        if (!latinIME.mSettings.current.mSuggestClipboardContent || dontShowCurrentSuggestion || isCrossProfileClient()) return null
         // Check metadata first so expired/unsupported large clips never transfer payloads over Binder IPC (#2697).
         val description = clipboardManager.primaryClipDescription ?: return null
         val hasText = description.hasMimeType("text/*")

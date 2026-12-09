@@ -89,6 +89,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     public static void switchTo(DrawingProxy drawingProxy) {
         if (sDrawingProxy != null && sDrawingProxy != drawingProxy) {
             cancelAllPointerTrackers();
+            sPointerTrackerQueue.clear();
             for (final PointerTracker tracker : sTrackers) sTimerProxy.cancelKeyTimersOf(tracker);
             sDrawingProxy.showSlidingKeyInputPreview(null);
         }
@@ -201,6 +202,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         sTimerProxy = timerProxy;
         sDrawingProxy = drawingProxy;
         sTrackers = new ArrayList<>();
+        sPointerTrackerQueue.clear();
+        sInGesture = false;
 
         sProxyMap.put(drawingProxy, new Object[] {
                 sParams,
@@ -239,6 +242,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
     public static void cancelAllPointerTrackers() {
         sPointerTrackerQueue.cancelAllPointerTrackers();
+        sPointerTrackerQueue.clear();
+        sInGesture = false;
+    }
+
+    /* package */ static boolean isInGesture() {
+        return sInGesture;
     }
 
     public static void suppressShiftLongPress() {
@@ -582,7 +591,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
         // A gesture floating preview text will be shown at the oldest pointer/finger on the screen.
-        sDrawingProxy.showGestureTrail(this, isOldestTrackerInQueue());
+        sDrawingProxy.showGestureTrail(this, isOldestTrackerInQueue() || sInGesture);
     }
 
     public void updateBatchInputByTimer(final long syntheticMoveEventTime) {

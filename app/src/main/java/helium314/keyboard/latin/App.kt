@@ -2,12 +2,19 @@
 package helium314.keyboard.latin
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
+import android.os.Process
+import helium314.keyboard.compat.isUserLocked
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.FoldableUtils
+import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SubtypeSettings
@@ -49,6 +56,18 @@ class App : Application() {
         transferOldPinnedClips(this) // todo: remove in a few months, maybe end 2026
         app = this
         Defaults.initDynamicDefaults(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isUserLocked(this)) {
+            // If the process starts during Direct Boot before LatinIME.onCreate() runs, ensure we
+            // still restart on unlock so a user-supplied gesture library can be loaded (#2828).
+            registerReceiver(object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (Intent.ACTION_USER_UNLOCKED == intent.action
+                            && JniUtils.shouldRestartForUserGestureLib(context)) {
+                        Process.killProcess(Process.myPid())
+                    }
+                }
+            }, IntentFilter(Intent.ACTION_USER_UNLOCKED))
+        }
     }
 
     companion object {

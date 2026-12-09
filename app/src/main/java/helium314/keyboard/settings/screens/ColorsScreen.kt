@@ -137,7 +137,9 @@ fun ColorsScreen(
                     nameValid = KeyboardTheme.renameUserColors(newThemeName.text, it.text, prefs)
                     if (nameValid) {
                         newThemeName = it
-                        (ctx.getActivity() as? SettingsActivity)?.setForceTheme(newThemeName.text, isNight)
+                        if (SettingsActivity.forceTheme != newThemeName.text || SettingsActivity.forceNight != isNight) {
+                            (ctx.getActivity() as? SettingsActivity)?.setForceTheme(newThemeName.text, isNight)
+                        }
                     }
                     nameField = it
                 },

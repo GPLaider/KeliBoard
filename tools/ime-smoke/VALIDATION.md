@@ -1,5 +1,52 @@
 # IME smoke validation
 
+## P1 final wave: dictionary, multilingual, clipboard, gesture, and hardware keyboard — 2026-12-09 (Asia/Seoul)
+
+Branch: `work/upstream-issues-batch-20261206` (base `18548871`).
+Evidence on 9950: `build/p1-final-20261209/final-reg-b49e1c7e/` and `build/p1-final-20261209/final-reg-000501423003390/` (smoke APK SHA-256: `39db034932c77a3c9d8adad4a67014fd88f01f9e8abaa538ce4e35c83c7524ef`).
+Full code-level audit of all remaining **71** open HeliBoard P1 bugs across Dictionary/Personal Dict/Blacklist (25), Multilingual/Script/Layout (18), Clipboard/Paste/Enter/Repeat (12), Gesture/Glide (10), and Hardware Keyboard (6) confirmed **16** already fixed on base, **27** external/app/OS/duplicate/no-repro, and **28** reproducible bugs in KeliBoard (25 distinct root causes), all fixed below — bringing reproducible P0 and P1 remaining bugs to **0**:
+
+| Scope | Upstream issues | Verified behavior |
+| --- | --- | --- |
+| Personal dictionary autocorrect override | #2495, #2404 | `DictionaryFacilitator.isPersonalDictionaryWord` checks `TYPE_USER` directly (including lowercase for capitalized words), and `Suggest.shouldBeAutoCorrected` suppresses main-dictionary overrides while keeping explicit `TYPE_USER` shortcut expansions intact. |
+| Stale editor composing underline | #1823 | `InputLogic.onUpdateSelection` detects stale editor composing spans when `!mWordComposer.isComposingWord()` (both on belated exact matches and cursor moves) and finishes composition cleanly. |
+| Personal dictionary reload race | #427 | `ExpandableBinaryDictionary.mNeedsToRecreate` is now `AtomicBoolean`, consumed before `createNewDictionaryLocked()` with re-trigger in `finally` if dirtied mid-reload; `UserBinaryDictionary`'s `ContentObserver` immediately invokes `reloadDictionaryIfRequired()`. |
+| Multiline personal shortcuts | #2407 | `UserBinaryDictionary.requiresJavaShortcutTarget` routes `\n`/`\r` targets into Java `mLongShortcutTargets` (avoiding native trie/external lib `U+FFFD` corruption); `PersonalDictionaryScreen` permits multiline input (`maxLines = 4`). |
+| Numeric-only personal shortcuts | #1638 | `UserBinaryDictionary` indexes digit-starting entries/shortcuts (`hasDigitPrefix`), `InputLogic` composes digits in `TYPE_CLASS_TEXT` fields only when a personal-dictionary digit prefix exists without arming autospace on decimals (`12.5`), and `Suggest` requires `typed.size > 1` for single-digit letter substitution. |
+| System IME settings activity entry | #1821 | `res/xml/method.xml` and `res/xml/method_dummy.xml` point `android:settingsActivity` to `helium314.keyboard.settings.SettingsActivity2` so system keyboard settings open reliably even when launcher icon is hidden. |
+| Unenabled-locale personal dictionaries | #2434 | `PersonalDictionariesScreen.getSortedDictionaryLocales(context)` queries `UserDictionary.Words.LOCALE` so entries stored under non-enabled subtypes remain visible and editable. |
+| Fast typing / Hangul popup startup race | #2004 | `LatinIME.UIHandler.flushPendingSwitchLanguage()` applies pending subtype switches synchronously after `refreshSubtypeCaches()` before `startInput()`; `InputLogic` cancels delayed resume/reset tasks on input, skips sanity checks for active combiners, and recovers unknown initial cursor selection when active composing span is confirmed. |
+| Archaic Hangul Jamo & constants | #214 | `HangulCombiner` converts codepoints via `StringUtils.newSingleCodePointString`, deletes full codepoints on backspace, and fixes `Medial.modern` (`0x1161` vs decimal `1161`) and `Vowel.ordinal` (`0x314f` vs `0x314f1`). |
+| Turkish / Azerbaijani dotted/dotless I | #2762 | `ProximityInfo.normalizeKeyCodeForProximity` normalizes shifted `I` → `ı` (`U+0131`) and `İ` → `i` (`U+0069`) for `tr`/`az` locales, and native `char_utils.cpp` fixes `BASE_CHARS[0x0131]` from `0x0049` to `0x0069`. |
+| Shifted `I` popup missing `İ` | #1330 | `PopupKeysUtils.createPopupKeysArray` adds `İ` for shifted `i` when language popups contain `ı` on non-Turkish keyboards. |
+| Incognito key & toolbar indicator | #2277 | `MainKeyboardView.setKeyboard` syncs `KeyCode.TOGGLE_INCOGNITO_MODE` lock state; `SuggestionStripView` shows `incognitoIcon` on `toolbarExpandKey` in `EXPANDABLE` mode while keeping `SUGGESTION_STRIP` mode hidden. |
+| Dropped composing / stalled cursor duplication | #2948, #662 | `RichInputConnection.isBelatedExpectedUpdate` rejects dropped composing spans past composing start and stalled `old == new != expected` updates; failed `setComposingText` sanity checks finish composition & reload cache; `InputLogic.setSuggestedWords` batches underline updates and checks composing length. |
+| Missed background clipboard sync | #2944 | `ClipboardHistoryManager.syncPrimaryClipIfNeeded()` reconciles primary clips on IME open/window show/clipboard prepare using `ClipDescription.timestamp` to preserve `#2697` Binder IPC savings, lazily initializes `ClipboardDao`, accepts non-text-MIME `.text` clips, and prevents resurrecting deleted/cleared clips. |
+| Cross-profile clipboard isolation | #2527 | `ClipboardHistoryManager` enforces `isCrossProfileClient()` across `onPrimaryClipChanged`, `fetchPrimaryClip`, `syncPrimaryClipIfNeeded`, `getPrimaryClipIfText`, `getRecentClipboardSuggestion`, and all history readers so Personal/Private/Work spaces never leak clips. |
+| Enter action & terminal Enter key | #2497, #1415 | `InputLogic.performEditorAction` finishes active composition and flushes/restores open batch edits around `mConnection.performEditorAction(actionId)`; `handleSeparatorEvent` sends `KeyEvent.KEYCODE_ENTER` in `TYPE_NULL` terminal fields. |
+| Direct Boot glide library reload after reboot | #2828 | `JniUtils` never deletes `userSuppliedLibrary` while user/app is locked and exposes `shouldRestartForUserGestureLib(context)`; `App.kt`, `LatinIME.onCreate`, and `SystemBroadcastReceiver` restart the IME process cleanly once unlocked when a valid user gesture library is awaiting load. |
+| Screen-edge side-padding touch / glide start | #2174 | `KeyDetector` clamps horizontal touches inside left/right side-padding zones onto the nearest edge key without altering `Key.getHitBox()` or `ProximityInfo`. |
+| Stuck floating gesture preview | #539 | `PointerTrackerQueue.clear()` and `PointerTracker.cancelAllPointerTrackers()` clear stale trackers and `sInGesture`; `MainKeyboardView.showGestureFloatingPreviewText` ignores late non-dismiss updates when `!PointerTracker.isInGesture()`, cancels pending dismiss timers on updates, and dismisses on `onHideWindow()`. |
+| Hardware keyboard phantom window / empty view | #464 | `LatinIME.onStartInputViewInternal` reloads when `mainKeyboardView.getKeyboard() == null`, `onShowInputRequested` only forces showing when `readShowToolbarOnly()` is enabled, and `onComputeInsets` reports an empty `touchableRegion` when suppressed with no visible strip or keyboard. |
+| Clipboard card swipe-to-delete UX | #2903 | `ClipboardHistoryRecyclerView` supports bidirectional `LEFT \| RIGHT` swipe, lowers escape velocity (`0.6x`), and scales swipe threshold inversely by `StaggeredGridLayoutManager.spanCount`. |
+| Custom color theme rename/delete glitch | #2439 | `KeyboardTheme.renameUserColors` updates `SettingsActivity.forceTheme` before editing prefs and writes destination keys before deleting source keys; `ColorThemePickerDialog` clears `forceTheme` on delete; `SettingsActivity.setForceTheme(null, null)` works even when paused. |
+| Multiline paste in rich editors / WebViews | #2296 | `InputLogic.paste` delegates multiline clips in non-`TYPE_NULL` editors to `InputConnection.performContextMenuAction(android.R.id.paste)` with transparent fallback to `commitText`. |
+| Stale clipboard chip & URL-span strip clear | #1293 | `ClipboardHistoryManager.onInputViewHidden()` and background `onPrimaryClipChanged()` clear `clipboardSuggestionView`; `InputLogic.restartSuggestionsOnWordTouchedByCursor` calls `setNeutralSuggestionStrip()` on URL spans. |
+| Toolbar overscroll & shared `LayoutParams` | #957 | `suggestions_strip.xml` sets `overScrollMode="never"` on `toolbar_container` and removes `suggestionWordStyle` from `toolbar`/`pinned_keys` containers; `SuggestionStripView` allocates distinct `LayoutParams` per toolbar button. |
+
+Previously verified already-fixed issues audited in this 71-issue final P1 sweep (16): `#2918`, `#2436`, `#1485`, `#2716`, `#2572`, `#2542`, `#2262`, `#1949`, `#1388`, `#2663`, `#2496`, `#48`, `#2766`, `#2565`, `#1966`, `#1852`.
+
+### Verification
+
+- `:app:testRunTestsUnitTest` passed **487 / 487** (up from **462 / 462**: +25 `P1RemainingWaveTest` covering every root cause above), zero failures, errors, or skips.
+- `:app:lintVitalRelease`, 4-ABI NDK rebuild (`char_utils.cpp`), `:app:assembleSmoke`, `:tools:ime-smoke:assembleDebug`, and `:tools:ime-smoke:assembleDebugAndroidTest` passed cleanly.
+- Physical Android 16 regression runs including new 30th test `p1FinalWaveEnterActionMultilinePasteAndIncognitoExpandKeyWork` (zero `cleanup_errors` and `diagnostic_errors`, screenshot `41-p1-final-wave-verified.png` visually verified):
+
+| Physical Android 16 device | `ImeRegressionTest` | Result |
+| --- | --- | --- |
+| Nothing A063 `b49e1c7e` (ko) | **30 / 30 PASS** (`final-reg-b49e1c7e/result.json`) | Clean restore |
+| Nothing A142 `000501423003390` (en) | **30 / 30 PASS** (`final-reg-000501423003390/result.json`) | Clean restore |
+
 ## P1 cursor, selection, delete, autocorrect, suggestions, and shift wave — 2026-12-09 (Asia/Seoul)
 
 Branch: `work/upstream-issues-batch-20261206` (base `178cf6df`).

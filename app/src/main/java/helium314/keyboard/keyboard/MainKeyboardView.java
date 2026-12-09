@@ -56,6 +56,7 @@ import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.settings.DebugSettings;
 import helium314.keyboard.latin.settings.Defaults;
 import helium314.keyboard.latin.settings.Settings;
+import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.utils.InlineAutofillUtils;
 import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.LanguageOnSpacebarUtils;
@@ -317,6 +318,9 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         mSpaceKey = keyboard.getKey(Constants.CODE_SPACE);
         final int keyHeight = keyboard.mMostCommonKeyHeight - keyboard.mVerticalGap;
         mLanguageOnSpacebarTextSize = keyHeight * mLanguageOnSpacebarTextRatio;
+        // Keep any layout-level incognito key visually synced across reloads and shift/mode changes (#2277).
+        final SettingsValues sv = Settings.getValues();
+        updateLockState(KeyCode.TOGGLE_INCOGNITO_MODE, sv != null && sv.mIncognitoModeEnabled);
 
         if (AccessibilityUtils.Companion.getInstance().isAccessibilityEnabled()) {
             if (mAccessibilityDelegate == null) {
@@ -443,6 +447,11 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     public void showGestureFloatingPreviewText(@NonNull final SuggestedWords suggestedWords,
             final boolean dismissDelayed) {
+        // Ignore stale in-flight async batch updates arriving after gesture ended (#539).
+        if (!dismissDelayed && !PointerTracker.isInGesture()) {
+            return;
+        }
+        mTimerHandler.cancelDismissGestureFloatingPreviewText();
         locatePreviewPlacerView();
         mGestureFloatingTextDrawingPreview.setSuggestedWords(suggestedWords);
         if (dismissDelayed) {
@@ -645,6 +654,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     }
 
     public void onHideWindow() {
+        mTimerHandler.cancelDismissGestureFloatingPreviewText();
+        mGestureFloatingTextDrawingPreview.dismissGestureFloatingPreviewText();
         onDismissPopupKeysPanel();
         final MainKeyboardAccessibilityDelegate accessibilityDelegate = mAccessibilityDelegate;
         if (accessibilityDelegate != null

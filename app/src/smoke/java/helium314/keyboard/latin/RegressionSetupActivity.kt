@@ -41,7 +41,7 @@ class RegressionSetupActivity : Activity() {
             "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "clipboard-clear",
             "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default",
             "waves-autocorrect", "waves-panels", "waves-inline-emoji", "waves-nav-tint", "waves-nav-untinted",
-            "p1-typing-and-strip" ->
+            "p1-typing-and-strip", "p1-final-wave" ->
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
                 .withLayout(LayoutType.MAIN, "azerbaijani")
@@ -208,6 +208,12 @@ class RegressionSetupActivity : Activity() {
                         Settings.PREF_PINNED_TOOLBAR_KEYS,
                         "SELECT_WORD:true|UNDO:true|REDO:true|COPY:true|PASTE:true|CUT:true|SELECT_ALL:true|CLIPBOARD:true"
                     )
+                }
+                "p1-final-wave" -> {
+                    putBoolean(Settings.PREF_AUTO_CORRECTION, false)
+                    putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, true)
+                    putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.EXPANDABLE.name)
+                    putString(Settings.PREF_PINNED_TOOLBAR_KEYS, "PASTE:true")
                 }
             }
         }

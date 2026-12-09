@@ -611,6 +611,25 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     override fun isBlacklistedSuggestion(word: String): Boolean = dictionaryGroups.any { it.isBlacklisted(word) }
 
+    override fun isPersonalDictionaryWord(word: String): Boolean {
+        if (word.isEmpty()) return false
+        val capType = StringUtils.getCapitalizationType(word)
+        return dictionaryGroups.any { group ->
+            if (group.isBlacklisted(word)) return@any false
+            val userDict = group.getSubDict(Dictionary.TYPE_USER) ?: return@any false
+            if (userDict.isValidWord(word)) return@any true
+            capType != StringUtils.CAPITALIZE_NONE && userDict.isValidWord(word.lowercase(group.locale))
+        }
+    }
+
+    override fun hasPersonalDictionaryDigitPrefix(digits: String): Boolean {
+        if (digits.isEmpty()) return false
+        return dictionaryGroups.any { group ->
+            val userDict = group.getSubDict(Dictionary.TYPE_USER) as? UserBinaryDictionary
+            userDict?.hasDigitPrefix(digits) == true
+        }
+    }
+
     override fun removeWord(word: String) {
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.removeWord(word)

@@ -442,24 +442,30 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             if (to == from) return true // nothing to do
             val existingNames = getExistingThemeNames(prefs)
             if (to in existingNames) return false
-            // all good, now rename
+            // Update forced theme preview name before editing prefs so any OnSharedPreferenceChangeListener
+            // resolving current colors never looks up the deleted old name (#2439).
+            SettingsActivity.renameForceTheme(from, to)
+            // all good, now rename (write destination keys before removing source keys)
             prefs.edit {
-                if (prefs.contains(Settings.PREF_USER_COLORS_PREFIX + from)) {
+                val hasColors = prefs.contains(Settings.PREF_USER_COLORS_PREFIX + from)
+                val hasAllColors = prefs.contains(Settings.PREF_USER_ALL_COLORS_PREFIX + from)
+                val hasMoreColors = prefs.contains(Settings.PREF_USER_MORE_COLORS_PREFIX + from)
+                if (hasColors) {
                     putString(Settings.PREF_USER_COLORS_PREFIX + to, prefs.getString(Settings.PREF_USER_COLORS_PREFIX + from, ""))
-                    remove(Settings.PREF_USER_COLORS_PREFIX + from)
                 }
-                if (prefs.contains(Settings.PREF_USER_ALL_COLORS_PREFIX + from)) {
+                if (hasAllColors) {
                     putString(Settings.PREF_USER_ALL_COLORS_PREFIX + to, prefs.getString(Settings.PREF_USER_ALL_COLORS_PREFIX + from, ""))
-                    remove(Settings.PREF_USER_ALL_COLORS_PREFIX + from)
                 }
-                if (prefs.contains(Settings.PREF_USER_MORE_COLORS_PREFIX + from)) {
+                if (hasMoreColors) {
                     putInt(Settings.PREF_USER_MORE_COLORS_PREFIX + to, prefs.getInt(Settings.PREF_USER_MORE_COLORS_PREFIX + from, 0))
-                    remove(Settings.PREF_USER_MORE_COLORS_PREFIX + from)
                 }
                 if (prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == from)
                     putString(Settings.PREF_THEME_COLORS, to)
                 if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == from)
                     putString(Settings.PREF_THEME_COLORS_NIGHT, to)
+                if (hasColors) remove(Settings.PREF_USER_COLORS_PREFIX + from)
+                if (hasAllColors) remove(Settings.PREF_USER_ALL_COLORS_PREFIX + from)
+                if (hasMoreColors) remove(Settings.PREF_USER_MORE_COLORS_PREFIX + from)
             }
             return true
         }

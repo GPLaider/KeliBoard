@@ -4,6 +4,7 @@ package helium314.keyboard.event
 
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.common.isEmoji
 import java.lang.StringBuilder
 import java.util.ArrayList
@@ -59,7 +60,9 @@ class HangulCombiner(
         } else if (event.isFunctionalKeyEvent) {
             if(event.keyCode == KeyCode.DELETE) {
                 return when {
-                    history.size == 1 && composingWord.isEmpty() || history.isEmpty() && composingWord.length == 1 -> {
+                    history.size == 1 && composingWord.isEmpty()
+                            || history.isEmpty() && composingWord.isNotEmpty()
+                            && composingWord.codePointCount(0, composingWord.length) == 1 -> {
                         reset()
                         Event.createHardwareKeypressEvent(0x20, Constants.CODE_SPACE, 0, event, event.isKeyRepeat)
                     }
@@ -68,7 +71,8 @@ class HangulCombiner(
                         Event.createConsumedEvent(event)
                     }
                     composingWord.isNotEmpty() -> {
-                        composingWord.deleteCharAt(composingWord.lastIndex)
+                        val cpLen = Character.charCount(composingWord.codePointBefore(composingWord.length))
+                        composingWord.delete(composingWord.length - cpLen, composingWord.length)
                         Event.createConsumedEvent(event)
                     }
                     else -> event
@@ -372,7 +376,7 @@ class HangulCombiner(
     sealed class HangulJamo {
         abstract val codePoint: Int
         abstract val modern: Boolean
-        val string: String get() = codePoint.toChar().toString()
+        val string: String get() = StringUtils.newSingleCodePointString(codePoint)
         data class NonHangul(override val codePoint: Int) : HangulJamo() {
             override val modern: Boolean get() = false
         }
@@ -386,7 +390,7 @@ class HangulCombiner(
             }
         }
         data class Medial(override val codePoint: Int) : HangulJamo() {
-            override val modern: Boolean get() = codePoint in 1161 .. 0x1175
+            override val modern: Boolean get() = codePoint in 0x1161 .. 0x1175
             val ordinal: Int get() = codePoint - 0x1161
             fun toVowel(): Vowel? {
                 val codePoint = COMPAT_VOWELS.getOrNull(CONVERT_MEDIALS.indexOf(codePoint.toChar())) ?: return null
@@ -418,7 +422,7 @@ class HangulCombiner(
         }
         data class Vowel(override val codePoint: Int) : HangulJamo() {
             override val modern: Boolean get() = codePoint in 0x314f .. 0x3163
-            val ordinal: Int get() = codePoint - 0x314f1
+            val ordinal: Int get() = codePoint - 0x314f
             fun toMedial(): Medial? {
                 val codePoint = CONVERT_MEDIALS.getOrNull(COMPAT_VOWELS.indexOf(codePoint.toChar())) ?: return null
                 if(codePoint.code == 0) return null

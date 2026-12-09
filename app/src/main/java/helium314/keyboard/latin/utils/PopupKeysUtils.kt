@@ -33,7 +33,15 @@ fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: 
             POPUP_KEYS_NUMBER -> popupSet?.numberLabel?.let { popupKeys.add(it) }
             POPUP_KEYS_LAYOUT -> popupSet?.getPopupKeyLabels(params)?.let { popupKeys.addAll(it) }
             POPUP_KEYS_SYMBOLS -> popupSet?.symbol?.let { popupKeys.addAll(it) }
-            POPUP_KEYS_LANGUAGE -> params.mLocaleKeyboardInfos.getPopupKeys(label)?.let { popupKeys.addAll(it) }
+            POPUP_KEYS_LANGUAGE -> params.mLocaleKeyboardInfos.getPopupKeys(label)?.let { langPopups ->
+                popupKeys.addAll(langPopups)
+                // In More/All popup modes on non-Turkish keyboards, 'ı' uppercases to redundant 'I'
+                // and is stripped, hiding dotted capital 'İ' (#1330).
+                if (params.mId.element.isAlphabetShifted && label == "i"
+                    && "ı" in langPopups && label.uppercase(params.mId.locale) != "İ") {
+                    popupKeys.add("İ")
+                }
+            }
             POPUP_KEYS_LANGUAGE_PRIORITY -> {
                 popupKeys.addAll(getSecondaryLocaleUppercaseLabels(params, label))
                 params.mLocaleKeyboardInfos.getPriorityPopupKeys(label)?.let { popupKeys.addAll(it) }

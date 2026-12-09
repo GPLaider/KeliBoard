@@ -30,6 +30,7 @@
             android:id="@+id/toolbar_container"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:overScrollMode="never"
             android:scrollbarThumbHorizontal="@color/toolbar_scrollbar"
             android:visibility="gone">
             <LinearLayout
@@ -37,7 +38,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:orientation="horizontal"
-                style="?attr/suggestionWordStyle">
+                android:hapticFeedbackEnabled="false"
+                android:soundEffectsEnabled="false">
             </LinearLayout>
         </HorizontalScrollView>
         <!-- Provide audio and haptic feedback by ourselves based on the keyboard settings.
@@ -63,7 +65,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:minWidth="0dp"
-                style="?attr/suggestionWordStyle">
+                android:hapticFeedbackEnabled="false"
+                android:soundEffectsEnabled="false">
             </LinearLayout>
         </HorizontalScrollView>
     </LinearLayout>

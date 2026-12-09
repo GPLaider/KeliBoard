@@ -230,6 +230,10 @@ public final class TimerHandler extends LeakGuardHandlerWrapper<DrawingProxy>
         sendMessageDelayed(obtainMessage(MSG_DISMISS_GESTURE_FLOATING_PREVIEW_TEXT), delay);
     }
 
+    public void cancelDismissGestureFloatingPreviewText() {
+        removeMessages(MSG_DISMISS_GESTURE_FLOATING_PREVIEW_TEXT);
+    }
+
     public void cancelAllMessages() {
         cancelAllKeyTimers();
         cancelAllUpdateBatchInputTimers();

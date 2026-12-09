@@ -80,6 +80,16 @@ public interface DictionaryFacilitator {
     /** whether a dictionary is set */
     boolean isActive();
 
+    /** Returns true if word (or its lowercase form when capitalized) is in any active personal dictionary. */
+    default boolean isPersonalDictionaryWord(@NonNull final String word) {
+        return false;
+    }
+
+    /** Returns true if any active personal dictionary has a word or shortcut starting with digits. */
+    default boolean hasPersonalDictionaryDigitPrefix(@NonNull final String digits) {
+        return false;
+    }
+
     /** the locale provided in resetDictionaries */
     @NonNull Locale getMainLocale();
 

@@ -161,14 +161,17 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         firstOccurrenceOfTypedWordInSuggestions: Int,
         typedWordInfo: SuggestedWordInfo?
     ): Pair<Boolean, Boolean> {
-        if (typedWordInfo?.mSourceDict?.mDictType == Dictionary.TYPE_USER) return false to false
+        val consideredWord = typedWordString.dropLast(trailingSingleQuotesCount)
+        val isPersonalWord = typedWordInfo?.mSourceDict?.mDictType == Dictionary.TYPE_USER
+                || mDictionaryFacilitator.isPersonalDictionaryWord(consideredWord)
         if (firstSuggestionInContainer?.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) == true
             && firstSuggestionInContainer.isExactMatch()
-            && Settings.getValues().mAutoCorrectShortcuts) {
+            && Settings.getValues().mAutoCorrectShortcuts
+            && (!isPersonalWord || firstSuggestionInContainer.mSourceDict.mDictType == Dictionary.TYPE_USER)) {
             return true to (isCorrectionEnabled && wordComposer.isComposingWord && !wordComposer.isResumed)
         }
+        if (isPersonalWord) return false to false
 
-        val consideredWord = typedWordString.dropLast(trailingSingleQuotesCount)
         if ("@.-/".any { typedWordString.contains(it) && firstSuggestionInContainer?.mWord?.contains(it) != true }) return false to false
         val firstAndTypedEmptyInfos by lazy { getEmptyWordSuggestions() }
 
@@ -269,7 +272,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         if (suggestedWord == null || ordinal.matches(typedWord)) return false
         val typed = typedWord.codePoints().toArray()
         val suggested = suggestedWord.codePoints().toArray()
-        if (typed.size != suggested.size) return false
+        if (typed.size <= 1 || typed.size != suggested.size) return false
         var substitutions = 0
         for (index in typed.indices) {
             if (typed[index] == suggested[index]) continue

@@ -10,11 +10,14 @@ import android.graphics.Rect;
 import helium314.keyboard.latin.utils.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import helium314.keyboard.keyboard.Key;
 import helium314.keyboard.keyboard.internal.TouchPositionCorrection;
 import helium314.keyboard.latin.common.Constants;
+import helium314.keyboard.latin.common.StringUtils;
 import helium314.keyboard.latin.utils.JniUtils;
+import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -48,12 +51,23 @@ public class ProximityInfo {
     private final List<Key> mSortedKeys;
     @NonNull
     private final List<Key>[] mGridNeighbors;
+    @NonNull
+    private final Locale mLocale;
+
+    public ProximityInfo(final int gridWidth, final int gridHeight, final int minWidth, final int height,
+            final int mostCommonKeyWidth, final int mostCommonKeyHeight,
+            @NonNull final List<Key> sortedKeys,
+            @NonNull final TouchPositionCorrection touchPositionCorrection) {
+        this(gridWidth, gridHeight, minWidth, height, mostCommonKeyWidth, mostCommonKeyHeight,
+                sortedKeys, touchPositionCorrection, Locale.US);
+    }
 
     @SuppressWarnings("unchecked")
     public ProximityInfo(final int gridWidth, final int gridHeight, final int minWidth, final int height,
             final int mostCommonKeyWidth, final int mostCommonKeyHeight,
             @NonNull final List<Key> sortedKeys,
-            @NonNull final TouchPositionCorrection touchPositionCorrection) {
+            @NonNull final TouchPositionCorrection touchPositionCorrection,
+            @Nullable final Locale locale) {
         mGridWidth = gridWidth;
         mGridHeight = gridHeight;
         mGridSize = mGridWidth * mGridHeight;
@@ -65,6 +79,8 @@ public class ProximityInfo {
         mMostCommonKeyWidth = mostCommonKeyWidth;
         mSortedKeys = sortedKeys;
         mGridNeighbors = new List[mGridSize];
+        mLocale = (locale == null || SubtypeLocaleUtils.NO_LANGUAGE.equals(locale.toLanguageTag()))
+                ? Locale.US : locale;
         if (minWidth == 0 || height == 0) {
             // No proximity required. Keyboard might be popup keys keyboard.
             return;
@@ -107,6 +123,24 @@ public class ProximityInfo {
         return count;
     }
 
+    /**
+     * Normalize uppercase key codes using the keyboard's locale before passing them to native
+     * ProximityInfo so Turkish/Azerbaijani shifted 'I' -> 'ı' (U+0131) and 'İ' -> 'i' (U+0069)
+     * do not both collapse to ASCII 'i' in locale-agnostic native toLowerCase (#2762).
+     */
+    public static int normalizeKeyCodeForProximity(final int code, @Nullable final Locale locale) {
+        if (code < Constants.CODE_SPACE || !Character.isUpperCase(code)) {
+            return code;
+        }
+        final Locale effectiveLocale = (locale == null || SubtypeLocaleUtils.NO_LANGUAGE.equals(locale.toLanguageTag()))
+                ? Locale.US : locale;
+        final String lowered = StringUtils.newSingleCodePointString(code).toLowerCase(effectiveLocale);
+        if (lowered.codePointCount(0, lowered.length()) == 1) {
+            return lowered.codePointAt(0);
+        }
+        return code;
+    }
+
     private long createNativeProximityInfo(@NonNull final TouchPositionCorrection touchPositionCorrection) {
         final int[] proximityCharsArray = new int[mGridSize * MAX_PROXIMITY_CHARS_SIZE];
         Arrays.fill(proximityCharsArray, Constants.NOT_A_CODE);
@@ -120,7 +154,7 @@ public class ProximityInfo {
                 if (!needsProximityInfo(neighborKey)) {
                     continue;
                 }
-                proximityCharsArray[infoIndex] = neighborKey.getCode();
+                proximityCharsArray[infoIndex] = normalizeKeyCodeForProximity(neighborKey.getCode(), mLocale);
                 infoIndex++;
             }
         }
@@ -161,7 +195,7 @@ public class ProximityInfo {
             keyYCoordinates[infoIndex] = key.getY();
             keyWidths[infoIndex] = key.getWidth();
             keyHeights[infoIndex] = key.getHeight();
-            keyCharCodes[infoIndex] = key.getCode();
+            keyCharCodes[infoIndex] = normalizeKeyCodeForProximity(key.getCode(), mLocale);
             infoIndex++;
         }
 
