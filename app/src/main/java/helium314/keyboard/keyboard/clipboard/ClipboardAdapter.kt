@@ -11,17 +11,20 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.util.TypedValueCompat
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import helium314.keyboard.event.HapticEvent
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
+import helium314.keyboard.latin.common.applyKeyCornerRadius
 import helium314.keyboard.latin.settings.Settings
 
 internal sealed class ClipboardListItem {
@@ -224,7 +227,15 @@ class ClipboardAdapter(
                 setBackgroundResource(itemBackgroundId)
                 isHapticFeedbackEnabled = false
             }
-            Settings.getValues().mColors.setBackground(view, ColorType.KEY_BACKGROUND)
+            val settingsValues = Settings.getValues()
+            settingsValues.mColors.setBackground(view, ColorType.KEY_BACKGROUND)
+            if (settingsValues.mColors.hasKeyBorders
+                && settingsValues.mColors.themeStyle != KeyboardTheme.STYLE_HOLO
+                && settingsValues.mKeyCornerRadiusPx >= 0f
+            ) {
+                val pillThresholdPx = TypedValueCompat.dpToPx(100f, view.resources.displayMetrics)
+                applyKeyCornerRadius(view.background, settingsValues.mKeyCornerRadiusPx, pillThresholdPx)
+            }
             pinnedIconView = view.findViewById<ImageView>(R.id.clipboard_entry_pinned_icon).apply {
                 visibility = View.GONE
                 setImageResource(pinnedIconResId)

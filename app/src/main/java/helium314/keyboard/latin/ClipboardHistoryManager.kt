@@ -50,6 +50,7 @@ import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.prefs
+import java.security.MessageDigest
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -65,6 +66,7 @@ class ClipboardHistoryManager(
     private var tempPrimaryClip = false
     private var lastSyncedRawTimestamp = -1L
     private var suppressedClipText: String? = null
+    private var suppressedSensitiveClipHash: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refreshScreenshotSuggestion = Runnable {
         if (latinIME.isInputViewShown) latinIME.setNeutralSuggestionStrip()
@@ -131,9 +133,10 @@ class ClipboardHistoryManager(
     override fun onPrimaryClipChanged() {
         if (tempPrimaryClip || isCrossProfileClient()) return
         suppressedClipText = null
+        suppressedSensitiveClipHash = null
         // Storing clipboard history and showing the current clipboard suggestion are separate settings.
         if (latinIME.mSettings.current.mClipboardHistoryEnabled)
-            fetchPrimaryClip()
+            fetchPrimaryClip(skipOnActivePasswordField = true)
         dontShowCurrentSuggestion = false
         if (latinIME.isInputViewShown) {
             latinIME.setNeutralSuggestionStrip()
@@ -153,6 +156,10 @@ class ClipboardHistoryManager(
         if (!settings.mClipboardHistoryEnabled || settings.mIsLocked) return
         val description = clipboardManager.primaryClipDescription ?: return
         val rawTimestamp = getRawClipTimestamp(description)
+        if (isClipMarkedSensitive(description)) {
+            if (rawTimestamp > 0L) lastSyncedRawTimestamp = rawTimestamp
+            return
+        }
         if (rawTimestamp > 0L) {
             if (rawTimestamp == lastSyncedRawTimestamp) return
             if (fetchPrimaryClip()) {
@@ -163,10 +170,12 @@ class ClipboardHistoryManager(
         // Fallback for clips without a platform timestamp (API < 26 or synthetic test clips).
         if (!description.hasMimeType("text/*")) return
         val clipData = clipboardManager.primaryClip ?: return
+        if (isClipMarkedSensitive(clipData.description)) return
         if (clipData.itemCount == 0) return
         val clipItem = clipData.getItemAt(0) ?: return
         val content = (clipItem.text ?: clipItem.coerceToText(latinIME))?.toString()
         if (content.isNullOrEmpty() || content == suppressedClipText) return
+        if (suppressedSensitiveClipHash != null && hashClipText(content) == suppressedSensitiveClipHash) return
         val dao = ensureClipboardDao() ?: return
         val latest = dao.getAll().firstOrNull { !it.isPinned }
         if (latest?.text == content && latest.filename == null) return
@@ -174,30 +183,44 @@ class ClipboardHistoryManager(
         dontShowCurrentSuggestion = false
     }
 
-    // todo for later
-    //  setting whether to store sensitive clip data?
-    //  care about other clip items than first?
-    private fun fetchPrimaryClip(): Boolean {
+    // Sensitive clips (EXTRA_IS_SENSITIVE) and clips copied while a password field is active
+    // are excluded from clipboard history persistence by default.
+    private fun fetchPrimaryClip(skipOnActivePasswordField: Boolean = false): Boolean {
         if (tempPrimaryClip || isCrossProfileClient()) return false // avoid updating history
+        val metadata = clipboardManager.primaryClipDescription
+        if (isClipMarkedSensitive(metadata)) {
+            val rawTs = getRawClipTimestamp(metadata)
+            if (rawTs > 0L) lastSyncedRawTimestamp = rawTs
+            return false
+        }
         val clipData = clipboardManager.primaryClip ?: return false
         if (clipData.itemCount == 0) return false
         val clipItem = clipData.getItemAt(0) ?: return false
         val description = clipData.description ?: return false
         val rawTimestamp = getRawClipTimestamp(description)
         if (rawTimestamp > 0L) lastSyncedRawTimestamp = rawTimestamp
+        if (isClipMarkedSensitive(description)) return false
+        val textContent = clipItem.text ?: if (description.hasMimeType("text/*"))
+            clipItem.coerceToText(latinIME) else null
+        if (skipOnActivePasswordField && isActivePasswordField()) {
+            if (rawTimestamp == 0L && !TextUtils.isEmpty(textContent)) {
+                suppressedSensitiveClipHash = hashClipText(textContent.toString())
+            }
+            return false
+        }
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
         val dao = ensureClipboardDao()
 
-        val textContent = clipItem.text ?: if (description.hasMimeType("text/*"))
-            clipItem.coerceToText(latinIME) else null
         if (!TextUtils.isEmpty(textContent)) {
             val text = textContent.toString()
             if (text == suppressedClipText && rawTimestamp == 0L) return false
             suppressedClipText = null
+            suppressedSensitiveClipHash = null
             dao?.addClip(timeStamp, false, text)
             return true
         } else if (maySaveFromUri(clipItem.uri, latinIME)) {
             suppressedClipText = null
+            suppressedSensitiveClipHash = null
             dao?.addClipUri(timeStamp, false, clipItem.uri, description, latinIME)
             return true
         }
@@ -260,6 +283,7 @@ class ClipboardHistoryManager(
         val rawTs = if (::clipboardManager.isInitialized) getRawClipTimestamp(clipboardManager.primaryClipDescription) else 0L
         if (rawTs > 0L) lastSyncedRawTimestamp = rawTs
         suppressedClipText = null
+        suppressedSensitiveClipHash = null
         ensureClipboardDao()?.clearNonPinned()
         ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
         removeClipboardSuggestion()
@@ -321,10 +345,20 @@ class ClipboardHistoryManager(
         ensureClipboardDao()?.listener = listener
     }
 
-    private fun isClipSensitive(description: ClipDescription?, inputType: Int): Boolean {
-        ClipboardManagerCompat.getClipSensitivity(description)?.let { return it }
-        return InputTypeUtils.isPasswordInputType(inputType)
+    private fun isClipMarkedSensitive(description: ClipDescription?): Boolean =
+        ClipboardManagerCompat.getClipSensitivity(description) == true
+
+    private fun isActivePasswordField(): Boolean {
+        if (!latinIME.isInputViewShown) return false
+        val inputType = latinIME.currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
+        return InputTypeUtils.isAnyPasswordInputType(inputType)
     }
+
+    private fun hashClipText(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private fun isClipSensitive(description: ClipDescription?, inputType: Int): Boolean =
+        isClipMarkedSensitive(description) || InputTypeUtils.isAnyPasswordInputType(inputType)
 
     fun getClipboardSuggestionView(editorInfo: EditorInfo?, parent: ViewGroup?): View? {
         // maybe no need to create a new view

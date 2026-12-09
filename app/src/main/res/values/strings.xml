@@ -224,6 +224,10 @@
     <string name="long_press_enter_for_clipboard">Clipboard shortcut on Enter</string>
     <string name="backup_personal_dictionary">Personal dictionary (words and shortcuts)</string>
     <string name="backup_personal_dictionary_summary">Restore adds missing entries and keeps existing words.</string>
+    <string name="backup_clipboard_history">Clipboard history</string>
+    <string name="backup_clipboard_history_summary">Unencrypted; includes pinned and recent clipboard items.</string>
+    <string name="backup_typing_history">Learned words and typing history</string>
+    <string name="backup_typing_history_summary">Unencrypted; includes learned words, typing history, and blacklists.</string>
     <string name="personal_dictionary_unavailable">Personal dictionary unavailable. Enable KeliBoard, or turn off the personal dictionary option.</string>
     <string name="personal_dictionary_restore_failed">Unable to restore personal dictionary entries.</string>
     <string name="personal_dictionary_rollback_failed">Some newly restored dictionary entries could not be removed.</string>
@@ -246,7 +250,7 @@
     <!-- Preferences item and dialog title for backup and restore -->
     <string name="backup_restore_title">Backup and restore</string>
     <!-- Message for backup and restore dialog -->
-    <string name="backup_restore_message">Save or load from file. Warning: restore will overwrite existing data</string>
+    <string name="backup_restore_message">Save or load settings and layouts. Backup files are not encrypted. Warning: restore will overwrite selected data.</string>
     <!-- Error message for backup -->
     <string name="backup_error">Backup error: %s</string>
     <!-- Error message for restore, %s is replaced by the error message -->
@@ -1337,6 +1341,7 @@ New dictionary:
     <!-- new strings should go above the section for gesture data gathering -->
     <string name="prefs_horizontal_key_gap_scale">Horizontal key gap scale</string>
     <string name="prefs_vertical_key_gap_scale">Vertical key gap scale</string>
+    <string name="prefs_key_corner_radius">Key corner radius</string>
     <string name="prefs_top_padding_scale">Extra space above keys</string>
     <string name="clear_clipboard_confirmation">Clear unpinned history and the current clipboard? Pinned entries will be kept.</string>
     <string name="prefs_vibrate_on_repeat">Vibrate on repeated keys</string>

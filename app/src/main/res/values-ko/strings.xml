@@ -154,6 +154,10 @@
     <string name="long_press_enter_for_clipboard">Enter 키의 클립보드 바로가기</string>
     <string name="backup_personal_dictionary">개인사전(단어 및 단축어)</string>
     <string name="backup_personal_dictionary_summary">복원할 때 기존 단어를 유지하고 없는 항목만 추가합니다.</string>
+    <string name="backup_clipboard_history">클립보드 기록</string>
+    <string name="backup_clipboard_history_summary">암호화되지 않으며 고정 및 최근 클립보드 항목이 포함됩니다.</string>
+    <string name="backup_typing_history">학습된 단어 및 입력 기록</string>
+    <string name="backup_typing_history_summary">암호화되지 않으며 학습된 단어, 입력 기록 및 차단 목록이 포함됩니다.</string>
     <string name="personal_dictionary_unavailable">개인사전에 접근할 수 없습니다. KeliBoard를 활성화하거나 개인사전 옵션을 꺼 주세요.</string>
     <string name="personal_dictionary_restore_failed">개인사전 항목을 복원할 수 없습니다.</string>
     <string name="personal_dictionary_rollback_failed">새로 복원한 사전 항목 중 일부를 되돌리지 못했습니다.</string>
@@ -187,7 +191,7 @@
     <string name="autospace_before_gesture_typing">제스처 입력 전 자동 띄어쓰기</string>
     <string name="backspace_reverts_autocorrect">Backspace로 자동 수정 되돌리기</string>
     <string name="backup_error">백업 오류: %s</string>
-    <string name="backup_restore_message">설정을 파일로 저장하거나 불러옵니다. 경고: 복원하면 기존 데이터를 덮어씁니다.</string>
+    <string name="backup_restore_message">설정과 레이아웃을 파일로 저장하거나 불러옵니다. 백업 파일은 암호화되지 않습니다. 경고: 복원하면 선택한 기존 데이터를 덮어씁니다.</string>
     <string name="backup_restore_title">백업 및 복원</string>
     <string name="backup_restored">백업을 복원했습니다.</string>
     <string name="button_backup">백업</string>
@@ -708,6 +712,7 @@
     <string name="ask_later">나중에 묻기</string>
     <string name="prefs_horizontal_key_gap_scale">가로 키 간격 배율</string>
     <string name="prefs_vertical_key_gap_scale">세로 키 간격 배율</string>
+    <string name="prefs_key_corner_radius">키 모서리 둥글기</string>
     <string name="prefs_top_padding_scale">키 위쪽 추가 여백</string>
     <string name="clear_clipboard_confirmation">고정하지 않은 기록과 현재 클립보드를 지우시겠습니까? 고정된 항목은 유지됩니다.</string>
     <string name="prefs_vibrate_on_repeat">반복 키 입력 시 진동</string>

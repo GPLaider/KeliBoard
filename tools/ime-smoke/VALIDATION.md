@@ -1,5 +1,29 @@
 # IME smoke validation
 
+## Security hardening (K-01..K-04), KeliBoard #16 customization, and contribution docs — 2026-12-09 (Asia/Seoul)
+
+Branch: `work/upstream-issues-batch-20261206` (base `fd1cc73c`).
+Evidence on 9950: `build/security-issue16-20261209/final-reg-b49e1c7e/` and `build/security-issue16-20261209/final-reg-000501423003390/` (smoke APK SHA-256: `5fe4f2e84f0a33477f5a7464621b2f2a70d10a750705285e15b7205ef8a93825`).
+
+| Scope | Reference | Verified behavior |
+| --- | --- | --- |
+| Sensitive clipboard history exclusion | K-01 | `ClipboardHistoryManager` excludes `ClipDescription.EXTRA_IS_SENSITIVE` clips (text and URI/image) across `onCreate`, `onPrimaryClipChanged`, and `syncPrimaryClipIfNeeded`, excludes clips copied while an active password field is shown (with non-reversible SHA-256 suppression for timestamp-less fallback), and fixes the API 24+ password-field masking short-circuit while preserving masked 1-tap suggestion paste (`****`) with quick-pin hidden. |
+| Default-branch CI & SHA-pinned actions | K-02, K-03 | `build-test-auto.yml` runs automatically on `push` to `main` with path filters and concurrency control; all 3 GitHub Actions workflows enforce top-level `permissions: contents: read` and pin all 22 external `uses:` steps to verified 40-char commit SHAs. |
+| Backup privacy hardening | K-04 | `AndroidManifest.xml` sets `android:allowBackup="false"` with explicit `res/xml/backup_rules.xml` and `res/xml/data_extraction_rules.xml` excluding databases, files, and preferences from cloud backup and device-to-device transfer; manual ZIP backup (`BackupRestorePreference.kt`) warns that archives are unencrypted and makes clipboard history and learned words/typing history opt-in (`false` by default) while preserving backward-compatible restore. |
+| Opt-in key corner radius & Material outlined Shift icons | KeliBoard #16 | Added `Settings.PREF_KEY_CORNER_RADIUS` (`0..14 dp` slider under Appearance when key borders are enabled on non-Holo styles, default preserving `Material 5dp` / `Rounded 10dp` and `Rounded` pill functional keys) and opt-in Material outlined/filled/locked Shift icons (`sym_keyboard_shift_outline`, `sym_keyboard_shifted_outline`, `sym_keyboard_shift_lock_outline`) in `CustomizeIconsDialog` with immediate theme reload; fixed `SliderPreference` integer `roundToInt()`. |
+| Contribution & AI philosophy docs | `CONTRIBUTING.md`, `AI_USAGE.md` | Updated both files with the maintainer's welcoming contribution and AI/tooling responsibility philosophy. |
+
+### Verification
+
+- `:app:testRunTestsUnitTest` passed **494 / 494** (up from **487 / 487**: +3 `AppearanceAndFeedbackTest`, +1 `ClipboardPinningTest`, +3 `BackupArchiveRestoreTest`, plus `KoreanSettingsTranslationTest`), zero failures, errors, or skips.
+- `:app:lintVitalRelease`, `:app:assembleSmoke`, `:tools:ime-smoke:assembleDebug`, and `:tools:ime-smoke:assembleDebugAndroidTest` passed cleanly; Ruby YAML check confirmed all 3 workflows valid and 22/22 actions SHA-pinned.
+- Physical Android 16 regression runs including new tests `keyCornerRadiusAndOutlinedShiftIconsRenderCleanly` and `sensitiveClipboardExcludedFromHistoryOnDevice` (zero `cleanup_errors` and `diagnostic_errors`, screenshots `42-corner-8dp-shift-outline.png`, `43-corner-8dp-shift-filled.png`, `44-corner-8dp-shift-locked.png` visually verified):
+
+| Physical Android 16 device | `ImeRegressionTest` | Result |
+| --- | --- | --- |
+| Nothing A063 `b49e1c7e` (ko) | **32 / 32 PASS** (`final-reg-b49e1c7e/result.json`) | Clean restore |
+| Nothing A142 `000501423003390` (en) | **32 / 32 PASS** (`final-reg-000501423003390/result.json`) | Clean restore |
+
 ## P1 final wave: dictionary, multilingual, clipboard, gesture, and hardware keyboard — 2026-12-09 (Asia/Seoul)
 
 Branch: `work/upstream-issues-batch-20261206` (base `18548871`).

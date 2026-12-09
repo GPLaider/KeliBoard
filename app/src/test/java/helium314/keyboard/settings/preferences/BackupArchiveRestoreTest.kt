@@ -24,6 +24,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -150,5 +151,93 @@ class BackupArchiveRestoreTest {
         assertFailsWith<IllegalStateException> { restoreBackupArchive(context, bytes.inputStream(), true) }
         assertEquals(before, context.prefs().all)
         assertEquals("original", target.readText())
+    }
+
+    private fun listZipEntries(bytes: ByteArray): Set<String> = buildSet {
+        ZipInputStream(bytes.inputStream()).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                add(entry.name.replace('\\', '/'))
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+    }
+
+    @Test fun defaultBackupExcludesSensitiveClipboardAndTypingHistoryUntilOptedIn() {
+        val clipFile = file("clipboard/sample-${UUID.randomUUID()}.png", "img")
+        val historyFile = file("UserHistoryDictionary.en_US/UserHistoryDictionary.en_US.body", "learned")
+        val blacklistFile = file("blacklists/en-${UUID.randomUUID()}.txt", "blocked")
+        val fontFile = file("custom_font", "ttf")
+        val dbFile = context.getDatabasePath(Database.NAME)
+        val createdDb = !dbFile.exists()
+        if (createdDb) {
+            dbFile.parentFile?.mkdirs()
+            SQLiteDatabase.openOrCreateDatabase(dbFile, null).close()
+            files.add(dbFile)
+        }
+        assertTrue(dbFile.exists())
+
+        val defaultArchive = ByteArrayOutputStream().use { out ->
+            createBackupArchive(context, out, includePersonalDictionary = false)
+            out.toByteArray()
+        }
+        val defaultEntries = listZipEntries(defaultArchive)
+        assertTrue("preferences.json" in defaultEntries)
+        assertTrue("protected_preferences.json" in defaultEntries)
+        assertTrue("custom_font" in defaultEntries)
+        assertFalse(Database.NAME in defaultEntries, "Clipboard DB must be excluded from backup by default")
+        assertFalse(defaultEntries.any { it.startsWith("clipboard/") }, "Clipboard files must be excluded by default")
+        assertFalse(defaultEntries.any { it.startsWith("UserHistoryDictionary") }, "Typing history must be excluded by default")
+        assertFalse(defaultEntries.any { it.startsWith("blacklists/") }, "Blacklists must be excluded by default")
+
+        val optInArchive = ByteArrayOutputStream().use { out ->
+            createBackupArchive(
+                context,
+                out,
+                includePersonalDictionary = false,
+                includeClipboardHistory = true,
+                includeTypingHistory = true,
+            )
+            out.toByteArray()
+        }
+        val optInEntries = listZipEntries(optInArchive)
+        assertTrue(Database.NAME in optInEntries)
+        assertTrue("clipboard/${clipFile.name}" in optInEntries)
+        assertTrue("UserHistoryDictionary.en_US/${historyFile.name}" in optInEntries)
+        assertTrue("blacklists/${blacklistFile.name}" in optInEntries)
+        assertTrue(fontFile.exists())
+    }
+
+    @Test fun deselectedClipboardAndTypingHistoryAreSkippedOnRestore() {
+        val blacklistName = "blacklists/skip-${UUID.randomUUID()}.txt"
+        val blacklistFile = file(blacklistName, "keep-original")
+        val bytes = archive(
+            "preferences.json" to preferences(),
+            blacklistName to "overwritten".toByteArray(),
+            "clipboard/new.png" to "png".toByteArray(),
+            Database.NAME to "corrupt-would-fail-if-read".toByteArray(),
+        )
+        restoreBackupArchive(
+            ctx = context,
+            input = bytes.inputStream(),
+            includePersonalDictionary = false,
+            includeClipboardHistory = false,
+            includeTypingHistory = false,
+        )
+        assertTrue(context.prefs().getBoolean("regression_restore_flag", false))
+        assertEquals("keep-original", blacklistFile.readText())
+        assertFalse(File(context.filesDir, "clipboard/new.png").exists())
+    }
+
+    @Test fun manifestDisablesAutoBackupAndConfiguresExtractionRules() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        assertTrue(manifest.contains("""android:allowBackup="false""""))
+        assertTrue(manifest.contains("""android:fullBackupContent="@xml/backup_rules""""))
+        assertTrue(manifest.contains("""android:dataExtractionRules="@xml/data_extraction_rules""""))
+        assertTrue(File("src/main/res/xml/backup_rules.xml").readText().contains("""domain="database""""))
+        val extractionRules = File("src/main/res/xml/data_extraction_rules.xml").readText()
+        assertTrue(extractionRules.contains("<cloud-backup>"))
+        assertTrue(extractionRules.contains("<device-transfer>"))
     }
 }

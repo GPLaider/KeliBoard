@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.customIconNames
@@ -115,6 +116,7 @@ fun CustomizeIconsDialog(
                     newIcons[iconName] = selectedIcon?.let { ctx.resources.getResourceEntryName(it) } ?: return@runCatching
                     prefs.edit { putString(prefKey, Json.encodeToString(newIcons)) }
                     KeyboardIconsSet.instance.loadIcons(ctx)
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
                 }
                 reloadItem(iconName)
             },
@@ -127,6 +129,7 @@ fun CustomizeIconsDialog(
                     if (icons2.isEmpty()) prefs.edit { remove(prefKey) }
                     else prefs.edit { putString(prefKey, Json.encodeToString(icons2)) }
                     KeyboardIconsSet.instance.loadIcons(ctx)
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
                 }
                 reloadItem(iconName)
             },
@@ -162,6 +165,7 @@ fun CustomizeIconsDialog(
                 onDismissRequest()
                 prefs.edit { remove(prefKey) }
                 KeyboardIconsSet.instance.loadIcons(ctx)
+                KeyboardSwitcher.getInstance().setThemeNeedsReload()
             },
             content = { Text(stringResource(R.string.customize_icons_reset_message)) }
         )

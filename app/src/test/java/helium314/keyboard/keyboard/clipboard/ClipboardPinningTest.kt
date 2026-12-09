@@ -12,6 +12,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
@@ -47,6 +48,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -328,5 +330,117 @@ class ClipboardPinningTest {
         val noHistorySuggestion = ime.clipboardHistoryManager.getClipboardSuggestionView(normalEditor, parent)
         assertNotNull(noHistorySuggestion)
         assertTrue(noHistorySuggestion.findViewById<View>(R.id.clipboard_suggestion_pin).isGone)
+    }
+
+    @Test fun sensitiveClipboardItemsAreExcludedFromHistoryPersistenceAndMaskedInSuggestions() {
+        val prefs = ime.prefs()
+        prefs.edit()
+            .putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true)
+            .putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, true)
+            .commit()
+        Settings.getInstance().onSharedPreferenceChanged(prefs, Settings.PREF_ENABLE_CLIPBOARD_HISTORY)
+        Settings.getInstance().onSharedPreferenceChanged(prefs, Settings.PREF_SUGGEST_CLIPBOARD_CONTENT)
+
+        val clipboard = ime.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val parent = FrameLayout(ime)
+        val normalEditor = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        val passwordEditor = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+
+        // 1. EXTRA_IS_SENSITIVE clip via onPrimaryClipChanged must not be stored in ClipboardDao,
+        //    while still rendering as a masked suggestion chip with quick-pin hidden.
+        val sensitiveClip = ClipData.newPlainText("password", "hunter2-secret")
+        sensitiveClip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+        clipboard.setPrimaryClip(sensitiveClip)
+        ReflectionHelpers.callInstanceMethod<Any?>(
+            sensitiveClip.description,
+            "setTimestamp",
+            ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!, System.currentTimeMillis())
+        )
+        ime.clipboardHistoryManager.onPrimaryClipChanged()
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+
+        assertNull(dao.findByText("hunter2-secret"), "Sensitive clip must not be persisted via onPrimaryClipChanged")
+        assertEquals(0, dao.count())
+        val suggestion = ime.clipboardHistoryManager.getClipboardSuggestionView(normalEditor, parent)
+        assertNotNull(suggestion)
+        assertEquals("*".repeat("hunter2-secret".length), suggestion.findViewById<TextView>(R.id.clipboard_suggestion_text).text.toString())
+        assertTrue(suggestion.findViewById<View>(R.id.clipboard_suggestion_pin).isGone)
+
+        // 2. EXTRA_IS_SENSITIVE clip via syncPrimaryClipIfNeeded (both timestamped and timestamp == 0)
+        //    must not be persisted to ClipboardDao either.
+        val syncedSensitive = ClipData.newPlainText("token", "api-key-999")
+        syncedSensitive.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+        clipboard.setPrimaryClip(syncedSensitive)
+        ReflectionHelpers.callInstanceMethod<Any?>(
+            syncedSensitive.description,
+            "setTimestamp",
+            ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!, System.currentTimeMillis() + 1000L)
+        )
+        ime.clipboardHistoryManager.syncPrimaryClipIfNeeded()
+        assertNull(dao.findByText("api-key-999"), "Timestamped sensitive clip must not be persisted via syncPrimaryClipIfNeeded")
+
+        val legacySensitive = ClipData.newPlainText("legacy-secret", "legacy-pw-123")
+        legacySensitive.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+        clipboard.setPrimaryClip(legacySensitive)
+        ReflectionHelpers.callInstanceMethod<Any?>(
+            legacySensitive.description,
+            "setTimestamp",
+            ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!, 0L)
+        )
+        ime.clipboardHistoryManager.syncPrimaryClipIfNeeded()
+        assertNull(dao.findByText("legacy-pw-123"), "Legacy timestamp==0 sensitive clip must not be persisted")
+
+        // 3. Clip copied while IME is shown in an active password field must not be persisted even
+        //    if the source app omitted EXTRA_IS_SENSITIVE, and syncPrimaryClipIfNeeded must not save it later.
+        clipboard.removePrimaryClipChangedListener(ime.clipboardHistoryManager)
+        val spyIme = org.mockito.Mockito.spy(ime)
+        org.mockito.Mockito.doReturn(true).`when`(spyIme).isInputViewShown
+        org.mockito.Mockito.doReturn(passwordEditor).`when`(spyIme).currentInputEditorInfo
+        val manager = helium314.keyboard.latin.ClipboardHistoryManager(spyIme)
+        manager.onCreate()
+        try {
+            val passwordFieldClip = ClipData.newPlainText("pw-box", "copied-from-pw-field")
+            clipboard.setPrimaryClip(passwordFieldClip)
+            ReflectionHelpers.callInstanceMethod<Any?>(
+                passwordFieldClip.description,
+                "setTimestamp",
+                ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!, 0L)
+            )
+            manager.onPrimaryClipChanged()
+            assertNull(dao.findByText("copied-from-pw-field"), "Clip copied in active password field must not be persisted")
+
+            // Switching to a normal editor and running syncPrimaryClipIfNeeded must still exclude it.
+            org.mockito.Mockito.doReturn(normalEditor).`when`(spyIme).currentInputEditorInfo
+            manager.syncPrimaryClipIfNeeded()
+            assertNull(dao.findByText("copied-from-pw-field"), "Password-field clip must not be persisted on subsequent sync")
+        } finally {
+            manager.onDestroy()
+            clipboard.addPrimaryClipChangedListener(ime.clipboardHistoryManager)
+        }
+
+        // 4. Normal non-sensitive clips still persist cleanly and mask when displayed in a password editor.
+        val normalClip = ClipData.newPlainText("plain", "regular-note")
+        clipboard.setPrimaryClip(normalClip)
+        ReflectionHelpers.callInstanceMethod<Any?>(
+            normalClip.description,
+            "setTimestamp",
+            ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!, System.currentTimeMillis() + 2000L)
+        )
+        ime.clipboardHistoryManager.onPrimaryClipChanged()
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        assertNotNull(dao.findByText("regular-note"), "Normal non-sensitive clip must still be persisted")
+
+        val pwSuggestion = ime.clipboardHistoryManager.getClipboardSuggestionView(passwordEditor, parent)
+        assertNotNull(pwSuggestion)
+        assertEquals("*".repeat("regular-note".length), pwSuggestion.findViewById<TextView>(R.id.clipboard_suggestion_text).text.toString())
+        assertTrue(pwSuggestion.findViewById<View>(R.id.clipboard_suggestion_pin).isGone)
     }
 }

@@ -81,6 +81,9 @@ fun AppearanceScreen(
             Settings.PREF_HORIZONTAL_KEY_GAP_SCALE_PREFIX else null,
         if (prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS))
             Settings.PREF_VERTICAL_KEY_GAP_SCALE_PREFIX else null,
+        if (prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
+            && prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) != KeyboardTheme.STYLE_HOLO)
+            Settings.PREF_KEY_CORNER_RADIUS else null,
         Settings.PREF_TOP_PADDING_SCALE_PREFIX,
         Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX,
         Settings.PREF_BOTTOM_ROW_SCALE_PREFIX,
@@ -274,6 +277,17 @@ fun createAppearanceSettings(context: Context) = listOf(
             ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
         }
     }.toTypedArray(),
+    Setting(context, Settings.PREF_KEY_CORNER_RADIUS, R.string.prefs_key_corner_radius) { setting ->
+        val prefs = LocalContext.current.prefs()
+        SliderPreference(
+            name = setting.title,
+            key = setting.key,
+            default = Defaults.PREF_KEY_CORNER_RADIUS(prefs),
+            range = Defaults.KEY_CORNER_RADIUS_MIN_DP.toFloat()..Defaults.KEY_CORNER_RADIUS_MAX_DP.toFloat(),
+            stepSize = 1,
+            description = { "$it dp" },
+        ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+    },
     Setting(context, Settings.PREF_TOP_PADDING_SCALE_PREFIX, R.string.prefs_top_padding_scale) { setting ->
         KeyboardScalePreference(
             name = setting.title,

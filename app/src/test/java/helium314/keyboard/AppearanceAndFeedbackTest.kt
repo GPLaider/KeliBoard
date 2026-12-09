@@ -6,10 +6,15 @@ import android.os.VibrationAttributes
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableContainer
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.TextView
+import androidx.core.util.TypedValueCompat
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.LatinIME
@@ -22,6 +27,7 @@ import helium314.keyboard.keyboard.internal.PointerTrackerQueue
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.KeyDrawParams
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.ResourceUtils
@@ -214,5 +220,154 @@ class AppearanceAndFeedbackTest {
             ReflectionHelpers.ClassParameter.from(KeyDrawParams::class.java, KeyDrawParams()))
         Mockito.verify(canvas, Mockito.never()).drawText(Mockito.eq("Custom spacebar"),
             Mockito.anyFloat(), Mockito.anyFloat(), Mockito.any(Paint::class.java))
+    }
+
+    private fun collectGradientRadii(drawable: Drawable?, out: MutableList<Float>) {
+        when (drawable) {
+            is GradientDrawable -> out.add(drawable.cornerRadius)
+            is LayerDrawable -> {
+                for (i in 0 until drawable.numberOfLayers) {
+                    collectGradientRadii(drawable.getDrawable(i), out)
+                }
+            }
+            is DrawableContainer -> {
+                val state = drawable.constantState as? DrawableContainer.DrawableContainerState ?: return
+                for (i in 0 until state.childCount) {
+                    collectGradientRadii(state.getChild(i), out)
+                }
+            }
+        }
+    }
+
+    @Test fun keyCornerRadiusCustomizesBorderedMaterialKeysAndRestoresDefaultCleanly() {
+        val switcher = KeyboardSwitcher.getInstance()
+        val dm = ime.resources.displayMetrics
+        val default5dp = TypedValueCompat.dpToPx(5f, dm)
+        val custom8dp = TypedValueCompat.dpToPx(8f, dm)
+
+        try {
+            prefs.edit()
+                .putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_MATERIAL)
+                .putBoolean(Settings.PREF_THEME_KEY_BORDERS, true)
+                .remove(Settings.PREF_KEY_CORNER_RADIUS)
+                .commit()
+            reload()
+            assertEquals(-1, Settings.getValues().mKeyCornerRadiusDp)
+            assertEquals(Defaults.KEY_CORNER_RADIUS_MATERIAL_DP, Defaults.PREF_KEY_CORNER_RADIUS(prefs))
+
+            switcher.setThemeNeedsReload()
+            switcher.onCreateInputView(ime, false)
+            val defaultKeyBg = ReflectionHelpers.getField<Drawable>(switcher.mainKeyboardView, "mKeyBackground")
+            val defaultRadii = mutableListOf<Float>()
+            collectGradientRadii(defaultKeyBg, defaultRadii)
+            assertTrue(defaultRadii.isNotEmpty() && defaultRadii.all { kotlin.math.abs(it - default5dp) < 0.01f })
+
+            prefs.edit().putInt(Settings.PREF_KEY_CORNER_RADIUS, 8).commit()
+            reload()
+            assertEquals(8, Settings.getValues().mKeyCornerRadiusDp)
+            switcher.setThemeNeedsReload()
+            switcher.onCreateInputView(ime, false)
+            for (fieldName in listOf("mKeyBackground", "mFunctionalKeyBackground", "mSpacebarBackground", "mActionKeyBackground")) {
+                val bg = ReflectionHelpers.getField<Drawable>(switcher.mainKeyboardView, fieldName)
+                val radii = mutableListOf<Float>()
+                collectGradientRadii(bg, radii)
+                assertTrue(radii.isNotEmpty() && radii.all { kotlin.math.abs(it - custom8dp) < 0.01f },
+                    "$fieldName radii=$radii expected=$custom8dp")
+            }
+
+            // Resetting to default must not have mutated cached XML resource drawables.
+            prefs.edit().remove(Settings.PREF_KEY_CORNER_RADIUS).commit()
+            reload()
+            switcher.setThemeNeedsReload()
+            switcher.onCreateInputView(ime, false)
+            val restoredBg = ReflectionHelpers.getField<Drawable>(switcher.mainKeyboardView, "mKeyBackground")
+            val restoredRadii = mutableListOf<Float>()
+            collectGradientRadii(restoredBg, restoredRadii)
+            assertTrue(restoredRadii.isNotEmpty() && restoredRadii.all { kotlin.math.abs(it - default5dp) < 0.01f })
+        } finally {
+            prefs.edit().remove(Settings.PREF_KEY_CORNER_RADIUS).remove(Settings.PREF_THEME_KEY_BORDERS)
+                .remove(Settings.PREF_THEME_STYLE).commit()
+            reload()
+        }
+    }
+
+    @Test fun keyCornerRadiusPreservesRoundedPillFunctionalKeysAndClampsRange() {
+        val switcher = KeyboardSwitcher.getInstance()
+        val dm = ime.resources.displayMetrics
+        val custom6dp = TypedValueCompat.dpToPx(6f, dm)
+        val pill500dp = TypedValueCompat.dpToPx(500f, dm)
+
+        try {
+            prefs.edit()
+                .putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED)
+                .putBoolean(Settings.PREF_THEME_KEY_BORDERS, true)
+                .putInt(Settings.PREF_KEY_CORNER_RADIUS, 99)
+                .commit()
+            reload()
+            assertEquals(Defaults.KEY_CORNER_RADIUS_ROUNDED_DP, Defaults.PREF_KEY_CORNER_RADIUS(prefs))
+            assertEquals(Defaults.KEY_CORNER_RADIUS_MAX_DP, Settings.getValues().mKeyCornerRadiusDp)
+
+            prefs.edit().putInt(Settings.PREF_KEY_CORNER_RADIUS, 6).commit()
+            reload()
+            switcher.setThemeNeedsReload()
+            switcher.onCreateInputView(ime, false)
+
+            val normalBg = ReflectionHelpers.getField<Drawable>(switcher.mainKeyboardView, "mKeyBackground")
+            val normalRadii = mutableListOf<Float>()
+            collectGradientRadii(normalBg, normalRadii)
+            assertTrue(normalRadii.any { kotlin.math.abs(it - custom6dp) < 0.01f })
+            assertTrue(normalRadii.any { kotlin.math.abs(it - pill500dp) < 0.01f })
+
+            val functionalBg = ReflectionHelpers.getField<Drawable>(switcher.mainKeyboardView, "mFunctionalKeyBackground")
+            val functionalRadii = mutableListOf<Float>()
+            collectGradientRadii(functionalBg, functionalRadii)
+            assertTrue(functionalRadii.isNotEmpty() && functionalRadii.all { kotlin.math.abs(it - pill500dp) < 0.01f })
+        } finally {
+            prefs.edit().remove(Settings.PREF_KEY_CORNER_RADIUS).remove(Settings.PREF_THEME_KEY_BORDERS)
+                .remove(Settings.PREF_THEME_STYLE).commit()
+            reload()
+        }
+    }
+
+    @Test fun outlinedShiftIconsAreOptInInIconCustomizerAndLoadCorrectly() {
+        val icons = KeyboardIconsSet.instance
+        try {
+            prefs.edit()
+                .putString(Settings.PREF_ICON_STYLE, KeyboardTheme.STYLE_MATERIAL)
+                .remove(Settings.PREF_CUSTOM_ICON_NAMES)
+                .commit()
+            KeyboardIconsSet.needsReload = true
+            icons.loadIcons(ime)
+
+            // Default Material Shift icons remain untouched.
+            assertEquals(R.drawable.sym_keyboard_shift_lxx, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY])
+            assertEquals(R.drawable.sym_keyboard_shift_lxx, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED])
+            assertEquals(R.drawable.sym_keyboard_shift_lock_lxx, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED])
+
+            // All 3 outlined Material Shift icons are offered in CustomizeIconsDialog options.
+            val allIcons = KeyboardIconsSet.getAllIcons(ime)
+            assertTrue(allIcons[KeyboardIconsSet.NAME_SHIFT_KEY]!!.contains(R.drawable.sym_keyboard_shift_outline))
+            assertTrue(allIcons[KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED]!!.contains(R.drawable.sym_keyboard_shifted_outline))
+            assertTrue(allIcons[KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED]!!.contains(R.drawable.sym_keyboard_shift_lock_outline))
+
+            // Opting in via PREF_CUSTOM_ICON_NAMES loads all 3 outlined Shift drawables cleanly.
+            prefs.edit().putString(
+                Settings.PREF_CUSTOM_ICON_NAMES,
+                """{"shift_key":"sym_keyboard_shift_outline","shift_key_shifted":"sym_keyboard_shifted_outline","shift_key_locked":"sym_keyboard_shift_lock_outline"}"""
+            ).commit()
+            KeyboardIconsSet.needsReload = true
+            icons.loadIcons(ime)
+
+            assertEquals(R.drawable.sym_keyboard_shift_outline, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY])
+            assertEquals(R.drawable.sym_keyboard_shifted_outline, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED])
+            assertEquals(R.drawable.sym_keyboard_shift_lock_outline, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED])
+            assertTrue(icons.getIconDrawable(KeyboardIconsSet.NAME_SHIFT_KEY) != null)
+            assertTrue(icons.getIconDrawable(KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED) != null)
+            assertTrue(icons.getIconDrawable(KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED) != null)
+        } finally {
+            prefs.edit().remove(Settings.PREF_CUSTOM_ICON_NAMES).remove(Settings.PREF_ICON_STYLE).commit()
+            KeyboardIconsSet.needsReload = true
+            icons.loadIcons(ime)
+        }
     }
 }

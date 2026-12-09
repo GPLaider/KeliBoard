@@ -10,7 +10,10 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.PorterDuff
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableContainer
+import android.graphics.drawable.DrawableWrapper
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.view.View
 import android.widget.ImageView
@@ -691,3 +694,34 @@ enum class ColorType {
 
 // this is not used any more, but we keep in case a colorMap does not get filled for whatever reason
 fun ColorType.default() = ColorUtils.setAlphaComponent(name.hashCode() and 0xffffff, 255)
+
+fun applyKeyCornerRadius(drawable: Drawable?, radiusPx: Float, pillThresholdPx: Float) {
+    if (drawable == null || radiusPx < 0f) return
+    when (val mutated = drawable.mutate()) {
+        is GradientDrawable -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                if (mutated.shape != GradientDrawable.RECTANGLE) return
+                if (mutated.cornerRadius >= pillThresholdPx) return
+            } else if (mutated.intrinsicWidth > 0 && mutated.intrinsicHeight > 0) {
+                return
+            }
+            mutated.cornerRadius = radiusPx
+        }
+        is LayerDrawable -> {
+            for (i in 0 until mutated.numberOfLayers) {
+                applyKeyCornerRadius(mutated.getDrawable(i), radiusPx, pillThresholdPx)
+            }
+        }
+        is DrawableContainer -> {
+            val state = mutated.constantState as? DrawableContainer.DrawableContainerState ?: return
+            for (i in 0 until state.childCount) {
+                applyKeyCornerRadius(state.getChild(i), radiusPx, pillThresholdPx)
+            }
+        }
+        else -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && mutated is DrawableWrapper) {
+                applyKeyCornerRadius(mutated.drawable, radiusPx, pillThresholdPx)
+            }
+        }
+    }
+}

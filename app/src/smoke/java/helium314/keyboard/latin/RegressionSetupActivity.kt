@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.core.content.edit
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.LayoutParser
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.settings.Settings
@@ -38,7 +40,7 @@ class RegressionSetupActivity : Activity() {
             "autocap-multiline", "emoji-search-bg", "emoji-search-incognito",
             "recapitalize-backward", "recapitalize-backward-unicode", "recapitalize-forward",
             "option-scaled", "option-toolbar-padding", "option-symbols", "option-tab", "option-repeat", "appearance-split",
-            "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "clipboard-clear",
+            "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "appearance-corner-outline", "clipboard-clear",
             "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default",
             "waves-autocorrect", "waves-panels", "waves-inline-emoji", "waves-nav-tint", "waves-nav-untinted",
             "p1-typing-and-strip", "p1-final-wave" ->
@@ -169,9 +171,24 @@ class RegressionSetupActivity : Activity() {
             remove(Settings.PREF_INLINE_EMOJI_SEARCH)
             remove(Settings.PREF_VARIABLE_TOOLBAR_DIRECTION)
             remove(Settings.PREF_NAVBAR_COLOR)
-            if (preferences.getString(Settings.PREF_THEME_COLORS, null) == "waves-nav")
+            remove(Settings.PREF_KEY_CORNER_RADIUS)
+            remove(Settings.PREF_CUSTOM_ICON_NAMES)
+            remove(Settings.PREF_THEME_STYLE)
+            remove(Settings.PREF_ICON_STYLE)
+            if (preferences.getString(Settings.PREF_THEME_COLORS, null) in listOf("waves-nav", KeyboardTheme.THEME_DARKER))
                 remove(Settings.PREF_THEME_COLORS)
             when (scenario) {
+                "appearance-corner-outline" -> {
+                    putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_MATERIAL)
+                    putBoolean(Settings.PREF_THEME_DAY_NIGHT, false)
+                    putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_DARKER)
+                    putInt(Settings.PREF_KEY_CORNER_RADIUS, 8)
+                    putString(
+                        Settings.PREF_CUSTOM_ICON_NAMES,
+                        """{"shift_key":"sym_keyboard_shift_outline","shift_key_shifted":"sym_keyboard_shifted_outline","shift_key_locked":"sym_keyboard_shift_lock_outline"}"""
+                    )
+                    KeyboardIconsSet.needsReload = true
+                }
                 "waves-autocorrect" -> {
                     putBoolean(Settings.PREF_MORE_AUTO_CORRECTION, true)
                     putFloat(Settings.PREF_AUTO_CORRECT_CONFIDENCE, 1f)
@@ -237,6 +254,7 @@ class RegressionSetupActivity : Activity() {
         }
         SubtypeSettings.init(this)
         RichInputMethodManager.getInstance().refreshSubtypeCaches()
+        KeyboardIconsSet.needsReload = true
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
         KeyboardSwitcher.getInstance().switchToSubtype(settingsSubtype.toAdditionalSubtype())
         startActivity(Intent().setComponent(ComponentName("io.github.gplaider.keliboard.imesmoke",

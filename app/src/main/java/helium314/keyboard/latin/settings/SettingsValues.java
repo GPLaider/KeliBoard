@@ -108,6 +108,8 @@ public class SettingsValues {
     public final float mHorizontalKeyGapScale;
     public final float mVerticalKeyGapScale;
     public final float mTopPaddingScale;
+    public final int mKeyCornerRadiusDp;
+    public final float mKeyCornerRadiusPx;
     public final String mShowMorePopupKeys;
     public final List<String> mPopupKeyOrder;
     public final List<String> mPopupKeyHintOrder;
@@ -344,6 +346,10 @@ public class SettingsValues {
         mHorizontalKeyGapScale = Settings.readHorizontalKeyGapScale(prefs, isLandscape, isFolded);
         mVerticalKeyGapScale = Settings.readVerticalKeyGapScale(prefs, isLandscape, isFolded);
         mTopPaddingScale = Settings.readTopPaddingScale(prefs, isLandscape, isFolded);
+        mKeyCornerRadiusDp = Settings.readKeyCornerRadiusDp(prefs);
+        mKeyCornerRadiusPx = mKeyCornerRadiusDp >= 0
+                ? TypedValueCompat.dpToPx(mKeyCornerRadiusDp, res.getDisplayMetrics())
+                : -1f;
         mSettingsValuesForSuggestion = new SettingsValuesForSuggestion(
                 mBlockPotentiallyOffensive,
                 prefs.getBoolean(Settings.PREF_GESTURE_SPACE_AWARE, Defaults.PREF_GESTURE_SPACE_AWARE)

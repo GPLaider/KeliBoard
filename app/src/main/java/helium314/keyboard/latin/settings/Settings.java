@@ -59,6 +59,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_THEME_COLORS = "theme_colors";
     public static final String PREF_THEME_COLORS_NIGHT = "theme_colors_night";
     public static final String PREF_THEME_KEY_BORDERS = "theme_key_borders";
+    public static final String PREF_KEY_CORNER_RADIUS = "key_corner_radius";
     public static final String PREF_THEME_DAY_NIGHT = "theme_auto_day_night";
     public static final String PREF_USER_COLORS_PREFIX = "user_colors_";
     public static final String PREF_USER_ALL_COLORS_PREFIX = "user_all_colors_";
@@ -520,6 +521,13 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static float readTopPaddingScale(SharedPreferences prefs, boolean landscape, boolean folded) {
         int index = SettingsKt.findIndexOfDefaultSetting(landscape, folded);
         return prefs.getFloat(SettingsKt.createPrefKeyForBooleanSettings(PREF_TOP_PADDING_SCALE_PREFIX, index, 2), 0f);
+    }
+
+    public static int readKeyCornerRadiusDp(final SharedPreferences prefs) {
+        if (!prefs.contains(PREF_KEY_CORNER_RADIUS)) return -1;
+        final int value = prefs.getInt(PREF_KEY_CORNER_RADIUS, -1);
+        if (value < 0) return -1;
+        return Math.max(Defaults.KEY_CORNER_RADIUS_MIN_DP, Math.min(Defaults.KEY_CORNER_RADIUS_MAX_DP, value));
     }
 
     public static boolean readHasHardwareKeyboard(final Configuration conf) {

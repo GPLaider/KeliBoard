@@ -6,6 +6,7 @@
 
 package helium314.keyboard.keyboard;
 
+import static helium314.keyboard.keyboard.KeyboardTheme.STYLE_HOLO;
 import static helium314.keyboard.keyboard.KeyboardTheme.STYLE_ROUNDED;
 
 import android.content.Context;
@@ -26,6 +27,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.TypedValueCompat;
 
 import helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView;
 import helium314.keyboard.keyboard.internal.KeyDrawParams;
@@ -34,9 +36,11 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
+import helium314.keyboard.latin.common.ColorsKt;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.StringUtilsKt;
 import helium314.keyboard.latin.settings.Settings;
+import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.suggestions.MoreSuggestions;
 import helium314.keyboard.latin.suggestions.MoreSuggestionsView;
 import helium314.keyboard.latin.utils.TypefaceUtils;
@@ -106,7 +110,8 @@ public class KeyboardView extends View {
 
     public KeyboardView(final Context context, final AttributeSet attrs, final int defStyle) {
         super(context, attrs, defStyle);
-        mColors = Settings.getValues().mColors;
+        final SettingsValues settingsValues = Settings.getValues();
+        mColors = settingsValues.mColors;
 
         final TypedArray keyboardViewAttr = context.obtainStyledAttributes(attrs,
                 R.styleable.KeyboardView, defStyle, R.style.KeyboardView);
@@ -123,6 +128,20 @@ public class KeyboardView extends View {
             mActionKeyBackground = mColors.selectAndColorDrawable(keyboardViewAttr, ColorType.ACTION_KEY_POPUP_KEYS_BACKGROUND);
         else
             mActionKeyBackground = mColors.selectAndColorDrawable(keyboardViewAttr, ColorType.ACTION_KEY_BACKGROUND);
+        if (mColors.getHasKeyBorders()
+                && !STYLE_HOLO.equals(mColors.getThemeStyle())
+                && settingsValues.mKeyCornerRadiusPx >= 0f) {
+            final float radiusPx = settingsValues.mKeyCornerRadiusPx;
+            final float pillThresholdPx = TypedValueCompat.dpToPx(100f, getResources().getDisplayMetrics());
+            ColorsKt.applyKeyCornerRadius(mKeyBackground, radiusPx, pillThresholdPx);
+            ColorsKt.applyKeyCornerRadius(mSpacebarBackground, radiusPx, pillThresholdPx);
+            if (!STYLE_ROUNDED.equals(mColors.getThemeStyle())) {
+                ColorsKt.applyKeyCornerRadius(mFunctionalKeyBackground, radiusPx, pillThresholdPx);
+                if (!(this instanceof PopupKeysKeyboardView)) {
+                    ColorsKt.applyKeyCornerRadius(mActionKeyBackground, radiusPx, pillThresholdPx);
+                }
+            }
+        }
 
         mSpacebarIconWidthRatio = keyboardViewAttr.getFloat(
                 R.styleable.KeyboardView_spacebarIconWidthRatio, 1.0f);

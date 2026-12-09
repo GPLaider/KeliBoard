@@ -298,15 +298,22 @@ class KeyboardIconsSet private constructor() {
             }
         } }
 
+        private val extraIconsByName by lazy { mapOf(
+            NAME_SHIFT_KEY to listOf(R.drawable.sym_keyboard_shift_outline),
+            NAME_SHIFT_KEY_SHIFTED to listOf(R.drawable.sym_keyboard_shifted_outline),
+            NAME_SHIFT_KEY_LOCKED to listOf(R.drawable.sym_keyboard_shift_lock_outline),
+        ) }
+
         fun getAllIcons(context: Context): Map<String, List<Int>> {
             // currently active style first
             val iconStyle = context.prefs().getString(Settings.PREF_ICON_STYLE, Defaults.PREF_ICON_STYLE(context.prefs()))
             return keyboardIconsMaterial.entries.associate { (name, id) ->
-                name to when (iconStyle) {
+                val baseIcons = when (iconStyle) {
                     KeyboardTheme.STYLE_HOLO -> listOfNotNull(keyboardIconsHolo[name], keyboardIconsRounded[name], id)
                     KeyboardTheme.STYLE_ROUNDED -> listOfNotNull(keyboardIconsRounded[name], id, keyboardIconsHolo[name])
                     else -> listOfNotNull(id, keyboardIconsRounded[name], keyboardIconsHolo[name])
                 }
+                name to (baseIcons + extraIconsByName[name].orEmpty()).distinct()
             }
         }
 

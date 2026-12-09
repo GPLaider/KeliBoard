@@ -49,6 +49,18 @@ object Defaults {
     const val PREF_THEME_COLORS = KeyboardTheme.THEME_LIGHT
     const val PREF_THEME_COLORS_NIGHT = KeyboardTheme.THEME_DARK
     const val PREF_THEME_KEY_BORDERS = false
+    const val KEY_CORNER_RADIUS_MATERIAL_DP = 5
+    const val KEY_CORNER_RADIUS_ROUNDED_DP = 10
+    const val KEY_CORNER_RADIUS_MIN_DP = 0
+    const val KEY_CORNER_RADIUS_MAX_DP = 14
+    @JvmStatic
+    fun defaultKeyCornerRadiusDp(themeStyle: String?): Int = when (themeStyle) {
+        KeyboardTheme.STYLE_ROUNDED -> KEY_CORNER_RADIUS_ROUNDED_DP
+        else -> KEY_CORNER_RADIUS_MATERIAL_DP
+    }
+    @JvmStatic
+    fun PREF_KEY_CORNER_RADIUS(prefs: SharedPreferences): Int =
+        defaultKeyCornerRadiusDp(prefs.getString(Settings.PREF_THEME_STYLE, PREF_THEME_STYLE))
     @JvmField
     val PREF_THEME_DAY_NIGHT = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     const val PREF_CUSTOM_ICON_NAMES = ""

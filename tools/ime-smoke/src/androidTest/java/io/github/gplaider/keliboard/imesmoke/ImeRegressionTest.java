@@ -3,12 +3,14 @@ package io.github.gplaider.keliboard.imesmoke;
 
 import static org.junit.Assert.*;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.PersistableBundle;
 import android.os.SystemClock;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -1191,5 +1193,57 @@ public final class ImeRegressionTest {
         assertEquals("Multiline paste must preserve line break", "line1\nline2", pastedText[0]);
         evidence("41-p1-final-wave-verified");
         step("PASS #2277/#2497/#1415/#2296: Expandable incognito indicator, finalized Search action, and multiline paste all work");
+    }
+
+    @Test public void keyCornerRadiusAndOutlinedShiftIconsRenderCleanly() throws Exception {
+        scenario("appearance-corner-outline");
+        key("a").click();
+        text("a");
+        evidence("42-corner-8dp-shift-outline");
+
+        // Single Shift tap switches to filled Shift arrow and types uppercase.
+        Rect shiftBounds = shiftKey().getVisibleBounds();
+        device.click(shiftBounds.centerX(), shiftBounds.centerY());
+        SystemClock.sleep(200);
+        evidence("43-corner-8dp-shift-filled");
+        key("B").click();
+        text("aB");
+
+        // Fast double-tap on Shift switches to Caps Lock arrow with bottom bar and types consecutive uppercase.
+        device.click(shiftBounds.centerX(), shiftBounds.centerY());
+        SystemClock.sleep(80);
+        device.click(shiftBounds.centerX(), shiftBounds.centerY());
+        SystemClock.sleep(200);
+        evidence("44-corner-8dp-shift-locked");
+        key("C").click();
+        key("D").click();
+        text("aBCD");
+        step("PASS KeliBoard #16: Custom 8dp key corner radius and opt-in outlined/filled/locked Shift icons render and type cleanly");
+    }
+
+    @Test public void sensitiveClipboardExcludedFromHistoryOnDevice() throws Exception {
+        scenario("clipboard-clear");
+        dictionaryFixture("seed-clear-clipboard");
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            ClipData sensitive = ClipData.newPlainText("secret", "KeliBoard-sensitive-pw");
+            PersistableBundle extras = new PersistableBundle();
+            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+            sensitive.getDescription().setExtras(extras);
+            cm.setPrimaryClip(sensitive);
+        });
+        SystemClock.sleep(400);
+        // Also copy a normal clip afterward so we verify history sync still captures non-sensitive text.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("plain", "KeliBoard-normal-note"));
+        });
+        SystemClock.sleep(400);
+        toolbarKey("clipboard").click();
+        assertTrue("Normal clip missing from clipboard history",
+                device.wait(Until.hasObject(By.pkg(target).text("KeliBoard-normal-note")), TIMEOUT));
+        assertNull("Sensitive clip leaked into clipboard history",
+                device.findObject(By.pkg(target).text("KeliBoard-sensitive-pw")));
+        step("PASS K-01: EXTRA_IS_SENSITIVE clipboard item is excluded from history while normal clips persist");
     }
 }
