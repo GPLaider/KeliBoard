@@ -79,7 +79,15 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // store the original SuggestedWordInfo for typed word, as it will be removed
         // we may want to re-add it in case auto-correction happens, so that the original word can at least be selected
         // we check against the capitalizedTypedWord because getTransformedSuggestedWordInfoList adjusts for capsMode
-        val typedWordFirstOccurrenceWordInfo = suggestionsContainer.firstOrNull { it.mWord == capitalizedTypedWord }
+        // Prefer an exact match from the active locale when available so another language's copy
+        // doesn't shadow it and trigger a spurious cross-locale autocorrection (#2475).
+        val scoreLimitForTypedWord = Settings.getValues().mScoreLimitForAutocorrect
+        val currentLocale = mDictionaryFacilitator.currentLocale
+        val typedWordFirstOccurrenceWordInfo = suggestionsContainer.firstOrNull {
+            it.mWord == capitalizedTypedWord
+                && it.mSourceDict.mLocale == currentLocale
+                && it.mScore > scoreLimitForTypedWord
+        } ?: suggestionsContainer.firstOrNull { it.mWord == capitalizedTypedWord }
         val firstOccurrenceOfTypedWordInSuggestions = SuggestedWordInfo.removeDupsAndTypedWord(capitalizedTypedWord, suggestionsContainer)
         makeFirstTwoSuggestionsNonEmoji(suggestionsContainer)
 
@@ -245,7 +253,18 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                     // don't allow if suggestion has too low score
                     return true to false
                 }
-                if (firstSuggestion.mSourceDict.mLocale !== typedWordInfo.mSourceDict.mLocale) {
+                // Do not let non-main/non-user dictionaries (e.g. user history, contacts, apps)
+                // randomly capitalize a valid lowercase main-dictionary word mid-sentence (#1739).
+                if (typedWordInfo.mSourceDict.mDictType == Dictionary.TYPE_MAIN
+                    && StringUtils.getCapitalizationType(typedWordString) == StringUtils.CAPITALIZE_NONE
+                    && !firstSuggestion.isKindOf(SuggestedWordInfo.KIND_WHITELIST)
+                    && firstSuggestion.mSourceDict.mDictType != Dictionary.TYPE_MAIN
+                    && firstSuggestion.mSourceDict.mDictType != Dictionary.TYPE_USER
+                    && firstSuggestion.mWord.equals(typedWordString, ignoreCase = true)
+                ) {
+                    return true to false
+                }
+                if (firstSuggestion.mSourceDict.mLocale != typedWordInfo.mSourceDict.mLocale) {
                     // dict locale different -> return the better match
                     return true to (dictLocale == firstSuggestion.mSourceDict.mLocale)
                 }

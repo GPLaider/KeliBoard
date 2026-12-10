@@ -345,10 +345,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
         if (addCloseButton) {
             val wrapper = LinearLayout(context)
-            suggestionsStrip.doOnNextLayout {
-                wrapper.layoutParams = LinearLayout.LayoutParams(suggestionsStrip.width - 30.dpToPx(resources), LayoutParams.MATCH_PARENT)
+            wrapper.layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+            if (view != null) {
+                wrapper.addView(view)
             }
-            wrapper.addView(view)
             suggestionsStrip.addView(wrapper)
 
             val closeButton = createToolbarKey(context, ToolbarKey.CLOSE_HISTORY)
@@ -358,11 +358,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 listener.removeExternalSuggestions()
             }
             suggestionsStrip.addView(closeButton)
+            // Inline autofill suggestions (e.g. password managers) must reveal the strip even on
+            // password / NO_SUGGESTIONS fields where mAutoHideToolbar is false (#1471).
+            setToolbarVisibility(false)
         } else {
-            suggestionsStrip.addView(view)
+            if (view != null) {
+                suggestionsStrip.addView(view)
+            }
+            if (Settings.getValues().mAutoHideToolbar) setToolbarVisibility(false)
         }
-
-        if (Settings.getValues().mAutoHideToolbar) setToolbarVisibility(false)
     }
 
     fun setMoreSuggestionsHeight(remainingHeight: Int) {

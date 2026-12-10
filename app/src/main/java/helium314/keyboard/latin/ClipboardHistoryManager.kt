@@ -626,7 +626,8 @@ class ClipboardHistoryManager(
         internal fun canSuggestRecentScreenshot(deviceLocked: Boolean, inputType: Int): Boolean =
             !deviceLocked && !InputTypeUtils.isAnyPasswordInputType(inputType) && !InputTypeUtils.isNumberInputType(inputType)
 
-        internal fun isCrossProfileClient(clientUid: Int, imeUid: Int): Boolean =
+        @JvmStatic
+        fun isCrossProfileClient(clientUid: Int, imeUid: Int): Boolean =
             UserHandleCompat.getUserHandleForUid(clientUid) != UserHandleCompat.getUserHandleForUid(imeUid)
 
         internal fun isScreenshot(displayName: String?, relativePath: String?, bucketName: String?): Boolean =

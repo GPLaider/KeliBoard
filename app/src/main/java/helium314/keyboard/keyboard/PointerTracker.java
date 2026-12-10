@@ -33,6 +33,7 @@ import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.latin.common.InputPointers;
+import helium314.keyboard.latin.common.StringUtils;
 import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsValues;
@@ -1122,12 +1123,27 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final boolean isInSlidingKeyInput = mIsInSlidingKeyInput;
         resetKeySelectionByDraggingFinger();
         mIsDetectingGesture = false;
-        final Key currentKey = mCurrentKey;
+        final Key pressedKey = mCurrentKey;
         mCurrentKey = null;
         final int currentRepeatingKeyCode = mCurrentRepeatingKeyCode;
         mCurrentRepeatingKeyCode = Constants.NOT_A_CODE;
         // Release the last pressed key.
-        setReleasedKeyGraphics(currentKey, true);
+        setReleasedKeyGraphics(pressedKey, true);
+        Key currentKey = pressedKey;
+        // If auto-caps asynchronously shifted the keyboard while a lowercase key was held down
+        // (e.g. typing quickly right after sending a chat message, #994), emit the matching
+        // title-case key at the same coordinates without disturbing non-auto-shift rollovers.
+        if (mKeyboardLayoutHasBeenChanged && pressedKey != null && mKeyboard != null
+                && mKeyboard.mId.getElement() == KeyboardElement.ALPHABET_AUTOMATIC_SHIFTED
+                && !pressedKey.isModifier() && Character.isLowerCase(pressedKey.getCode())) {
+            final Key updatedKey = mKeyDetector.detectHitKey(mKeyX, mKeyY);
+            final Locale locale = mKeyboard.mId.getSubtype().isNoLanguage()
+                    ? Locale.US : mKeyboard.mId.getLocale();
+            if (updatedKey != null && updatedKey != pressedKey
+                    && updatedKey.getCode() == StringUtils.toTitleCaseOfKeyCode(pressedKey.getCode(), locale)) {
+                currentKey = updatedKey;
+            }
+        }
 
         if (mInHorizontalSwipe && currentKey != null && currentKey.getCode() == KeyCode.DELETE) {
             sListener.onUpWithDeletePointerActive();

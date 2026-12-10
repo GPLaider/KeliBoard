@@ -39,11 +39,15 @@ import kotlin.math.roundToInt
 class KeyboardParser(private val params: KeyboardParams, private val context: Context) {
     private val defaultLabelFlags = when {
         params.mId.element.isAlphabet -> params.mLocaleKeyboardInfos.labelFlags
-        // reproduce the no-hints in symbol layouts
-        // todo: add setting? or put it in TextKeyData to happen only if no label flags specified explicitly?
+        // reproduce the no-hints in symbol layouts unless keys explicitly declare hint flags (#2535)
         params.mId.element.isAlphaOrSymbol -> Key.LABEL_FLAGS_DISABLE_HINT_LABEL
         else -> 0
     }
+
+    private fun defaultFlagsForKey(keyLabelFlags: Int): Int =
+        if ((keyLabelFlags and EXPLICIT_HINT_LABEL_FLAGS) != 0)
+            defaultLabelFlags and Key.LABEL_FLAGS_DISABLE_HINT_LABEL.inv()
+        else defaultLabelFlags
 
     fun parseLayout(): ArrayList<ArrayList<KeyParams>> {
         params.readAttributes(context, null)
@@ -122,9 +126,12 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         if (element.isAlphabet && params.mId.subtype.mainLayoutName != "korean_cheonjiin")
             addSymbolPopupKeys(baseKeys)
         if (element.isAlphaOrSymbol && params.mId.numberRowEnabled) {
-            val newLabelFlags = defaultLabelFlags or
-                    if (Settings.getValues().mShowNumberRowHints) 0 else Key.LABEL_FLAGS_DISABLE_HINT_LABEL
-            baseKeys.add(0, numberRow.mapTo(mutableListOf()) { it.copy(newLabelFlags = it.labelFlags or newLabelFlags) })
+            val numberRowHintFlag = if (Settings.getValues().mShowNumberRowHints) 0 else Key.LABEL_FLAGS_DISABLE_HINT_LABEL
+            baseKeys.add(0, numberRow.mapTo(mutableListOf()) {
+                val baseFlags = defaultFlagsForKey(it.labelFlags)
+                val disableHint = if ((it.labelFlags and EXPLICIT_HINT_LABEL_FLAGS) != 0) 0 else numberRowHintFlag
+                it.copy(newLabelFlags = it.labelFlags or baseFlags or disableHint)
+            })
         }
         if (!params.mAllowRedundantPopupKeys)
             params.baseKeys = baseKeys.flatMap { row -> row.map { it.toKeyParams(params) } }
@@ -164,7 +171,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                     else 0
                 if (DebugFlags.DEBUG_ENABLED)
                     Log.d(TAG, "adding key ${key.label}, ${key.code}")
-                key.toKeyParams(params, defaultLabelFlags or extraFlags)
+                key.toKeyParams(params, defaultFlagsForKey(key.labelFlags) or extraFlags)
             }
         }
         return setReasonableWidths(baseKeyParams, functionalKeys)
@@ -365,6 +372,8 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
 
     companion object {
         private const val TAG = "KeyboardParser"
+        private const val EXPLICIT_HINT_LABEL_FLAGS =
+            Key.LABEL_FLAGS_HAS_HINT_LABEL or Key.LABEL_FLAGS_HAS_SHIFTED_LETTER_HINT
     }
 
 }

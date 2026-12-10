@@ -1246,4 +1246,61 @@ public final class ImeRegressionTest {
                 device.findObject(By.pkg(target).text("KeliBoard-sensitive-pw")));
         step("PASS K-01: EXTRA_IS_SENSITIVE clipboard item is excluded from history while normal clips persist");
     }
+
+    @Test public void p2UsabilityWaveCustomSearchLabelPickerAndSplitEmojiWork() throws Exception {
+        scenario("p2-usability-wave");
+
+        // 1) Custom actionLabel="Search" with actionId=0 must dispatch IME_ACTION_SEARCH, not 0 (#2417).
+        key("o").click();
+        key("k").click();
+        text("ok");
+        tapCode(10);
+        SystemClock.sleep(300);
+        int[] action = new int[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> action[0] = EditorActivity.lastEditorAction);
+        assertEquals("Custom actionLabel with actionId=0 must fall back to IME_ACTION_SEARCH",
+                EditorInfo.IME_ACTION_SEARCH, action[0]);
+
+        // 2) Long-press LANGUAGE_SWITCH toolbar key to open non-focusable input method picker (#2869):
+        // dialog must stay open above KeliBoard without hiding the IME, dismiss on outside tap,
+        // and accept direct item taps while keeping KeliBoard open.
+        UiObject2 langKey = toolbarKey("language_switch");
+        Rect langBounds = langKey.getVisibleBounds();
+        device.swipe(langBounds.centerX(), langBounds.centerY(), langBounds.centerX(), langBounds.centerY(), 80);
+        String pickerTitle = keyboardString("select_input_method");
+        UiObject2 titleObj = device.wait(Until.findObject(By.text(pickerTitle)), TIMEOUT);
+        assertNotNull("Language picker dialog did not open", titleObj);
+        assertNotNull("Keyboard disappeared underneath non-focusable language picker",
+                device.findObject(By.res(target, "keyboard_view")));
+        evidence("45-p2-picker-and-search");
+
+        // Tap outside the dialog (above it) -> FLAG_WATCH_OUTSIDE_TOUCH dismisses dialog, keyboard stays open.
+        Rect titleBounds = titleObj.getVisibleBounds();
+        device.click(titleBounds.centerX(), Math.max(250, titleBounds.top - 150));
+        assertTrue("Language picker dialog did not dismiss on outside tap",
+                device.wait(Until.gone(By.text(pickerTitle)), TIMEOUT));
+        assertNotNull("Keyboard closed when dismissing language picker via outside tap",
+                device.wait(Until.findObject(By.res(target, "keyboard_view")), TIMEOUT));
+
+        // Re-open picker and tap the currently checked subtype row -> non-focusable dialog handles item tap cleanly.
+        langBounds = toolbarKey("language_switch").getVisibleBounds();
+        device.swipe(langBounds.centerX(), langBounds.centerY(), langBounds.centerX(), langBounds.centerY(), 80);
+        assertTrue("Language picker dialog did not re-open",
+                device.wait(Until.hasObject(By.text(pickerTitle)), TIMEOUT));
+        UiObject2 checkedItem = device.wait(Until.findObject(By.checked(true)), TIMEOUT);
+        assertNotNull("Checked language picker item missing", checkedItem);
+        checkedItem.click();
+        assertTrue("Language picker dialog did not dismiss on item tap",
+                device.wait(Until.gone(By.text(pickerTitle)), TIMEOUT));
+        assertNotNull("Keyboard closed after selecting item in language picker",
+                device.wait(Until.findObject(By.res(target, "keyboard_view")), TIMEOUT));
+
+        // 3) Open Emoji palette under 600% split keyboard spacer: must render without / by zero crash (#2678).
+        toolbarKey("emoji").click();
+        assertTrue("Emoji palette did not open under 600% split spacer",
+                device.wait(Until.hasObject(By.res(target, "emoji_palettes_view")), TIMEOUT));
+        SystemClock.sleep(300);
+        evidence("46-p2-split-emoji-grid");
+        step("PASS #2417/#2869/#2678: Custom actionLabel Search action, non-focusable language picker, and 600% split emoji grid all work");
+    }
 }

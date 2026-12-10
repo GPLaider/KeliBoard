@@ -20,6 +20,7 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Debug;
+import android.os.IBinder;
 import android.os.Message;
 import android.os.Process;
 import android.util.PrintWriterPrinter;
@@ -36,6 +37,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InlineSuggestion;
 import android.view.inputmethod.InlineSuggestionsRequest;
 import android.view.inputmethod.InlineSuggestionsResponse;
+import android.view.inputmethod.InputBinding;
 import android.view.inputmethod.InputMethodSubtype;
 import android.widget.FrameLayout;
 
@@ -102,6 +104,7 @@ import kotlin.Unit;
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -153,6 +156,9 @@ public class LatinIME extends InputMethodService implements
     private SuggestionStripView mSuggestionStripView;
     @Nullable
     private Intent mPendingEmojiSearchResult;
+    private boolean mAwaitingStartInputView;
+    @Nullable
+    private Object mPendingInlineSuggestionsResponse;
 
     private RichInputMethodManager mRichImm;
     final KeyboardSwitcher mKeyboardSwitcher;
@@ -584,6 +590,10 @@ public class LatinIME extends InputMethodService implements
         mSettings.startListener();
         KeyboardIconsSet.Companion.getInstance().loadIcons(this);
         mRichImm = RichInputMethodManager.getInstance();
+        mRichImm.setShortcutImeReadyListener(isReady -> {
+            mHandler.post(() -> onShortcutImeAvailabilityChanged(isReady));
+            return Unit.INSTANCE;
+        });
         AudioAndHapticFeedbackManager.init(this);
         AccessibilityUtils.init(this);
         mStatsUtilsManager.onCreate(this, mDictionaryFacilitator);
@@ -746,6 +756,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        mRichImm.setShortcutImeReadyListener(null);
         clearNavigationBarColor();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
@@ -895,6 +906,8 @@ public class LatinIME extends InputMethodService implements
 
     private void onStartInputInternal(final EditorInfo editorInfo, final boolean restarting) {
         super.onStartInput(editorInfo, restarting);
+        mAwaitingStartInputView = true;
+        mPendingInlineSuggestionsResponse = null;
 
         final RichInputMethodSubtype subtypeForApp = editorInfo == null
             ? null :
@@ -1050,6 +1063,17 @@ public class LatinIME extends InputMethodService implements
                 mSuggestionStripView.setToolbarVisibility(true);
             }
         }
+        mAwaitingStartInputView = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mPendingInlineSuggestionsResponse != null) {
+            final InlineSuggestionsResponse pendingResponse = (InlineSuggestionsResponse) mPendingInlineSuggestionsResponse;
+            mPendingInlineSuggestionsResponse = null;
+            if (!Settings.getValues().mSuggestionStripHiddenPerUserSettings) {
+                final List<InlineSuggestion> pendingSuggestions = pendingResponse.getInlineSuggestions();
+                if (!pendingSuggestions.isEmpty()) {
+                    showInlineSuggestions(pendingSuggestions);
+                }
+            }
+        }
 
         mainKeyboardView.setMainDictionaryAvailability(mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary());
         mainKeyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn);
@@ -1091,6 +1115,8 @@ public class LatinIME extends InputMethodService implements
     void onFinishInputInternal() {
         super.onFinishInput();
         Log.i(TAG, "onFinishInput");
+        mAwaitingStartInputView = false;
+        mPendingInlineSuggestionsResponse = null;
 
         mDictionaryFacilitator.onFinishInput();
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
@@ -1185,6 +1211,8 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void hideWindow() {
         Log.i(TAG, "hideWindow");
+        mAwaitingStartInputView = false;
+        mPendingInlineSuggestionsResponse = null;
         if (hasSuggestionStripView() && mSettings.getCurrent().mToolbarMode == ToolbarMode.EXPANDABLE)
             mSuggestionStripView.setToolbarVisibility(false);
         mKeyboardSwitcher.onHideWindow();
@@ -1380,7 +1408,10 @@ public class LatinIME extends InputMethodService implements
             return null;
         }
 
-        return InlineAutofillUtils.createInlineSuggestionRequest(mDisplayContext);
+        final InputBinding binding = getCurrentInputBinding();
+        final boolean isCrossProfile = binding != null
+                && ClipboardHistoryManager.isCrossProfileClient(binding.getUid(), Process.myUid());
+        return InlineAutofillUtils.createInlineSuggestionRequest(mDisplayContext, isCrossProfile);
     }
 
     @Override
@@ -1388,22 +1419,59 @@ public class LatinIME extends InputMethodService implements
     public boolean onInlineSuggestionsResponse(InlineSuggestionsResponse response) {
         Log.d(TAG,"onInlineSuggestionsResponse called");
         if (Settings.getValues().mSuggestionStripHiddenPerUserSettings) {
+            mPendingInlineSuggestionsResponse = null;
             return false;
         }
 
-        final List<InlineSuggestion> inlineSuggestions = response.getInlineSuggestions();
+        final List<InlineSuggestion> inlineSuggestions = response != null
+                ? response.getInlineSuggestions() : Collections.emptyList();
         if (inlineSuggestions.isEmpty()) {
+            mPendingInlineSuggestionsResponse = null;
             return false;
         }
 
+        if (mAwaitingStartInputView || !hasSuggestionStripView()) {
+            mPendingInlineSuggestionsResponse = response;
+            return true;
+        }
+
+        return showInlineSuggestions(inlineSuggestions);
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.R)
+    private boolean showInlineSuggestions(final List<InlineSuggestion> inlineSuggestions) {
+        if (!hasSuggestionStripView()) {
+            return false;
+        }
         final View inlineSuggestionView = InlineAutofillUtils.createView(inlineSuggestions, mDisplayContext);
 
-        // Without this function the inline autofill suggestions will not be visible
+        // Without cancelling pending suggestion updates the inline autofill view would be overwritten (#1471).
         mHandler.cancelResumeSuggestions();
+        mHandler.cancelUpdateSuggestionStrip();
 
         mSuggestionStripView.setExternalSuggestionView(inlineSuggestionView, true);
-
         return true;
+    }
+
+    void onShortcutImeAvailabilityChanged(final boolean isReady) {
+        final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
+        final SettingsValues previousSettings = mSettings.getCurrent();
+        final boolean previousShowsVoiceKey = previousSettings != null && previousSettings.mShowsVoiceInputKey;
+        if (previousSettings != null && (isInputViewShown() || hasSuggestionStripView())) {
+            loadSettings();
+        }
+        if (hasSuggestionStripView()) {
+            mSuggestionStripView.updateVoiceKey();
+        }
+        if (mainKeyboardView != null) {
+            mainKeyboardView.updateShortcutKey(isReady);
+            final SettingsValues updatedSettings = mSettings.getCurrent();
+            if (isInputViewShown() && updatedSettings != null
+                    && updatedSettings.mShowsVoiceInputKey != previousShowsVoiceKey
+                    && mainKeyboardView.getKeyboard() != null) {
+                mKeyboardSwitcher.reloadMainKeyboard(true);
+            }
+        }
     }
 
     public int getCurrentAutoCapsState() {
@@ -1434,9 +1502,18 @@ public class LatinIME extends InputMethodService implements
 
     public boolean showInputPickerDialog() {
         if (isShowingOptionDialog()) return false;
+        final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
+        final IBinder windowToken = mainKeyboardView != null ? mainKeyboardView.getWindowToken() : null;
+        if (windowToken == null) return false;
         if (mRichImm.hasMultipleEnabledIMEsOrSubtypes(true)) {
-            mOptionsDialog = InputMethodPickerKt.createInputMethodPickerDialog(this, mRichImm, mKeyboardSwitcher.getMainKeyboardView().getWindowToken());
-            mOptionsDialog.show();
+            final AlertDialog dialog = InputMethodPickerKt.createInputMethodPickerDialog(this, mRichImm, windowToken);
+            dialog.setOnDismissListener(d -> {
+                if (mOptionsDialog == d) {
+                    mOptionsDialog = null;
+                }
+            });
+            mOptionsDialog = dialog;
+            dialog.show();
             return true;
         }
         return false;
@@ -1683,6 +1760,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void removeExternalSuggestions() {
+        mPendingInlineSuggestionsResponse = null;
         setNeutralSuggestionStrip();
         mHandler.postResumeSuggestions(false);
     }
@@ -1768,6 +1846,11 @@ public class LatinIME extends InputMethodService implements
     // Hooks for hardware keyboard
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent keyEvent) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && isShowingOptionDialog()) {
+            mOptionsDialog.dismiss();
+            mOptionsDialog = null;
+            return true;
+        }
         if (mKeyboardActionListener.onKeyDown(keyCode, keyEvent))
             return true;
         return super.onKeyDown(keyCode, keyEvent);

@@ -71,16 +71,20 @@ final class DynamicGridKeyboard extends Keyboard {
         final int paddingWidth = mOccupiedWidth - mBaseWidth;
         mBaseWidth = width - paddingWidth;
         mOccupiedWidth = width;
-        final float spacerWidth = Settings.getValues().mSplitKeyboardSpacerRelativeWidth * mBaseWidth;
+        final float spacerRelativeWidth = Settings.getValues().mSplitKeyboardSpacerRelativeWidth;
+        // Match KeyboardBuilder.addSplit(), which adds spacer s to a 1.0 row and rescales by 1/(1+s) (#2678).
+        final float spacerWidth = spacerRelativeWidth > 0f
+                ? (spacerRelativeWidth / (1f + spacerRelativeWidth)) * mBaseWidth
+                : 0f;
         final Key key0 = getTemplateKey(Constants.RECENTS_TEMPLATE_KEY_CODE_0);
         final Key key1 = getTemplateKey(Constants.RECENTS_TEMPLATE_KEY_CODE_1);
         final int horizontalGap = Math.abs(key1.getX() - key0.getX()) - key0.getWidth();
         final float widthScale = determineWidthScale(key0.getWidth() + horizontalGap);
         mHorizontalGap = (int) (horizontalGap * widthScale);
-        mHorizontalStep = (int) ((key0.getWidth() + horizontalGap) * widthScale);
+        mHorizontalStep = Math.max(1, (int) ((key0.getWidth() + horizontalGap) * widthScale));
         mVerticalStep = (int) ((key0.getHeight() + mVerticalGap) / Math.sqrt(Settings.getValues().mKeyboardHeightScale));
-        mColumnsNum = mBaseWidth / mHorizontalStep;
-        if (spacerWidth > 0)
+        mColumnsNum = Math.max(1, mBaseWidth / mHorizontalStep);
+        if (spacerWidth > 0f)
             setSpacerColumns(spacerWidth);
         final int columnCount = getOccupiedColumnCount();
         mMaxKeyCount = fixedRowCount ? maxCount * columnCount
@@ -90,10 +94,18 @@ final class DynamicGridKeyboard extends Keyboard {
     }
 
     private void setSpacerColumns(final float spacerWidth) {
-        int spacerColumnsWidth = (int) (spacerWidth / mHorizontalStep);
-        if (spacerColumnsWidth == 0) return;
-        if (mColumnsNum % 2 != spacerColumnsWidth % 2)
-            spacerColumnsWidth++;
+        if (mColumnsNum <= 2) return;
+        final int maxSpacerColumns = mColumnsNum - 2; // preserve at least 1 emoji column per side (#2678)
+        int spacerColumnsWidth = Math.min((int) (spacerWidth / mHorizontalStep), maxSpacerColumns);
+        if (spacerColumnsWidth <= 0) return;
+        if (mColumnsNum % 2 != spacerColumnsWidth % 2) {
+            if (spacerColumnsWidth < maxSpacerColumns) {
+                spacerColumnsWidth++;
+            } else {
+                spacerColumnsWidth--;
+            }
+        }
+        if (spacerColumnsWidth <= 0) return;
         final int leftmost;
         final int rightmost;
         if (spacerColumnsWidth % 2 == 0) {
@@ -113,7 +125,7 @@ final class DynamicGridKeyboard extends Keyboard {
     // determine a width scale so emojis evenly fill the entire width
     private float determineWidthScale(final float horizontalStep) {
         final float columnsNumRaw = mBaseWidth / horizontalStep;
-        final float columnsNum = Math.round(columnsNumRaw);
+        final float columnsNum = Math.max(1f, Math.round(columnsNumRaw));
         return columnsNumRaw / columnsNum;
     }
 

@@ -76,11 +76,19 @@ fun createInputMethodPickerDialog(latinIme: LatinIME, richImm: RichInputMethodMa
         }
         .create()
 
+    dialog.setCanceledOnTouchOutside(true)
     val window = dialog.window
     val layoutParams = window?.attributes
     layoutParams?.token = windowToken
     layoutParams?.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
     window?.attributes = layoutParams
-    window?.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+    // Keep the picker non-focusable so showing it does not steal window focus from Chromium/WebView
+    // apps (which otherwise immediately hide the IME, #2869). Clear FLAG_ALT_FOCUSABLE_IM because
+    // combining it with FLAG_NOT_FOCUSABLE layers the dialog behind the IME.
+    window?.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+    window?.addFlags(
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+    )
     return dialog
 }

@@ -146,6 +146,12 @@ public final class EditorActivity extends Activity {
             editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
             editor.setImeOptions(EditorInfo.IME_ACTION_SEARCH | learningFlag | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             editor.setOnEditorActionListener((v, actionId, event) -> true);
+        } else if ("p2-usability-wave".equals(selectionFixture)) {
+            editor.setSingleLine(true);
+            editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+            editor.setImeOptions(EditorInfo.IME_ACTION_SEARCH | learningFlag | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            editor.setImeActionLabel("Search", EditorInfo.IME_ACTION_UNSPECIFIED);
+            editor.setOnEditorActionListener((v, actionId, event) -> true);
         } else if ("recapitalize-backward".equals(selectionFixture) || "recapitalize-forward".equals(selectionFixture)) {
             editor.setText("pre hello world post");
         } else if ("recapitalize-backward-unicode".equals(selectionFixture)) {

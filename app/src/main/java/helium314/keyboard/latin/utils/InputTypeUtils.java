@@ -7,6 +7,7 @@
 package helium314.keyboard.latin.utils;
 
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.inputmethod.EditorInfo;
 import helium314.keyboard.compat.AppWorkarounds;
 
@@ -73,7 +74,7 @@ public final class InputTypeUtils implements InputType {
         final int imeOptions = AppWorkarounds.INSTANCE.adjustImeOptions(editorInfo.imeOptions, editorInfo.packageName);
         if ((imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) {
             return EditorInfo.IME_ACTION_NONE;
-        } else if (editorInfo.actionLabel != null) {
+        } else if (!TextUtils.isEmpty(editorInfo.actionLabel)) {
             return IME_ACTION_CUSTOM_LABEL;
         } else {
             // Note: this is different from editorInfo.actionId, hence "ImeOptionsActionId"

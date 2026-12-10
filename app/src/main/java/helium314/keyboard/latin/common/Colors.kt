@@ -382,7 +382,9 @@ class DefaultColors (
     private val spaceBarText: Int = keyHintText,
     private val gesture: Int = accent,
     private var keyboardBackground: Drawable? = null,
+    private val dynamicColorsChanged: ((Context) -> Boolean)? = null,
 ) : Colors {
+    override fun haveColorsChanged(context: Context): Boolean = dynamicColorsChanged?.invoke(context) == true
     private val navBar: Int
     /** brightened or darkened variant of [background], to be used if exact background color would be
      *  bad contrast, e.g. popup keys popup or no border space bar */
@@ -563,7 +565,14 @@ class DefaultColors (
     }
 }
 
-class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val themeStyle: String, override val hasKeyBorders: Boolean, backgroundImage: Drawable?) : Colors {
+class AllColors(
+    private val colorMap: EnumMap<ColorType, Int>,
+    override val themeStyle: String,
+    override val hasKeyBorders: Boolean,
+    backgroundImage: Drawable?,
+    private val dynamicColorsChanged: ((Context) -> Boolean)? = null,
+) : Colors {
+    override fun haveColorsChanged(context: Context): Boolean = dynamicColorsChanged?.invoke(context) == true
     private var keyboardBackground: Drawable? = backgroundImage
     private val stateListMap = EnumMap<ColorType, ColorStateList>(ColorType::class.java)
     private var backgroundSetupDone = false

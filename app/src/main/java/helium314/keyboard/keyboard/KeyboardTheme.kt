@@ -338,9 +338,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 )
                 else -> { // user-defined theme
                     val colorSettings = readUserColors(prefs, themeName)
-                    val colors = readUserColorTheme(themeStyle, hasBorders, colorSettings, context, isNight, backgroundImage)
+                    val dynamicColorsChanged = buildUserAutoColorsChangeDetector(colorSettings, context, isNight)
+                    val colors = readUserColorTheme(themeStyle, hasBorders, colorSettings, context, isNight, backgroundImage, dynamicColorsChanged)
                     if (readUserMoreColors(prefs, themeName) == 2)
-                        AllColors(readUserAllColors(prefs, themeName, colors), themeStyle, hasBorders, backgroundImage)
+                        AllColors(readUserAllColors(prefs, themeName, colors), themeStyle, hasBorders, backgroundImage, dynamicColorsChanged)
                     else {
                         colors
                     }
@@ -348,7 +349,32 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             }
         }
 
-        fun readUserColorTheme(themeStyle: String, hasBorders: Boolean, colorSettings: List<ColorSetting>, context: Context, isNight: Boolean, backgroundImage: Drawable?): Colors {
+        private fun buildUserAutoColorsChangeDetector(
+            colorSettings: List<ColorSetting>,
+            context: Context,
+            isNight: Boolean
+        ): ((Context) -> Boolean)? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+            val tracksAccent = colorSettings.firstOrNull { it.name == COLOR_ACCENT }?.let { it.auto != false || it.color == null } ?: true
+            val tracksBackground = colorSettings.firstOrNull { it.name == COLOR_BACKGROUND }?.let { it.auto != false || it.color == null } ?: true
+            if (!tracksAccent && !tracksBackground) return null
+            val initialAccent = if (tracksAccent) determineAutoColor(colorSettings, COLOR_ACCENT, isNight, context) else 0
+            val initialBackground = if (tracksBackground) determineAutoColor(colorSettings, COLOR_BACKGROUND, isNight, context) else 0
+            return { currentContext ->
+                (tracksAccent && determineAutoColor(colorSettings, COLOR_ACCENT, isNight, currentContext) != initialAccent)
+                    || (tracksBackground && determineAutoColor(colorSettings, COLOR_BACKGROUND, isNight, currentContext) != initialBackground)
+            }
+        }
+
+        fun readUserColorTheme(
+            themeStyle: String,
+            hasBorders: Boolean,
+            colorSettings: List<ColorSetting>,
+            context: Context,
+            isNight: Boolean,
+            backgroundImage: Drawable?,
+            dynamicColorsChanged: ((Context) -> Boolean)? = buildUserAutoColorsChangeDetector(colorSettings, context, isNight)
+        ): Colors {
             return DefaultColors(
                 themeStyle,
                 hasBorders,
@@ -363,6 +389,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 determineUserColor(colorSettings, context, COLOR_SPACEBAR_TEXT, isNight),
                 determineUserColor(colorSettings, context, COLOR_GESTURE, isNight),
                 backgroundImage,
+                dynamicColorsChanged,
             )
         }
 

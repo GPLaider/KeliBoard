@@ -1,5 +1,39 @@
 # IME smoke validation
 
+## P2 final wave: UI, theme, popups, autofill, voice, picker, and app compatibility — 2026-12-10 (Asia/Seoul)
+
+Branch: `work/upstream-issues-batch-20261206` (base `8d04114d`).
+Evidence on 9950: `build/p2-wave-20261210-v3/a063/` and `build/p2-wave-20261210-v3/a142/` (smoke APK SHA-256: `3086b97fe833d0ff68c6c04352e2e0671c346c1b2aa754976c14fa6d0fc04db8`).
+Full code-level audit of all remaining **90** open HeliBoard P2 bugs across UI/Theme/Toolbar/Popups/Window Layout (33), Emoji/Voice/Autofill/Switcher/System (29), and App Compat/InputType/Correction/Misc (28) confirmed **18** already fixed on base, **60** external/app/OS/feature-request/duplicate/no-repro, and **12** reproducible bugs in KeliBoard, all fixed below — completing **343 / 343** open HeliBoard `bug` triage with **0** remaining reproducible P0, P1, or P2 bugs:
+
+| Scope | Upstream issues | Verified behavior |
+| --- | --- | --- |
+| Secondary layout explicit hint `labelFlags` | #2535 | `KeyboardParser` no longer forces `Key.LABEL_FLAGS_DISABLE_HINT_LABEL` over keys in `SYMBOLS`, `MORE_SYMBOLS`, or in-symbols `NUMBER_ROW` that explicitly declare `LABEL_FLAGS_HAS_HINT_LABEL` or `LABEL_FLAGS_HAS_SHIFTED_LETTER_HINT`, while keeping default symbol keys hintless. |
+| Tablet single-letter popup key sizing | #1077 | `PopupKeysKeyboard.Builder` computes `defaultKeyWidth` via `getMaxKeyWidth(...)` for single-key popups with preview enabled, taking `min(max(keyPreviewVisibleWidth, defaultKeyWidth), parentWidth)` and `max(keyPreviewVisibleHeight + mVerticalGap, keyboard.mMostCommonKeyHeight)` so tablet 1-letter popups never shrink below regular popup keys while preserving larger Holo preview bubbles. |
+| Wallpaper / Material You / User-Defined auto theme refresh | #594 | `KeyboardSwitcher` tracks `mCurrentColors` baked into `mCurrentInputView` so `loadSettings()` running before `updateKeyboardTheme()` no longer masks `haveColorsChanged(context)`; `DefaultColors` and `AllColors` support a dynamic change detector installed by `KeyboardTheme` for API 29+ user-defined themes using auto system accent/background colors. |
+| Non-focusable language switcher picker | #2869 | `createInputMethodPickerDialog` clears `FLAG_ALT_FOCUSABLE_IM`, sets `FLAG_NOT_FOCUSABLE \| FLAG_WATCH_OUTSIDE_TOUCH`, and enables `setCanceledOnTouchOutside(true)` so Chromium/WebView apps (Brave, Obsidian, etc.) do not drop window focus and hide the IME; `LatinIME` null-guards `windowToken`, clears `mOptionsDialog` on dismiss, and handles `KEYCODE_BACK` dismissal cleanly. |
+| Split-landscape emoji grid ratio & `/ by zero` guard | #2678 | `DynamicGridKeyboard` normalizes `spacerWidth` by `s / (1 + s)` to match `KeyboardBuilder.addSplit()`, guards `mHorizontalStep`/`mColumnsNum`/`determineWidthScale`, and clamps `setSpacerColumns` to preserve at least 1 emoji column per side even at `600%` split spacer scale. |
+| Cross-profile inline autofill dark-mode contrast | #2246 | `LatinIME.onCreateInlineSuggestionsRequest` detects cross-profile clients via `ClipboardHistoryManager.isCrossProfileClient(...)` (Samsung Secure Folder / Work Profile), and `InlineAutofillUtils` uses direct `ViewStyle.Builder.setBackgroundColor(chipBgColor)` (with dp padding/margins) instead of package-scoped `Icon.createWithResource(...)` so dark-theme chips stay readable instead of white-on-white. |
+| Voice input shortcut IME detection & async refresh | #2206 | `RichInputMethodManager` retains shortcut/voice IMEs with empty or null subtype lists (`Shortcut.subtype: InputMethodSubtype?`), marks `shortcuts` `@Volatile`, updates `LanguageOnSpacebarUtils` synchronously, captures pre-API-28 window tokens on the caller thread, and notifies `LatinIME.onShortcutImeAvailabilityChanged` to refresh settings, `SuggestionStripView.updateVoiceKey()`, and `MainKeyboardView.updateShortcutKey()`. |
+| Inline autofill visibility on password fields & lifecycle race | #1471 | `SuggestionStripView.setExternalSuggestionView(..., addCloseButton = true)` uses a `weight=1f` wrapper (removing zero-width `doOnNextLayout`) and always hides the toolbar even on password/`NO_SUGGESTIONS` fields where `mAutoHideToolbar` is false; `LatinIME` queues pre-`onStartInputViewInternal` `InlineSuggestionsResponse`s, cancels both resume/update suggestion messages, consumes after `setNeutralSuggestionStrip()`, and clears pending responses on field change/hide/close. |
+| Multilingual exact-match autocorrect & `Locale` equality | #2475 | `DictionaryFacilitatorImpl` inserts `currentlyPreferredDictionaryGroup` results into `SuggestionResults` first, `Suggest` prefers an active-locale high-score exact match before falling back across locales, and `Suggest.shouldBeAutoCorrected` fixes `!==` to `!=` for `Locale` equality. |
+| Custom `actionLabel` with `actionId == 0` fallback | #2417 | `InputTypeUtils.getImeOptionsActionIdFromEditorInfo` requires `!TextUtils.isEmpty(editorInfo.actionLabel)` for `IME_ACTION_CUSTOM_LABEL`, and `InputLogic` falls back to `adjustImeOptions(imeOptions) & IME_MASK_ACTION` when `actionId == IME_ACTION_UNSPECIFIED` while preserving explicit custom `actionId`s. |
+| Random mid-sentence capitalization suppression | #1739 | `DictionaryFacilitatorImpl` lowercases BOS `CAPITALIZE_ALL` words instead of `decapitalize` (`THE` → `the`, not `tHE`) and checks lowercase main-dict frequency across all active `dictionaryGroups`; `Suggest.shouldBeAutoCorrected` prevents non-main/non-user dictionaries (user history, contacts, apps) from randomly capitalizing valid lowercase `TYPE_MAIN` words mid-sentence while preserving whitelisted `"I"` and main-dict German nouns. |
+| Async auto-shift key release upgrade | #994 | `PointerTracker.onUpEventInternal` upgrades a released lowercase letter key to its matching locale-aware title-case key at `(mKeyX, mKeyY)` strictly when `mKeyboardLayoutHasBeenChanged` transitioned into `ALPHABET_AUTOMATIC_SHIFTED`, without disturbing manual Shift rollovers (`#1281`) or long-press numpad (`#1268`). |
+
+Previously verified already-fixed issues audited in this 90-issue P2 sweep (18): `#2911`, `#2782`, `#2680`, `#2637`, `#2555`, `#2220`, `#1298`, `#812`, `#2906`, `#2446`, `#1435`, `#22`, `#2408`, `#1864`, `#1559`, `#1082`, `#426`, `#135`.
+
+### Verification
+
+- `:app:testRunTestsUnitTest` passed **506 / 506** (up from **494 / 494**: +12 `P2UiAndUsabilityTest` covering every P2 root cause above), zero failures, errors, or skips.
+- `:app:lintVitalRelease`, `:app:assembleSmoke`, `:tools:ime-smoke:assembleDebug`, and `:tools:ime-smoke:assembleDebugAndroidTest` passed cleanly.
+- Physical Android 16 regression runs including new 33rd test `p2UsabilityWaveCustomSearchLabelPickerAndSplitEmojiWork` (zero `cleanup_errors` and `diagnostic_errors`; screenshots `45-p2-picker-and-search.png` and `46-p2-split-emoji-grid.png` visually verified):
+
+| Physical Android 16 device | `ImeRegressionTest` | Result |
+| --- | --- | --- |
+| Nothing A063 `b49e1c7e` (ko) | **33 / 33 PASS** (`p2-wave-20261210-v3/a063/result.json`) | Clean restore |
+| Nothing A142 `000501423003390` (en) | **33 / 33 PASS** (`p2-wave-20261210-v3/a142/result.json`) | Clean restore |
+
 ## Security hardening (K-01..K-04), KeliBoard #16 customization, and contribution docs — 2026-12-09 (Asia/Seoul)
 
 Branch: `work/upstream-issues-batch-20261206` (base `fd1cc73c`).

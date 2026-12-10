@@ -356,7 +356,10 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         // Check for isBeginningOfSentenceContext too, because not all text fields auto-capitalize in this case.
         // Even if the user capitalizes manually, they most likely don't want the capitalized form suggested.
         if (wasAutoCapitalized || ngramContext.isBeginningOfSentenceContext) {
-            val decapitalizedWord = word.decapitalize(dictionaryGroup.locale) // try undoing auto-capitalization
+            val decapitalizedWord = if (StringUtils.getCapitalizationType(word) == StringUtils.CAPITALIZE_ALL)
+                word.lowercase(dictionaryGroup.locale)
+            else
+                word.decapitalize(dictionaryGroup.locale) // try undoing auto-capitalization (#1739)
             if (isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
                 && !isValidWord(decapitalizedWord, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
             ) {
@@ -377,12 +380,17 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         } else {
             // HACK: We'd like to avoid adding the capitalized form of common words to the User
             // History dictionary in order to avoid suggesting them until the dictionary
-            // consolidation is done.
+            // consolidation is done. Check across all active dictionary groups so multilingual
+            // setups don't store capitalized common words from another active language (#1739).
             // TODO: Remove this hack when ready.
             val lowerCasedWord = word.lowercase(dictionaryGroup.locale)
-            val lowerCaseFreqInMainDict = dictionaryGroup.getDict(Dictionary.TYPE_MAIN)?.getFrequency(lowerCasedWord)
-                ?: Dictionary.NOT_A_PROBABILITY
-            wordToUse = if (mainFreq < lowerCaseFreqInMainDict
+            val maxMainFreq = dictionaryGroups.maxOfOrNull {
+                it.getDict(Dictionary.TYPE_MAIN)?.getFrequency(word) ?: Dictionary.NOT_A_PROBABILITY
+            } ?: Dictionary.NOT_A_PROBABILITY
+            val lowerCaseFreqInMainDict = dictionaryGroups.maxOfOrNull {
+                it.getDict(Dictionary.TYPE_MAIN)?.getFrequency(word.lowercase(it.locale)) ?: Dictionary.NOT_A_PROBABILITY
+            } ?: Dictionary.NOT_A_PROBABILITY
+            wordToUse = if (maxMainFreq < lowerCaseFreqInMainDict
                 && lowerCaseFreqInMainDict >= CAPITALIZED_FORM_MAX_PROBABILITY_FOR_INSERT
             ) {
                 // Use lower cased word as the word can be a distracter of the popular word.
@@ -419,8 +427,12 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 || userDict.isInDictionary(normalizedWord)))
             return
 
-        // History may store a manually capitalized first word under its decapitalized spelling.
-        val historyWord = if (isBeginningOfSentence) word.decapitalize(dictionaryGroup.locale) else word
+        // History may store a manually capitalized first word under its decapitalized/lowercased spelling.
+        val historyWord = when {
+            isBeginningOfSentence && capType == StringUtils.CAPITALIZE_ALL -> word.lowercase(dictionaryGroup.locale)
+            isBeginningOfSentence -> word.decapitalize(dictionaryGroup.locale)
+            else -> word
+        }
         if (userHistoryDict.getHistoricalUsageCount(historyWord) >= 3
             || (historyWord != word && userHistoryDict.getHistoricalUsageCount(word) >= 3)) {
             scope.launch {
@@ -532,10 +544,19 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         )
         waitForOtherDicts?.await()
 
-        suggestionsArray.forEach {
-            if (it == null) return@forEach
-            suggestionResults.addAll(it)
-            suggestionResults.mRawSuggestions?.addAll(it)
+        // Insert the currently preferred locale's suggestions first so equal-score exact matches
+        // in TreeSet<SuggestedWordInfo> retain the preferred locale's source dict (#2475).
+        val preferredIndex = dictionaryGroups.indexOf(currentlyPreferredDictionaryGroup)
+        if (preferredIndex >= 0) {
+            suggestionsArray[preferredIndex]?.let {
+                suggestionResults.addAll(it)
+                suggestionResults.mRawSuggestions?.addAll(it)
+            }
+        }
+        suggestionsArray.forEachIndexed { index, list ->
+            if (index == preferredIndex || list == null) return@forEachIndexed
+            suggestionResults.addAll(list)
+            suggestionResults.mRawSuggestions?.addAll(list)
         }
 
         includeAtLeastTwoWordSuggestions(suggestionResults, suggestionsArray, composedData.mTypedWord)

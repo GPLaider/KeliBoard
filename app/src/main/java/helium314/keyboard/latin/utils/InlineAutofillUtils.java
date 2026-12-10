@@ -52,23 +52,41 @@ import helium314.keyboard.latin.settings.Settings;
 public class InlineAutofillUtils {
 
     public static InlineSuggestionsRequest createInlineSuggestionRequest(final Context context) {
+        return createInlineSuggestionRequest(context, false);
+    }
+
+    public static InlineSuggestionsRequest createInlineSuggestionRequest(final Context context, final boolean isCrossProfile) {
         final Colors colors = Settings.getValues().mColors;
         final int chipBgDrawableId = androidx.autofill.R.drawable.autofill_inline_suggestion_chip_background;
         final int chipBgColor = colors.get(ColorType.AUTOFILL_BACKGROUND_CHIP);
         final int chipTextColor = colors.get(ColorType.KEY_TEXT);
         final int chipTextHintColor = colors.get(ColorType.KEY_HINT_TEXT);
 
+        final ViewStyle.Builder singleIconChipStyleBuilder = new ViewStyle.Builder().setPadding(0, 0, 0, 0);
+        final ViewStyle.Builder chipStyleBuilder = new ViewStyle.Builder();
+        if (isCrossProfile) {
+            // Cross-profile clients (Samsung Secure Folder / Work Profile) cannot resolve TYPE_RESOURCE
+            // drawables from KeliBoard's package and fall back to white autofill chip backgrounds (#2246).
+            final float density = context.getResources().getDisplayMetrics().density;
+            final int padH = Math.round(12f * density);
+            final int padV = Math.round(4f * density);
+            final int marginH = Math.round(4f * density);
+            singleIconChipStyleBuilder
+                    .setBackgroundColor(chipBgColor)
+                    .setLayoutMargin(marginH, 0, marginH, 0);
+            chipStyleBuilder
+                    .setBackgroundColor(chipBgColor)
+                    .setPadding(padH, padV, padH, padV)
+                    .setLayoutMargin(marginH, 0, marginH, 0);
+        } else {
+            singleIconChipStyleBuilder.setBackground(Icon.createWithResource(context, chipBgDrawableId).setTint(chipBgColor));
+            chipStyleBuilder.setBackground(Icon.createWithResource(context, chipBgDrawableId).setTint(chipBgColor));
+        }
+
         StylesBuilder stylesBuilder = UiVersions.newStylesBuilder();
         Style style = InlineSuggestionUi.newStyleBuilder()
-                .setSingleIconChipStyle(
-                        new ViewStyle.Builder()
-                                .setBackground(Icon.createWithResource(context, chipBgDrawableId).setTint(chipBgColor))
-                                .setPadding(0, 0, 0, 0)
-                                .build())
-                .setChipStyle(
-                        new ViewStyle.Builder()
-                                .setBackground(Icon.createWithResource(context, chipBgDrawableId).setTint(chipBgColor))
-                                .build())
+                .setSingleIconChipStyle(singleIconChipStyleBuilder.build())
+                .setChipStyle(chipStyleBuilder.build())
                 .setStartIconStyle(new ImageViewStyle.Builder().setLayoutMargin(0, 0, 0, 0).build())
                 .setTitleStyle(
                         new TextViewStyle.Builder()

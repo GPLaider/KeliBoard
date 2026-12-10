@@ -42,6 +42,9 @@ object ShadowLocaleManagerCompat {
 // why doesn't the original ShadowInputMethodManager simply work?
 @Implements(InputMethodManager::class)
 class ShadowInputMethodManager2 : ShadowInputMethodManager() {
+    companion object {
+        var shortcutInputMethods: Map<InputMethodInfo, List<InputMethodSubtype>?> = emptyMap()
+    }
     @Implementation
     override fun getInputMethodList() = listOf(InputMethodInfo(
         BuildConfig.APPLICATION_ID,
@@ -50,7 +53,7 @@ class ShadowInputMethodManager2 : ShadowInputMethodManager() {
         null,
     ))
     @Implementation
-    fun getShortcutInputMethodsAndSubtypes() = emptyMap<InputMethodInfo, List<InputMethodSubtype>>()
+    fun getShortcutInputMethodsAndSubtypes() = shortcutInputMethods
     @Implementation
     override fun getCurrentInputMethodSubtype() = InputMethodSubtype.InputMethodSubtypeBuilder()
         .setSubtypeLocale("en")
@@ -148,6 +151,8 @@ class ShadowInputMethodService : ShadowService() {
         var currentInputType = InputType.TYPE_CLASS_TEXT
         var currentImeOptions = 0
         var currentPrivateImeOptions: String? = null
+        var currentActionLabel: CharSequence? = null
+        var currentActionId: Int = 0
         var lastKeyEvent: KeyEvent? = null
         val sentKeyEvents = mutableListOf<KeyEvent>()
         val committedTexts = mutableListOf<CharSequence>()
@@ -180,6 +185,8 @@ class ShadowInputMethodService : ShadowService() {
             currentInputType = InputType.TYPE_CLASS_TEXT
             currentImeOptions = 0
             currentPrivateImeOptions = null
+            currentActionLabel = null
+            currentActionId = 0
             lastKeyEvent = null
             sentKeyEvents.clear()
             committedTexts.clear()
@@ -191,6 +198,8 @@ class ShadowInputMethodService : ShadowService() {
         inputType = currentInputType
         imeOptions = currentImeOptions
         privateImeOptions = currentPrivateImeOptions
+        actionLabel = currentActionLabel
+        actionId = currentActionId
         // anything else?
     }
     @Implementation

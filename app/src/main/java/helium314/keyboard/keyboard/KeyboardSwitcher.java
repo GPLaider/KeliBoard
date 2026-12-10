@@ -57,6 +57,7 @@ import helium314.keyboard.latin.utils.FoldableUtils;
 import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.LanguageOnSpacebarUtils;
 import helium314.keyboard.latin.utils.Log;
+import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.utils.RecapitalizeMode;
 import helium314.keyboard.latin.utils.ResourceUtils;
 import helium314.keyboard.latin.utils.ScriptUtils;
@@ -89,6 +90,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private KeyboardLayoutSet mKeyboardLayoutSet;
 
     private KeyboardTheme mKeyboardTheme;
+    private Colors mCurrentColors;
     private Context mThemeContext;
     private int mCurrentUiMode;
     private int mCurrentOrientation;
@@ -140,6 +142,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 || mCurrentOrientation != res.getConfiguration().orientation
                 || (mCurrentUiMode & Configuration.UI_MODE_NIGHT_MASK) != (res.getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 || !mThemeContext.getResources().equals(res)
+                || (mCurrentColors != null && mCurrentColors.haveColorsChanged(context))
                 || Settings.getValues().mColors.haveColorsChanged(context)) {
             mThemeNeedsReload = false;
             mKeyboardTheme = keyboardTheme;
@@ -779,6 +782,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             Settings.getInstance().loadSettings(displayContext, Settings.getValues().mLocale, Settings.getValues().mInputAttributes);
 
         updateKeyboardThemeAndContextThemeWrapper(displayContext, KeyboardTheme.getKeyboardTheme(displayContext));
+        mCurrentColors = Settings.getValues().mColors;
         KeyboardIconsSet.Companion.getInstance().loadIcons(mThemeContext);
         mCurrentInputView = (InputView)LayoutInflater.from(mThemeContext).inflate(R.layout.input_view, null);
         mMainKeyboardFrame = mCurrentInputView.findViewById(R.id.main_keyboard_frame);

@@ -272,23 +272,21 @@ public final class PopupKeysKeyboard extends Keyboard {
             // This {@link PopupKeysKeyboard} is invoked from the <code>key</code>.
             mParentKey = key;
 
+            final float padding = context.getResources().getDimension(
+                    R.dimen.config_popup_keys_keyboard_key_horizontal_padding)
+                    + (key.hasLabelsInPopupKeys()
+                            ? mParams.mAbsolutePopupKeyWidth * LABEL_PADDING_RATIO : 0.0f);
+            final int defaultKeyWidth = getMaxKeyWidth(key, mParams.mAbsolutePopupKeyWidth, padding, paintToMeasure);
             final int keyWidth, rowHeight;
             if (isSinglePopupKeyWithPreview) {
-                // Use pre-computed width and height if this popup keys keyboard has only one key to
-                // mitigate visual flicker between key preview and popup keys keyboard.
-                // Caveats for the visual assets: To achieve this effect, both the key preview
-                // backgrounds and the popup keys keyboard panel background have the exact same
-                // left/right/top paddings. The bottom paddings of both backgrounds don't need to
-                // be considered because the vertical positions of both backgrounds were already
-                // adjusted with their bottom paddings deducted.
-                keyWidth = keyPreviewVisibleWidth;
-                rowHeight = keyPreviewVisibleHeight + mParams.mVerticalGap;
+                // Use preview dimensions when larger (e.g. Holo 9-patch bubble on phones) to
+                // mitigate visual flicker between key preview and popup keys keyboard, while
+                // keeping single-key popups at least as large as regular popup keys on tablets (#1077).
+                final int parentWidth = Math.max(1, keyboard.mId.getWidth());
+                keyWidth = Math.min(Math.max(keyPreviewVisibleWidth, defaultKeyWidth), parentWidth);
+                rowHeight = Math.max(keyPreviewVisibleHeight + mParams.mVerticalGap, keyboard.mMostCommonKeyHeight);
             } else {
-                final float padding = context.getResources().getDimension(
-                        R.dimen.config_popup_keys_keyboard_key_horizontal_padding)
-                        + (key.hasLabelsInPopupKeys()
-                                ? mParams.mAbsolutePopupKeyWidth * LABEL_PADDING_RATIO : 0.0f);
-                keyWidth = getMaxKeyWidth(key, mParams.mAbsolutePopupKeyWidth, padding, paintToMeasure);
+                keyWidth = defaultKeyWidth;
                 rowHeight = keyboard.mMostCommonKeyHeight;
             }
             final int dividerWidth;

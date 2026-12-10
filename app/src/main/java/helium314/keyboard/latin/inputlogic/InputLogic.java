@@ -1014,9 +1014,19 @@ public final class InputLogic {
             final EditorInfo editorInfo = getCurrentInputEditorInfo();
             final int imeOptionsActionId = InputTypeUtils.getImeOptionsActionIdFromEditorInfo(editorInfo);
             if (InputTypeUtils.IME_ACTION_CUSTOM_LABEL == imeOptionsActionId) {
-                // Either we have an actionLabel and we should performEditorAction with
-                // actionId regardless of its value.
-                performEditorAction(editorInfo.actionId);
+                // When an app sets actionLabel without a custom actionId (0 / IME_ACTION_UNSPECIFIED),
+                // fall back to imeOptions & IME_MASK_ACTION (e.g. IME_ACTION_SEARCH) so listeners
+                // checking the standard actionId still fire (#2417).
+                final int actionId;
+                if (editorInfo.actionId != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                    actionId = editorInfo.actionId;
+                } else {
+                    final int maskedAction = AppWorkarounds.INSTANCE.adjustImeOptions(
+                            editorInfo.imeOptions, editorInfo.packageName) & EditorInfo.IME_MASK_ACTION;
+                    actionId = maskedAction != EditorInfo.IME_ACTION_NONE
+                            ? maskedAction : editorInfo.actionId;
+                }
+                performEditorAction(actionId);
             } else if (EditorInfo.IME_ACTION_NONE != imeOptionsActionId) {
                 // We didn't have an actionLabel, but we had another action to execute.
                 // EditorInfo.IME_ACTION_NONE explicitly means no action. In contrast,

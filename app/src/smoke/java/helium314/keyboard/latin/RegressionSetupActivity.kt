@@ -43,7 +43,7 @@ class RegressionSetupActivity : Activity() {
             "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "appearance-corner-outline", "clipboard-clear",
             "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default",
             "waves-autocorrect", "waves-panels", "waves-inline-emoji", "waves-nav-tint", "waves-nav-untinted",
-            "p1-typing-and-strip", "p1-final-wave" ->
+            "p1-typing-and-strip", "p1-final-wave", "p2-usability-wave" ->
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
                 .withLayout(LayoutType.MAIN, "azerbaijani")
@@ -71,7 +71,7 @@ class RegressionSetupActivity : Activity() {
             }
             else -> error("Unknown regression fixture: $scenario")
         }
-        val enabled = if (scenario == "toolbar-actions") listOf(settingsSubtype,
+        val enabled = if (scenario == "toolbar-actions" || scenario == "p2-usability-wave") listOf(settingsSubtype,
             SettingsSubtype(Locale.forLanguageTag("ru"), "").withLayout(LayoutType.MAIN, "russian"))
         else listOf(settingsSubtype)
         val enabledString = enabled.joinToString(Separators.SETS) { it.toPref() }
@@ -128,8 +128,8 @@ class RegressionSetupActivity : Activity() {
             remove(Settings.PREF_VIBRATE_ON_REPEAT)
             remove(Settings.PREF_VIBRATE_ON)
             remove(Settings.PREF_VIBRATION_DURATION_SETTINGS)
-            putBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD, scenario == "appearance-split")
-            if (scenario == "appearance-split") putFloat(
+            putBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD, scenario == "appearance-split" || scenario == "p2-usability-wave")
+            if (scenario == "appearance-split" || scenario == "p2-usability-wave") putFloat(
                 helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings(Settings.PREF_SPLIT_SPACER_SCALE_PREFIX, 0, 2), 6f)
             if (scenario == "option-symbols") putBoolean(Settings.PREF_SIMPLE_SYMBOLS_KEY, true)
             if (scenario == "option-tab") putString(Settings.PREF_SPACE_VERTICAL_SWIPE, "TAB")
@@ -231,6 +231,11 @@ class RegressionSetupActivity : Activity() {
                     putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, true)
                     putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.EXPANDABLE.name)
                     putString(Settings.PREF_PINNED_TOOLBAR_KEYS, "PASTE:true")
+                }
+                "p2-usability-wave" -> {
+                    putBoolean(Settings.PREF_AUTO_CORRECTION, false)
+                    putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name)
+                    putString(Settings.PREF_TOOLBAR_KEYS, "LANGUAGE_SWITCH:true|EMOJI:true")
                 }
             }
         }
