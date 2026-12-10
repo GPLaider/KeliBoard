@@ -1,0 +1,4 @@
+- Add clipboard pinning mode (Pinned/Recent sections, quick-pin); exclude sensitive/password clips and make backup history opt-in.
+- Add opt-in key corner radius (0–14 dp) and Material outlined/filled/locked Shift icons.
+- Fix Direct Boot, combiner, and hardware-keyboard crashes plus cursor, delete, autocorrect, dictionary, and multilingual bugs.
+- Fix password/cross-profile inline autofill, voice key, language picker, split emoji grid, and dynamic theme refresh.

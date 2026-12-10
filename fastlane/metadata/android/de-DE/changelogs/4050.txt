@@ -1,0 +1,4 @@
+- Zwischenablage-Anheftmodus (Angeheftet/Verlauf, Schnell-Anheften); sensible/Passwort-Clips ausschließen, Sicherung optional.
+- Optionale Eckenrundung (0–14 dp) und Material-Umschaltsymbole (Umriss/gefüllt/Feststell) hinzugefügt.
+- Direct-Boot-, Kombinierer- und Hardware-Tastatur-Abstürze sowie Cursor-, Lösch-, Autokorrektur- und Wörterbuchfehler behoben.
+- Inline-Autofill, Spracheingabe, Sprachauswahl, geteiltes Emoji-Raster und dynamische Themenaktualisierung korrigiert.
