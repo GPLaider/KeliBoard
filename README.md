@@ -5,63 +5,61 @@
 <h1 align="center">KeliBoard</h1>
 
 <p align="center">
-  <strong>Private, customizable open-source Android keyboard.</strong>
+  Offline, customizable open-source Android keyboard forked from HeliBoard.
 </p>
 
-KeliBoard is a privacy-first, fully offline, deeply customizable open-source Android keyboard built for dependable everyday typing across languages.
-It requests no internet permission, keeps all typing and learned data on your device, and focuses on stability, crisp UI polish, and broad multilingual layout support.
+<p align="center">
+  <a href="https://f-droid.org/packages/io.github.gplaider.keliboard/"><img src="https://img.shields.io/f-droid/v/io.github.gplaider.keliboard?label=F-Droid" alt="F-Droid version" /></a>
+  <a href="https://verification.f-droid.org/packages/io.github.gplaider.keliboard/"><img src="https://img.shields.io/badge/F--Droid-Reproducible-brightgreen" alt="F-Droid Reproducible Build" /></a>
+  <a href="https://github.com/GPLaider/KeliBoard/releases/latest"><img src="https://img.shields.io/github/v/release/GPLaider/KeliBoard?label=GitHub%20Release" alt="GitHub Release" /></a>
+  <a href="https://github.com/GPLaider/KeliBoard/actions/workflows/build-test-auto.yml"><img src="https://github.com/GPLaider/KeliBoard/actions/workflows/build-test-auto.yml/badge.svg?branch=main" alt="Build and test" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
+</p>
 
-[Download the latest APK](https://github.com/GPLaider/KeliBoard/releases/latest)
+KeliBoard is an offline Android keyboard based on HeliBoard, OpenBoard, and AOSP LatinIME. It requests no internet permission, keeps settings and learned words on your device, and publishes reproducible developer-signed APKs verified by F-Droid.
 
-**4.0.2 signing-key change:** older stable installations cannot update directly. Back up your settings before uninstalling, then install 4.0.2 or later and restore your backup. The current F-Droid recipe also uses the developer's signature. Read the [migration notice and certificate fingerprints](docs/release-signing.md).
+<p align="center">
+  <img src="art/screenshots/keyboard-light.png" alt="KeliBoard light theme" width="32%" />
+  <img src="art/screenshots/keyboard-dark-rounded.png" alt="KeliBoard dark theme with custom key corner radius and outlined Shift icon" width="32%" />
+  <img src="art/screenshots/emoji-split.png" alt="KeliBoard split emoji panel" width="32%" />
+</p>
 
-## Core features
+## What KeliBoard adds
 
-- **100% offline & private**: no internet permission, no telemetry, and local-only settings/learned-word storage
-- **Custom layouts & multilingual typing**: extensive built-in layouts (including QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, Workman, Bépo, and Korean Cheonjiin / Dubeolsik / Sebeolsik), custom main/symbol/number/functional rows, and multilingual input
-- **Dictionaries & spell checking**: word suggestions, spell checking, emoji search, and inline emoji suggestions
-- **Deep visual customization**: custom themes, Material You dynamic colors (Android 12+), system day/night sync, custom icons, fonts, and background images
-- **Productivity modes**: clipboard history, customizable toolbar, one-handed, split, floating, numpad, and D-pad modes
-- **Optional glide typing**: supports importing a separately supplied compatible swipe library
-- **Backup & restore**: export and restore settings, themes, custom layouts, and learned data
-- **Modern Android reliability**: ongoing stability, layout, punctuation, popup-key, and emoji fixes verified on real devices including Android 16
+KeliBoard keeps HeliBoard's layout and theme customization and adds bug fixes, stricter privacy defaults, and automated testing on physical Android phones.
 
-See [layouts.md](layouts.md) for custom layout documentation.
+- Clipboard pinning mode splits history into Pinned and Recent sections and adds a quick-pin button on the suggestion strip. Sensitive clips (`EXTRA_IS_SENSITIVE`) and text copied while a password field is active are excluded from history by default.
+- Android cloud backup is disabled (`android:allowBackup="false"`). Manual ZIP backups keep clipboard history and learned typing data opt-in and warn that archives are unencrypted.
+- Appearance settings add an opt-in key corner radius slider (0 to 14 dp) and Material outlined, filled, and locked Shift icons, alongside custom themes, Material You dynamic colors (Android 12+), system day/night sync, custom fonts, and background images.
+- Releases pass 500+ unit tests, Android release lint, and an automated regression suite on physical Android 16 devices. An audit of all 343 open upstream HeliBoard bug reports resolved 62 reproducible bugs, including Direct Boot crash loops, password-field and Secure Folder inline autofill, Chromium and WebView language switcher focus drops, empty-subtype voice IME detection, wallpaper theme refreshes, and split emoji grid scaling.
+
+## Features
+
+- Runs completely offline with no internet permission and no telemetry.
+- Supports QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, Workman, Bépo, Korean (Dubeolsik, Cheonjiin, Sebeolsik), and custom JSON layouts for main, symbol, number, and functional rows. See [layouts.md](layouts.md) for layout editing.
+- Provides word suggestions, spell checking, emoji search, inline `:emoji` lookup, and multilingual typing.
+- Includes one-handed, split, floating, numpad, and D-pad modes, plus a customizable toolbar and pinned strip keys.
+- Supports optional glide typing when you import a separately supplied compatible swipe library.
+- Exports and restores settings, themes, custom layouts, dictionaries, and optional history through local ZIP backups.
 
 ## Installation
 
-Download the latest release from [GitHub Releases](https://github.com/GPLaider/KeliBoard/releases/latest).
+Install from [F-Droid](https://f-droid.org/packages/io.github.gplaider.keliboard/) or download the signed universal APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, Android 5.0+ / API 21 to 36) from [GitHub Releases](https://github.com/GPLaider/KeliBoard/releases/latest). F-Droid verifies reproducible builds and distributes the same developer-signed APK published on GitHub.
 
-KeliBoard uses the `io.github.gplaider.keliboard` application ID, allowing it to be installed alongside other keyboards without package conflicts. Android does not migrate app data between different application IDs, so back up and restore your settings when switching from another build.
+KeliBoard uses the `io.github.gplaider.keliboard` package ID, so you can install it alongside official HeliBoard or debug builds without package conflicts. Android does not migrate app data between different package IDs; back up your settings in your previous keyboard and restore them in KeliBoard if you are switching.
+
+If you are updating from 4.0.1 or an earlier stable release, Android rejects an in-place update because 4.0.2 moved to a replacement signing key. Back up your settings, uninstall the old version, install the latest APK, and restore your backup. See [docs/release-signing.md](docs/release-signing.md) for certificate SHA-256 fingerprints and verification commands.
 
 ## Reporting issues
 
-Report bugs and feature requests in [KeliBoard Issues](https://github.com/GPLaider/KeliBoard/issues).
-
-Please include:
-
-- Android version and device model
-- KeliBoard version
-- Active language and layout
-- Exact reproduction steps
-- Expected and actual behavior
-- A screenshot or screen recording when the problem is visual
-
-One issue per problem keeps fixes reviewable and easier to verify.
+Open a report in [KeliBoard Issues](https://github.com/GPLaider/KeliBoard/issues) with one problem per issue. Include your Android version, device model, KeliBoard version, active language and layout, reproduction steps, expected versus actual behavior, and a screenshot or screen recording for visual bugs.
 
 ## Contributing
 
-Code, translations, layouts, testing, and reproducible bug reports are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, architecture notes, and pull request guidelines.
+All contributions are welcome: code, translations, layouts, testing, and reproducible bug reports. You can use whatever tools, AI models, or agents work best for you. Every contribution is reviewed and validated by the maintainer before merge, and contributors are expected to understand their changes and respond to feedback. See [CONTRIBUTING.md](CONTRIBUTING.md) and [AI_USAGE.md](AI_USAGE.md) for setup, architecture notes, and guidelines.
 
-## License
+## License and credits
 
-KeliBoard is licensed under the [GNU General Public License v3.0](LICENSE). The repository also preserves the applicable [Apache 2.0](LICENSE-Apache-2.0) and [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0) notices inherited from its upstream sources and artwork.
+KeliBoard is licensed under [GPL-3.0-only](LICENSE) and retains the [Apache 2.0](LICENSE-Apache-2.0) and [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0) notices from upstream sources and artwork.
 
-## Credits
-
-KeliBoard is a downstream fork of HeliBoard, building on the lineage of OpenBoard and AOSP LatinIME. Upstream history, licenses, and attribution are preserved:
-
-- [HeliBoard](https://github.com/HeliBorg/HeliBoard) and its contributors
-- [OpenBoard](https://github.com/openboard-team/openboard)
-- [AOSP LatinIME](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/)
-- LineageOS, Simple Keyboard, Indic Keyboard, and FlorisBoard contributors
+KeliBoard is a downstream fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard), from the lineage of [OpenBoard](https://github.com/openboard-team/openboard) and [AOSP LatinIME](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/), with upstream contributions from LineageOS, Simple Keyboard, Indic Keyboard, and FlorisBoard.
