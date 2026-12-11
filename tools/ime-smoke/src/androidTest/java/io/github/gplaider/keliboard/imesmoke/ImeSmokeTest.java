@@ -92,13 +92,15 @@ public final class ImeSmokeTest {
             assertNotNull("Language search field did not gain focus", searchInput);
             searchInput.setText(main.getDisplayName(resources.getConfiguration().locale));
             device.waitForIdle();
-            UiObject2 language = device.wait(Until.findObject(By.pkg(target)
-                    .clazz("android.widget.TextView")
-                    .text(localeName(main, resources))), TIMEOUT);
-            assertNotNull("Language not found: " + main, language);
-            UiObject2 languageRow = language.getParent();
-            assertNotNull("Language row missing: " + main, languageRow);
-            assertTrue("Language row is not clickable: " + main, languageRow.isClickable());
+            // Match the clickable Settings SubtypeRow directly so KeliBoard's own IME suggestion
+            // strip chip (same package, clickable TextView inside non-clickable suggestions_strip)
+            // cannot shadow the language row in API 35 window traversal order.
+            UiObject2 languageRow = device.wait(Until.findObject(By.pkg(target)
+                    .clickable(true)
+                    .hasDescendant(By.clazz("android.widget.TextView")
+                            .clickable(false)
+                            .text(localeName(main, resources)), 2)), TIMEOUT);
+            assertNotNull("Clickable language row not found: " + main, languageRow);
             languageRow.click();
             UiObject2 title = device.wait(Until.findObject(By.pkg(target).text(
                     label(resources, target, "secondary_locale"))), TIMEOUT);
