@@ -56,6 +56,7 @@ When contributing to KeliBoard, please:
 * Open a draft PR early if you want feedback on an in-progress approach
 * When fixing a bug without a linked issue, include clear reproduction steps (see [bug report template](.github/ISSUE_TEMPLATE/bug_report.md))
 * If your contribution includes third-party code, cite the source and verify license compatibility with KeliBoard's GPL-3.0 license
+* When a change fixes a bug reported on HeliBoard, link the HeliBoard issue in [CHANGELOG.md](CHANGELOG.md), not in commit messages, PR descriptions, or issue comments. GitHub turns those references into notifications on the HeliBoard issue, which adds work for its maintainers. Write "HeliBoard issue 1234" in commit messages instead.
 
 Additional project principles:
 * **APK size**: discuss significant binary or asset size increases before submitting; optional resources should stay importable where possible
