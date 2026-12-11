@@ -31,7 +31,7 @@ KeliBoard keeps HeliBoard's layout and theme customization and adds bug fixes, s
 - Clipboard pinning mode splits history into Pinned and Recent sections and adds a quick-pin button on the suggestion strip. Sensitive clips (`EXTRA_IS_SENSITIVE`) and text copied while a password field is active are excluded from history by default.
 - Android cloud backup is disabled (`android:allowBackup="false"`). Manual ZIP backups keep clipboard history and learned typing data opt-in and warn that archives are unencrypted.
 - Appearance settings add an opt-in key corner radius slider (0 to 14 dp) and Material outlined, filled, and locked Shift icons, alongside custom themes, Material You dynamic colors (Android 12+), system day/night sync, custom fonts, and background images.
-- Releases pass 500+ unit tests, Android release lint, and an automated regression suite on physical Android 16 devices. An audit of all 343 open upstream HeliBoard bug reports resolved 62 reproducible bugs, including Direct Boot crash loops, password-field and Secure Folder inline autofill, Chromium and WebView language switcher focus drops, empty-subtype voice IME detection, wallpaper theme refreshes, and split emoji grid scaling.
+- Releases pass 500+ unit tests, Android release lint, and an automated regression suite on physical Android 16 devices. An audit of all 343 open upstream HeliBoard bug reports resolved 62 reproducible bugs, including Direct Boot crash loops, password-field and Secure Folder inline autofill, Chromium and WebView language switcher focus drops, empty-subtype voice IME detection, wallpaper theme refreshes, and split emoji grid scaling. [CHANGELOG.md](CHANGELOG.md) links each fixed HeliBoard issue.
 
 ## Features
 
