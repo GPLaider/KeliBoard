@@ -17,7 +17,10 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /** Simple DictionaryFacilitator for a single Dictionary. Has some optional special purpose functionality. */
-class SingleDictionaryFacilitator(private val dict: Dictionary) : DictionaryFacilitator {
+class SingleDictionaryFacilitator(
+    private val dict: Dictionary,
+    private val locales: List<Locale> = listOf(dict.mLocale),
+) : DictionaryFacilitator {
     var suggestionLogger: SuggestionLogger? = null
 
     /**
@@ -83,6 +86,8 @@ class SingleDictionaryFacilitator(private val dict: Dictionary) : DictionaryFaci
     override fun setValidSpellingWordWriteCache(cache: LruCache<String, Boolean>) {}
 
     override fun isForLocale(locale: Locale?): Boolean = locale == dict.mLocale
+
+    fun isForLocales(locales: List<Locale>): Boolean = this.locales == locales
 
     override fun onStartInput() {}
 

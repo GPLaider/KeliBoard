@@ -61,6 +61,7 @@ import java.util.zip.ZipOutputStream
 import androidx.core.content.edit
 import helium314.keyboard.latin.checkVersionUpgrade
 import helium314.keyboard.latin.transferOldPinnedClips
+import helium314.keyboard.latin.utils.IntentUtils
 
 @Composable
 fun BackupRestorePreference(setting: Setting) {
@@ -101,21 +102,17 @@ fun BackupRestorePreference(setting: Setting) {
             neutralButtonText = stringResource(R.string.button_restore),
             onNeutral = {
                 showDialog = false
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/zip")
+                val intent = IntentUtils.getResolvableTypeIntent(ctx, Intent.ACTION_OPEN_DOCUMENT, "application/zip")
                 restoreLauncher.launch(intent)
             },
             onConfirmed = {
                 val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Calendar.getInstance().time)
-                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
+                val intent = IntentUtils.getResolvableTypeIntent(ctx, Intent.ACTION_CREATE_DOCUMENT, "application/zip")
                     .putExtra(
                         Intent.EXTRA_TITLE,
                         ctx.getString(R.string.english_ime_name)
                             .replace(" ", "_") + "_backup_$currentDate.zip"
                     )
-                    .setType("application/zip")
                 backupLauncher.launch(intent)
             }
         )

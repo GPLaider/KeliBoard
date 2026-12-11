@@ -2,6 +2,7 @@
 
 package helium314.keyboard.latin.common
 
+import android.os.Build
 import helium314.keyboard.latin.common.StringUtils.mightBeEmoji
 import helium314.keyboard.latin.common.StringUtils.newSingleCodePointString
 import helium314.keyboard.latin.settings.SpacingAndPunctuations
@@ -207,8 +208,15 @@ fun CharSequence.isValidNumber(): Boolean {
 }
 
 fun String.decapitalize(locale: Locale): String {
-    if (isEmpty() || !this[0].isUpperCase()) return this
-    return replaceFirstChar { it.lowercase(locale) }
+    if (isEmpty()) return this
+    val firstCp = codePointAt(0)
+    if (!Character.isUpperCase(firstCp)) return this
+    if (Character.charCount(firstCp) == 1)
+        return replaceFirstChar { it.lowercase(locale) }
+    // this doesn't consider locale, while String.lowercase would
+    // but anyway we're unlikely to arrive here...
+    return String(Character.toChars(Character.toLowerCase(firstCp))) +
+        substring(Character.charCount(firstCp))
 }
 
 fun encodeBase36(string: String): String = BigInteger(string.toByteArray()).toString(36)
@@ -356,6 +364,109 @@ fun moveStepsToCharCount(text: CharSequence, steps: Int): Int {
             else iterator.current() - text.length
         }
     }
+}
+
+/** translates a move of [steps] words in [text] to character count */
+fun wordStepsToCharCount(text: CharSequence, steps: Int, sp: SpacingAndPunctuations): Int {
+    if (steps == 0 || text.isEmpty()) return 0
+    if (!sp.mCurrentLanguageHasSpaces) {
+        return wordStepsBreakIterator(text, steps, sp.mLocale)
+    }
+    return withBreakIterator(text, fallback = { moveStepsCodePointFallback(text, steps) }) { iterator ->
+        if (steps > 0) {
+            var pos = 0
+            var remaining = steps
+            while (remaining > 0 && pos < text.length) {
+                var next = iterator.following(pos)
+                while (next != BreakIterator.DONE && !isSpacedWordBoundary(text, next, sp)) {
+                    next = iterator.next()
+                }
+                pos = if (next == BreakIterator.DONE) text.length else next
+                remaining--
+            }
+            pos
+        } else {
+            var pos = text.length
+            var remaining = -steps
+            while (remaining > 0 && pos > 0) {
+                var prev = iterator.preceding(pos)
+                while (prev != BreakIterator.DONE && !isSpacedWordBoundary(text, prev, sp)) {
+                    prev = iterator.previous()
+                }
+                pos = if (prev == BreakIterator.DONE) 0 else prev
+                remaining--
+            }
+            pos - text.length
+        }
+    }
+}
+
+fun CharSequence.getLastWordLength(sp: SpacingAndPunctuations): Int {
+    if (length <= 1) return length
+    return (-wordStepsToCharCount(this, -1, sp)).coerceAtLeast(1)
+}
+
+private fun wordStepsBreakIterator(text: CharSequence, steps: Int, locale: Locale): Int {
+    val str = text.toString()
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val iterator = android.icu.text.BreakIterator.getWordInstance(locale)
+            iterator.setText(str)
+            if (steps > 0) {
+                repeat(steps) { iterator.next() }
+                if (iterator.current() == android.icu.text.BreakIterator.DONE) str.length else iterator.current()
+            } else {
+                iterator.last()
+                repeat(-steps) { iterator.previous() }
+                if (iterator.current() == android.icu.text.BreakIterator.DONE) -str.length else iterator.current() - str.length
+            }
+        } else {
+            val iterator = BreakIterator.getWordInstance(locale)
+            iterator.setText(str)
+            if (steps > 0) {
+                repeat(steps) { iterator.next() }
+                if (iterator.current() == BreakIterator.DONE) str.length else iterator.current()
+            } else {
+                iterator.last()
+                repeat(-steps) { iterator.previous() }
+                if (iterator.current() == BreakIterator.DONE) -str.length else iterator.current() - str.length
+            }
+        }
+    }.getOrElse { moveStepsCodePointFallback(text, steps) }
+}
+
+private fun isWordStepLetter(cp: Int, sp: SpacingAndPunctuations): Boolean =
+    (!sp.isWordSeparator(cp) && ((Character.isLetter(cp) && !Character.isIdeographic(cp))
+            || ScriptUtils.isLetterPartOfScript(cp, sp.mScript)))
+            || cp in combiningRange
+
+private fun isSpacedWordBoundary(text: CharSequence, offset: Int, sp: SpacingAndPunctuations): Boolean {
+    if (offset <= 0 || offset >= text.length) return true
+    val prevCp = text.codePointBefore(offset)
+    val nextCp = text.codePointAt(offset)
+    val prevLetter = isWordStepLetter(prevCp, sp)
+    val nextLetter = isWordStepLetter(nextCp, sp)
+    if (prevLetter && nextLetter) return false
+
+    val prevWs = Character.isWhitespace(prevCp)
+    val nextWs = Character.isWhitespace(nextCp)
+    if (prevWs != nextWs) return true
+    if (prevWs && nextWs) return false
+    if (Character.isDigit(prevCp) && Character.isDigit(nextCp)) return false
+
+    if (sp.isWordConnector(nextCp) && prevLetter) {
+        val afterConnector = offset + Character.charCount(nextCp)
+        if (afterConnector < text.length && isWordStepLetter(text.codePointAt(afterConnector), sp)) {
+            return false
+        }
+    }
+    if (sp.isWordConnector(prevCp) && nextLetter) {
+        val beforeConnector = offset - Character.charCount(prevCp)
+        if (beforeConnector > 0 && isWordStepLetter(text.codePointBefore(beforeConnector), sp)) {
+            return false
+        }
+    }
+    return true
 }
 
 /**

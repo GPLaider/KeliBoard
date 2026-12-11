@@ -18,9 +18,10 @@ import helium314.keyboard.latin.RichInputMethodManager.Companion.getInstance
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.RichInputMethodSubtype.Companion.emojiSubtype
 import helium314.keyboard.latin.RichInputMethodSubtype.Companion.noLanguageSubtype
+import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsSubtype
-import helium314.keyboard.latin.utils.DictionaryInfoUtils.getLocalesWithEmojiDicts
+import helium314.keyboard.latin.utils.DictionaryInfoUtils.getCachedDictForLocaleAndType
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ResourceUtils
@@ -232,10 +233,13 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
             fun buildEmojiClipBottomRow(context: Context, ei: EditorInfo?): KeyboardLayoutSet {
                 val builder = Builder(context, ei)
                 builder.params.mode = KeyboardMode.TEXT
-                builder.params.emojiSearchAvailable = getLocalesWithEmojiDicts(context).isNotEmpty()
-                val width = ResourceUtils.getKeyboardWidth(context, Settings.getValues())
+                val sv = Settings.getValues()
+                builder.params.emojiSearchAvailable = (listOf(sv.mLocale) + sv.mSecondaryLocales).distinct().any {
+                    getCachedDictForLocaleAndType(it, Dictionary.TYPE_EMOJI, context) != null
+                }
+                val width = ResourceUtils.getKeyboardWidth(context, sv)
                 // actually the keyboard does not have full height, but at this point we use it to get correct key heights
-                val height = ResourceUtils.getKeyboardHeight(context.resources, Settings.getValues())
+                val height = ResourceUtils.getKeyboardHeight(context.resources, sv)
                 builder.setKeyboardGeometry(width, height)
                 builder.setSubtype(getInstance().currentSubtype)
                 return builder.build()

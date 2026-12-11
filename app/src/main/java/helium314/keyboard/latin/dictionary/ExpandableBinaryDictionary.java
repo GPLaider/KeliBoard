@@ -8,6 +8,7 @@ package helium314.keyboard.latin.dictionary;
 
 import android.content.Context;
 import helium314.keyboard.latin.NgramContext;
+import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.utils.Log;
 
 import androidx.annotation.NonNull;
@@ -137,6 +138,7 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
         mIsReloading = new AtomicBoolean();
         mNeedsToRecreate = new AtomicBoolean(false);
         mLock = new ReentrantReadWriteLock();
+        ExpandableDictionaryUtils.register(this);
     }
 
     public static File getDictFile(final Context context, final String dictName,
@@ -206,6 +208,7 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
      */
     @Override
     public void close() {
+        ExpandableDictionaryUtils.unregister(this);
         asyncExecuteTaskWithWriteLock(this::closeBinaryDictionary);
     }
 
@@ -481,11 +484,17 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
      * Create a new binary dictionary and load initial contents.
      */
     void createNewDictionaryLocked() {
+        if (DebugFlags.DEBUG_ENABLED)
+            Log.i(TAG, "creating new dictionary: " + this.getClass().getSimpleName() + " " + mLocale);
         removeBinaryDictionaryLocked();
         createOnMemoryBinaryDictionaryLocked();
         loadInitialContentsLocked();
         // Run GC and flush to file when initial contents have been loaded.
         mBinaryDictionary.flushWithGCIfHasUpdated();
+    }
+
+    String getDictName() {
+        return mDictName;
     }
 
     /**
@@ -519,7 +528,7 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
      * Returns whether a dictionary reload is required.
      */
     private boolean isReloadRequired() {
-        return mBinaryDictionary == null || mNeedsToRecreate.get();
+        return mBinaryDictionary == null || mNeedsToRecreate.get() || ExpandableDictionaryUtils.needsUpdate(this);
     }
 
     /**
@@ -532,14 +541,18 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
         }
         final File dictFile = mDictFile;
         asyncExecuteTaskWithWriteLock(() -> {
+            boolean completed = false;
             try {
-                // Consume the dirty flag BEFORE rebuilding so any update arriving mid-rebuild
-                // is never lost (#427).
-                final boolean needsRecreate = mNeedsToRecreate.getAndSet(false);
+                // Capture generation and consume dirty flag BEFORE rebuilding so any update
+                // arriving mid-rebuild is never lost (#427).
+                final long startedGeneration = ExpandableDictionaryUtils.currentGeneration(this);
+                final boolean needsRecreate = mNeedsToRecreate.getAndSet(false)
+                        || ExpandableDictionaryUtils.needsUpdate(this);
                 if (!dictFile.exists() || needsRecreate) {
                     // If the dictionary file does not exist or contents have been updated,
                     // generate a new one.
                     createNewDictionaryLocked();
+                    ExpandableDictionaryUtils.setHasUpdated(this, startedGeneration);
                 } else if (getBinaryDictionary() == null) {
                     // Otherwise, load the existing dictionary.
                     loadBinaryDictionaryLocked();
@@ -552,10 +565,12 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
                         // existing files if appropriate.
                         createNewDictionaryLocked();
                     }
+                    ExpandableDictionaryUtils.setHasUpdated(this, startedGeneration);
                 }
+                completed = true;
             } finally {
                 isReloading.set(false);
-                if (mNeedsToRecreate.get()) {
+                if (completed && (mNeedsToRecreate.get() || ExpandableDictionaryUtils.needsUpdate(this))) {
                     asyncReloadDictionary();
                 }
             }

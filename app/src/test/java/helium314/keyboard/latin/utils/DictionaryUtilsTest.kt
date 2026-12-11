@@ -24,11 +24,28 @@ class DictionaryUtilsTest {
     // https://github.com/HeliBorg/HeliBoard/issues/1705
     @Test fun downloadOnlyMainDictionaryCanBeFoundWithoutInstallingIt() {
         val locale = "af".constructLocale()
-        assertTrue(getKnownDictionariesForLocale(locale, context).any { it.second.endsWith("/main_af.dict") })
+        val known = getKnownDictionariesForLocale(locale, context)
+        assertTrue(known.any { it.second.endsWith("/dictionaries/main_af__experimental.dict") })
+        assertTrue(known.none { "/dictionaries_experimental/" in it.second })
         assertTrue(locale in getDictionaryLocales(context, includeDownloadable = true))
         val (files, hasInternal) = getUserAndInternalDictionaries(context, locale)
         assertTrue(files.isEmpty())
         assertFalse(hasInternal)
+    }
+
+    @Test fun catalogParsesNormalExperimentalLegacyAndCldrLinksWithoutLegacyExperimentalPath() {
+        val enUs = getKnownDictionariesForLocale("en_US".constructLocale(), context)
+        assertTrue(enUs.any { it.second.endsWith("/dictionaries/main_en_us.dict") })
+        val tr = getKnownDictionariesForLocale("tr".constructLocale(), context)
+        assertTrue(tr.any { it.first.contains("(legacy)") && it.second.endsWith("/dictionaries/main_tr__legacy.dict") })
+        val allEntries = context.assets.open("dictionaries_in_dict_repo.txt").bufferedReader().readLines().filter { it.isNotBlank() }
+        assertTrue(allEntries.isNotEmpty())
+        allEntries.forEach { entry ->
+            val loc = extractCatalogLocaleString(entry).constructLocale()
+            val dicts = getKnownDictionariesForLocale(loc, context)
+            assertTrue(dicts.isNotEmpty(), "expected known dicts for catalog entry $entry")
+            assertTrue(dicts.none { "/dictionaries_experimental/" in it.second })
+        }
     }
 
     @Test fun downloadOnlyEmojiDictionaryCanBeFoundWithoutInstallingIt() {

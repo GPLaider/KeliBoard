@@ -1133,6 +1133,12 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         return 1;
     }
 
+    public int getWordLengthBeforeCursor(final SpacingAndPunctuations spacingAndPunctuations) {
+        final CharSequence text = getTextBeforeCursor(NUM_CHARS_TO_GET_BEFORE_CURSOR, 0);
+        if (TextUtils.isEmpty(text)) return 1;
+        return StringUtilsKt.getLastWordLength(text, spacingAndPunctuations);
+    }
+
     public boolean hasLetterBeforeLastSpaceBeforeCursor() {
         return StringUtilsKt.hasLetterBeforeLastSpaceBeforeCursor(mCommittedTextBeforeComposingText);
     }

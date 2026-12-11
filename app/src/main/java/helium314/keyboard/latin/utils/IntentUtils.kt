@@ -22,5 +22,15 @@ object IntentUtils {
         context.sendBroadcast(intent)
         i(TAG, "Sent broadcast for intent number: $intentNumber")
     }
+
+    /** Uses [type] with fallback to any MIME type if no activity resolves [action] + [type]. */
+    fun getResolvableTypeIntent(context: Context, action: String, type: String): Intent {
+        val intent = Intent(action)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(type)
+        if (intent.resolveActivity(context.packageManager) != null)
+            return intent
+        return intent.setType("*/*")
+    }
 }
 

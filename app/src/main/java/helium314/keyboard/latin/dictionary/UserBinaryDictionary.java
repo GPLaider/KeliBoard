@@ -7,19 +7,17 @@
 package helium314.keyboard.latin.dictionary;
 
 import android.content.Context;
-import android.database.ContentObserver;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteException;
-import android.net.Uri;
 import android.provider.UserDictionary.Words;
 import android.text.TextUtils;
 import android.util.Pair;
 
 import com.android.inputmethod.latin.BinaryDictionary;
 
+import helium314.keyboard.latin.utils.DictionaryUtilsKt;
 import helium314.keyboard.latin.utils.Log;
 import helium314.keyboard.latin.utils.ExecutorUtils;
-import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
 import helium314.keyboard.latin.NgramContext;
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo;
 import helium314.keyboard.latin.common.ComposedData;
@@ -40,10 +38,8 @@ import java.util.Map;
  * dictionary file to use it from native code.
  */
 public class UserBinaryDictionary extends ExpandableBinaryDictionary {
-    private static final String TAG = ExpandableBinaryDictionary.class.getSimpleName();
+    private static final String TAG = UserBinaryDictionary.class.getSimpleName();
 
-    // The user dictionary provider uses an empty string to mean "all languages".
-    private static final String USER_DICTIONARY_ALL_LANGUAGES = "";
     private static final int HISTORICAL_DEFAULT_USER_DICTIONARY_FREQUENCY = 250;
     private static final int LATINIME_DEFAULT_USER_DICTIONARY_FREQUENCY = 160;
     // Shortcut frequency is 0~15, with 15 = whitelist. We don't want user dictionary entries
@@ -60,11 +56,8 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
             Words.FREQUENCY,
     };
 
-    private static final String NAME = "userunigram";
+    public static final String NAME = "userunigram";
 
-    private ContentObserver mObserver;
-    // this really needs to be the locale string, as it interacts with system
-    final private String mLocaleString;
     final private boolean mAlsoUseMoreRestrictiveLocales;
     // Native dictionaries (including external glide libraries) have a fixed 48-codepoint
     // target buffer and replace control chars like '\n' with U+FFFD. Keep longer and multiline
@@ -78,40 +71,13 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
                                    final File dictFile, final String name) {
         super(context, getDictName(name, locale.stripExtensions(), dictFile),
                 locale.stripExtensions(), TYPE_USER, dictFile);
-        final String localeStr = mLocale.toString();
-        if (SubtypeLocaleUtils.NO_LANGUAGE.equals(localeStr)) {
-            // If we don't have a locale, insert into the "all locales" user dictionary.
-            mLocaleString = USER_DICTIONARY_ALL_LANGUAGES;
-        } else {
-            mLocaleString = localeStr;
-        }
         mAlsoUseMoreRestrictiveLocales = alsoUseMoreRestrictiveLocales;
-
-        mObserver = new ContentObserver(null) {
-            @Override
-            public void onChange(final boolean self, final Uri uri) {
-                setNeedsToRecreate();
-                if (mObserver != null) {
-                    reloadDictionaryIfRequired();
-                }
-            }
-        };
-        context.getContentResolver().registerContentObserver(Words.CONTENT_URI, true, mObserver);
         reloadDictionaryIfRequired();
     }
 
     public static UserBinaryDictionary getDictionary(
             final Context context, final Locale locale, final File dictFile, final String dictNamePrefix) {
-        return new UserBinaryDictionary(context, locale, false, dictFile, dictNamePrefix + NAME);
-    }
-
-    @Override
-    public synchronized void close() {
-        if (mObserver != null) {
-            mContext.getContentResolver().unregisterContentObserver(mObserver);
-            mObserver = null;
-        }
-        super.close();
+        return new UserBinaryDictionary(context, locale, true, dictFile, dictNamePrefix + NAME);
     }
 
     @Override
@@ -138,53 +104,9 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
     }
 
     private Pair<String, String[]> providerLocaleFilter() {
-        // Split the locale. For example "en" => ["en"], "de_DE" => ["de", "DE"],
-        // "en_US_foo_bar_qux" => ["en", "US", "foo_bar_qux"] because of the limit of 3.
-        // This is correct for locale processing. (well, and it sucks e.g. for sr-Latn, resp. sr__#Latn as string)
-        // For this example, we'll look at the "en_US_POSIX" case.
-        final String[] localeElements =
-                TextUtils.isEmpty(mLocaleString) ? new String[] {} : mLocaleString.split("_", 3);
-        final int length = localeElements.length;
-
-        final StringBuilder request = new StringBuilder("(locale is NULL)");
-        String localeSoFar = "";
-        // At start, localeElements = ["en", "US", "POSIX"] ; localeSoFar = "" ;
-        // and request = "(locale is NULL)"
-        for (int i = 0; i < length; ++i) {
-            // i | localeSoFar    | localeElements
-            // 0 | ""             | ["en", "US", "POSIX"]
-            // 1 | "en_"          | ["en", "US", "POSIX"]
-            // 2 | "en_US_"       | ["en", "en_US", "POSIX"]
-            localeElements[i] = localeSoFar + localeElements[i];
-            localeSoFar = localeElements[i] + "_";
-            // i | request
-            // 0 | "(locale is NULL)"
-            // 1 | "(locale is NULL) or (locale=?)"
-            // 2 | "(locale is NULL) or (locale=?) or (locale=?)"
-            request.append(" or (locale=?)");
-        }
-        // At the end, localeElements = ["en", "en_US", "en_US_POSIX"]; localeSoFar = en_US_POSIX_"
-        // and request = "(locale is NULL) or (locale=?) or (locale=?) or (locale=?)"
-
-        final String[] requestArguments;
-        // If length == 3, we already have all the arguments we need (common prefix is meaningless inside variants)
-        if (mAlsoUseMoreRestrictiveLocales && length > 0 && length < 3) {
-            request.append(" or (locale like ?)");
-            // The following creates an array with one more (null) position
-            final String[] localeElementsWithMoreRestrictiveLocalesIncluded =
-                    Arrays.copyOf(localeElements, length + 1);
-            localeElementsWithMoreRestrictiveLocalesIncluded[length] =
-                    localeElements[length - 1] + "_%";
-            requestArguments = localeElementsWithMoreRestrictiveLocalesIncluded;
-            // If for example localeElements = ["en"]
-            // then requestArguments = ["en", "en_%"]
-            // and request = (locale is NULL) or (locale=?) or (locale like ?)
-            // If localeElements = ["en", "en_US"]
-            // then requestArguments = ["en", "en_US", "en_US_%"]
-        } else {
-            requestArguments = localeElements;
-        }
-        return Pair.create(request.toString(), requestArguments);
+        final kotlin.Pair<String, String[]> req =
+                DictionaryUtilsKt.createPersonalDictionaryRequest(mLocale, mAlsoUseMoreRestrictiveLocales);
+        return Pair.create(req.getFirst(), req.getSecond());
     }
 
     @Override
@@ -197,7 +119,7 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
             try {
                 if (mContext.getContentResolver().delete(Words.CONTENT_URI,
                         "(" + filter.first + ") AND (" + Words.WORD + "=?)", args) > 0) {
-                    setNeedsToRecreate();
+                    ExpandableDictionaryUtils.setNeedsUpdate(TYPE_USER, NAME);
                 }
             } catch (SQLiteException | IllegalArgumentException | SecurityException e) {
                 Log.w(TAG, "Could not remove the personal dictionary entry", e);

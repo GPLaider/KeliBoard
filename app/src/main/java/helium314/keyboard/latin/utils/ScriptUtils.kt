@@ -157,6 +157,11 @@ object ScriptUtils {
     @JvmStatic
     fun Locale.script(): String {
         if (script.isNotEmpty()) return script
+        return defaultScript
+    }
+
+    /** Returns the default script for this locale's language (ignoring any explicit locale script). */
+    val Locale.defaultScript: String get() {
         if (country.equals("ZZ", true)) {
             Log.w("ScriptUtils", "old _ZZ locale found: $this")
             return SCRIPT_LATIN

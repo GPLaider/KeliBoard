@@ -802,7 +802,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         return switch (code) {
             case Constants.CODE_SPACE -> sv.mSpaceSwipeHorizontal != KeyboardActionListener.SwipeAction.NONE
                     || sv.mSpaceSwipeVertical != KeyboardActionListener.SwipeAction.NONE;
-            case KeyCode.DELETE -> sv.mDeleteSwipeEnabled;
+            case KeyCode.DELETE -> sv.mDeleteSwipe > 0;
             default -> false;
         };
     }
@@ -1037,9 +1037,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 sTimerProxy.cancelKeyTimersOf(this);
                 mInHorizontalSwipe = true;
             }
-            int steps = dX / sPointerStep;
+            final int deleteStep = sPointerStep * sv.mDeleteSwipe; // half speed for word delete
+            int steps = dX / deleteStep;
             if (steps != 0) {
-                mStartX += steps * sPointerStep;
+                mStartX += steps * deleteStep;
                 sListener.onMoveDeletePointer(steps);
             }
         }

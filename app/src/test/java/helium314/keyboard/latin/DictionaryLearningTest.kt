@@ -36,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [ShadowLocaleManagerCompat::class, ShadowInputMethodManager2::class, ShadowBinaryDictionaryUtils::class])
@@ -108,6 +109,7 @@ class DictionaryLearningTest {
             ReflectionHelpers.setField(history, "mBinaryDictionary", native)
             val dictionaries = mapOf(Dictionary.TYPE_USER_HISTORY to history, Dictionary.TYPE_USER to expandable(Dictionary.TYPE_USER))
             val facilitator = DictionaryFacilitatorImpl()
+            facilitator.unlearnDuration = Duration.ZERO
             ReflectionHelpers.setField(facilitator, "dictionaryGroups", listOf(group(dictionaries = dictionaries)))
 
             facilitator.addToUserHistory("Newword", false, NgramContext.BEGINNING_OF_SENTENCE, 1, false)
@@ -148,6 +150,7 @@ class DictionaryLearningTest {
                 Dictionary.TYPE_USER to expandable(Dictionary.TYPE_USER)
             )
             val facilitator = DictionaryFacilitatorImpl()
+            facilitator.unlearnDuration = Duration.ZERO
             ReflectionHelpers.setField(facilitator, "dictionaryGroups", listOf(group(main = main, dictionaries = dictionaries)))
 
             facilitator.addToUserHistory("Something", false, NgramContext.BEGINNING_OF_SENTENCE, 1, false)

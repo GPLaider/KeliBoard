@@ -88,6 +88,7 @@ class RecentEmojisTest {
             KeyboardLayoutSet.onKeyboardThemeChanged()
             RecentEmojis.set(emptyList())
             for (codePoint in 0x1F600..0x1F64F) RecentEmojis.addCodepoint(codePoint)
+            for (codePoint in 0x1F910..0x1F95F) RecentEmojis.addCodepoint(codePoint)
             // Reusing an emoji must keep it first without reducing the available history.
             RecentEmojis.addCodepoint(0x1F640)
             val history = RecentEmojis.get()
@@ -101,7 +102,7 @@ class RecentEmojisTest {
             val columns = keyboard.occupiedColumnCount
             val nominalCount = ime.resources.getInteger(R.integer.config_emoji_keyboard_max_recents_key_count)
             val rows = (nominalCount + columns - 1) / columns
-            assertTrue(history.size < 80, "recent history must remain bounded")
+            assertTrue(history.size < 160, "recent history must remain bounded")
             assertEquals(rows * columns, keyboard.sortedKeys.size, "incomplete recent rows at scale $scale")
             assertEquals(0, keyboard.sortedKeys.size % columns)
         } finally {

@@ -69,7 +69,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PlatformImeOptions
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.intl.Locale as ComposeLocale
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -99,7 +99,6 @@ import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.SingleDictionaryFacilitator
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.splitOnWhitespace
-import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.CloseIcon
@@ -108,6 +107,7 @@ import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.SearchIcon
 import helium314.keyboard.latin.utils.prefs
+import java.util.Locale
 import kotlin.properties.Delegates
 
 private const val TAG = "emoji-search"
@@ -304,7 +304,7 @@ class EmojiSearchActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         screenHeight = windowManager.defaultDisplay.height
         Log.d(TAG, "screenHeight: $screenHeight")
-        hintLocales = LocaleList(DictionaryInfoUtils.getLocalesWithEmojiDicts(this).map { Locale(it.toLanguageTag()) })
+        hintLocales = LocaleList(DictionaryInfoUtils.getLocalesWithEmojiDicts(this).map { ComposeLocale(it.toLanguageTag()) })
         val keyboardWidth = ResourceUtils.getKeyboardWidth(this, Settings.getValues())
         val layoutSet = KeyboardLayoutSet.Builder(this, null).setSubtype(RichInputMethodSubtype.emojiSubtype)
             .setKeyboardGeometry(keyboardWidth, EmojiLayoutParams(resources).emojiKeyboardHeight).build()
@@ -418,12 +418,23 @@ class EmojiSearchActivity : ComponentActivity() {
             "$PRIVATE_IME_OPTIONS_PREFIX.${privateImeOptions.height},"
 
         private fun initDictionaryFacilitator(context: Context) {
-            val locale = RichInputMethodManager.getInstance().currentSubtype.locale
-            if (dictionaryFacilitator?.isForLocale(locale) != true) {
+            if (dictionaryFacilitator?.isForLocales(currentEmojiLocales()) != true) {
                 dictionaryFacilitator?.closeDictionaries()
-                dictionaryFacilitator = DictionaryInfoUtils.getCachedDictForLocaleAndType(locale, Dictionary.TYPE_EMOJI, context)
-                    ?.let { DictionaryFactory.getDictionary(it, locale) }?.let { SingleDictionaryFacilitator(it) }
+                dictionaryFacilitator = createEmojiDictFacilitatorForCurrentSettings(context)
             }
+        }
+
+        @JvmStatic
+        fun currentEmojiLocales(): List<Locale> =
+            (listOf(RichInputMethodManager.getInstance().currentSubtype.locale) + Settings.getValues().mSecondaryLocales).distinct()
+
+        @JvmStatic
+        fun createEmojiDictFacilitatorForCurrentSettings(context: Context): SingleDictionaryFacilitator? {
+            val primaryLocale = RichInputMethodManager.getInstance().currentSubtype.locale
+            val secondaryLocales = Settings.getValues().mSecondaryLocales
+            val locales = (listOf(primaryLocale) + secondaryLocales).distinct()
+            val dict = DictionaryFactory.createEmojiDictionaryCollection(context, primaryLocale, secondaryLocales)
+            return if (dict == null) null else SingleDictionaryFacilitator(dict, locales)
         }
     }
 }

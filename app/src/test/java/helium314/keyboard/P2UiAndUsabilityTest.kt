@@ -702,7 +702,7 @@ class P2UiAndUsabilityTest {
 
             // Verify BOS ALL_CAPS lowercasing (avoiding "THE" -> "tHE") and multilingual mid-sentence
             // check directly through DictionaryFacilitatorImpl.addWordToUserHistory (#1739).
-            val impl = DictionaryFacilitatorImpl()
+            val impl = DictionaryFacilitatorImpl().apply { unlearnDuration = kotlin.time.Duration.ZERO }
             val groupClass = Class.forName("helium314.keyboard.latin.DictionaryGroup")
             val groupCtor = groupClass.getDeclaredConstructor(
                 Locale::class.java,

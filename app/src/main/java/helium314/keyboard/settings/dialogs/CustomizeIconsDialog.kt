@@ -42,6 +42,7 @@ import helium314.keyboard.settings.initPreview
 import helium314.keyboard.latin.utils.previewDark
 import kotlinx.serialization.json.Json
 import androidx.core.content.edit
+import helium314.keyboard.latin.utils.DefaultButton
 import helium314.keyboard.settings.GetIconOrEmpty
 import helium314.keyboard.settings.painterResourceCompat
 
@@ -50,26 +51,45 @@ fun CustomizeIconsDialog(
     prefKey: String,
     onDismissRequest: () -> Unit,
 ) {
+    class KeyIcon(val iconName: String, val displayName: String, val isCustom: Boolean)
     val state = rememberLazyListState()
     val ctx = LocalContext.current
-    var iconsAndNames by remember { mutableStateOf(
-        KeyboardIconsSet.getAllIcons(ctx).keys.map { iconName ->
-            val name = iconName.getStringResourceOrName("", ctx)
-            if (name == iconName) iconName to iconName.getStringResourceOrName("label_", ctx)
-            else iconName to name
-        }.sortedBy { it.second }
+    val prefs = ctx.prefs()
+    var showIconDialogName: String? by rememberSaveable { mutableStateOf(null) }
+    var showDeletePrefConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    var keyIcons by remember { mutableStateOf(
+        customIconNames(prefs).let { initialCustom ->
+            KeyboardIconsSet.getAllIcons(ctx).keys.map { iconName ->
+                val name = iconName.getStringResourceOrName("", ctx)
+                    .takeIf { it != iconName } ?: iconName.getStringResourceOrName("label_", ctx)
+                val custom = iconName in initialCustom.keys
+                KeyIcon(iconName, name, custom)
+            }.sortedWith(compareBy({ !it.isCustom }, { it.displayName }))
+        }
     ) }
+
     fun reloadItem(iconName: String) {
-        iconsAndNames = iconsAndNames.map { item ->
-            if (item.first == iconName) {
-                item.first to if (item.second.endsWith(" ")) item.second.trimEnd() else item.second + " "
+        val updatedCustom = customIconNames(prefs)
+        keyIcons = keyIcons.map { item ->
+            if (item.iconName == iconName) {
+                // this is to trigger reload in the LazyColumn
+                KeyIcon(item.iconName, if (item.displayName.endsWith(" ")) item.displayName.trimEnd() else item.displayName + " ", iconName in updatedCustom)
             }
             else item
         }
     }
-    var showIconDialog: Pair<String, String>? by rememberSaveable { mutableStateOf(null) }
-    var showDeletePrefConfirmDialog by rememberSaveable { mutableStateOf(false) }
-    val prefs = ctx.prefs()
+    fun resetIcon(iconName: String) {
+        runCatching {
+            val icons2 = customIconNames(prefs).toMutableMap()
+            icons2.remove(iconName)
+            if (icons2.isEmpty()) prefs.edit { remove(prefKey) }
+            else prefs.edit { putString(prefKey, Json.encodeToString(icons2)) }
+            KeyboardIconsSet.instance.loadIcons(ctx)
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        }
+        reloadItem(iconName)
+    }
+
     ThreeButtonAlertDialog(
         onDismissRequest = onDismissRequest,
         onConfirmed = { },
@@ -80,20 +100,23 @@ fun CustomizeIconsDialog(
         title = { Text(stringResource(R.string.customize_icons)) },
         content = {
             LazyColumn(state = state) {
-                items(iconsAndNames, key = { it.second }) { (iconName, displayName) ->
+                items(keyIcons, key = { it.displayName }) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable { showIconDialog = iconName to displayName }
+                        modifier = Modifier.clickable { showIconDialogName = it.iconName }
                     ) {
-                        KeyboardIconsSet.instance.GetIconOrEmpty(iconName)
-                        Text(displayName, Modifier.weight(1f))
+                        KeyboardIconsSet.instance.GetIconOrEmpty(it.iconName)
+                        Text(it.displayName, Modifier.weight(1f))
+                        if (it.isCustom)
+                            DefaultButton(false) { resetIcon(it.iconName) }
                     }
                 }
             }
         },
     )
+    val showIconDialog = showIconDialogName?.let { name -> keyIcons.firstOrNull { it.iconName == name } }
     if (showIconDialog != null) {
-        val iconName = showIconDialog!!.first
+        val iconName = showIconDialog.iconName
         val allIcons = KeyboardIconsSet.getAllIcons(ctx)
         val iconsForName = allIcons[iconName].orEmpty()
         val iconsSet = mutableSetOf<Int>()
@@ -109,7 +132,7 @@ fun CustomizeIconsDialog(
             if (index != -1) gridState.animateScrollToItem(index, -state.layoutInfo.viewportSize.height / 3)
         }
         ThreeButtonAlertDialog(
-            onDismissRequest = { showIconDialog = null },
+            onDismissRequest = { showIconDialogName = null },
             onConfirmed = {
                 runCatching {
                     val newIcons = customIconNames(prefs).toMutableMap()
@@ -122,18 +145,10 @@ fun CustomizeIconsDialog(
             },
             neutralButtonText = if (customIconNames(prefs).contains(iconName)) stringResource(R.string.button_default) else null,
             onNeutral = {
-                showIconDialog = null
-                runCatching {
-                    val icons2 = customIconNames(prefs).toMutableMap()
-                    icons2.remove(iconName)
-                    if (icons2.isEmpty()) prefs.edit { remove(prefKey) }
-                    else prefs.edit { putString(prefKey, Json.encodeToString(icons2)) }
-                    KeyboardIconsSet.instance.loadIcons(ctx)
-                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
-                }
-                reloadItem(iconName)
+                showIconDialogName = null
+                resetIcon(iconName)
             },
-            title = { Text(showIconDialog!!.second) },
+            title = { Text(showIconDialog.displayName) },
             content = {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 64.dp),

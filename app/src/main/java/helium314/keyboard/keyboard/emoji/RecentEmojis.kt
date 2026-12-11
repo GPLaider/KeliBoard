@@ -54,5 +54,5 @@ object RecentEmojis {
             .getOrNull() ?: mutableListOf()
     }
 
-    private const val MAX_COUNT = 64 // covers full rows in scaled recents grids
+    private const val MAX_COUNT = 120 // >= config_emoji_keyboard_max_recents_key_count (80) with headroom for scaled recents rows
 }

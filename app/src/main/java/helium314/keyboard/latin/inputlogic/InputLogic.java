@@ -32,11 +32,11 @@ import helium314.keyboard.keyboard.Keyboard;
 import helium314.keyboard.keyboard.KeyboardElement;
 import helium314.keyboard.keyboard.KeyboardLayoutSet;
 import helium314.keyboard.keyboard.KeyboardSwitcher;
+import helium314.keyboard.keyboard.emoji.EmojiSearchActivity;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.CapsMode;
 import helium314.keyboard.latin.dictionary.Dictionary;
 import helium314.keyboard.latin.DictionaryFacilitator;
-import helium314.keyboard.latin.dictionary.DictionaryFactory;
 import helium314.keyboard.latin.LastComposedWord;
 import helium314.keyboard.latin.LatinIME;
 import helium314.keyboard.latin.NgramContext;
@@ -58,7 +58,6 @@ import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.settings.SpacingAndPunctuations;
 import helium314.keyboard.latin.suggestions.SuggestionStripViewAccessor;
 import helium314.keyboard.latin.utils.AsyncResultHolder;
-import helium314.keyboard.latin.utils.DictionaryInfoUtils;
 import helium314.keyboard.latin.utils.GestureDataGatheringKt;
 import helium314.keyboard.latin.utils.InputTypeUtils;
 import helium314.keyboard.latin.utils.IntentUtils;
@@ -507,7 +506,7 @@ public final class InputLogic {
         if (event.getKeyCode() != KeyCode.SHIFT) mShiftClearedAutospace = false;
         mWordBeingCorrectedByCursor = null;
         mJustRevertedACommit = false;
-        if (!event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE) {
+        if (!event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE || event.getKeyCode() == KeyCode.DELETE_WORD) {
             // Cancel delayed startup/cursor tasks so they cannot wipe active typing on popup (#2004).
             handler.cancelResumeSuggestions();
             handler.cancelResetCaches();
@@ -522,7 +521,7 @@ public final class InputLogic {
 
         // Stateful combiners consume character and delete events before the normal cursor-edit path.
         if (!TextUtils.isEmpty(mWordComposer.getCombiningSpec())
-                && (!event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE)
+                && (!event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE || event.getKeyCode() == KeyCode.DELETE_WORD)
                 && mWordComposer.isCursorFrontOrMiddleOfComposingWord()) {
             final boolean isCursorInFront = mWordComposer.isCursorInFrontOfComposingWord();
             if (!isCursorInFront) {
@@ -537,7 +536,7 @@ public final class InputLogic {
         InputTransaction inputTransaction = new InputTransaction(settingsValues,
                 processedEvent, eventTime, mSpaceState,
                 getActualCapsMode(settingsValues, keyboardCapsMode));
-        if (processedEvent.getKeyCode() != KeyCode.DELETE
+        if ((processedEvent.getKeyCode() != KeyCode.DELETE && processedEvent.getKeyCode() != KeyCode.DELETE_WORD)
                 || inputTransaction.getTimestamp() > mLastKeyTime + Constants.LONG_PRESS_MILLISECONDS) {
             mDeleteCount = 0;
         }
@@ -790,8 +789,12 @@ public final class InputLogic {
         }
         switch (keyCode) {
             case KeyCode.DELETE:
-                handleBackspaceEvent(event, inputTransaction, currentKeyboardScript);
+                handleBackspaceEvent(event, inputTransaction, currentKeyboardScript, false);
                 // Backspace is a functional key, but it affects the contents of the editor.
+                inputTransaction.setDidAffectContents();
+                break;
+            case KeyCode.DELETE_WORD:
+                handleBackspaceEvent(event, inputTransaction, currentKeyboardScript, true);
                 inputTransaction.setDidAffectContents();
                 break;
             case KeyCode.SHIFT: {
@@ -888,7 +891,7 @@ public final class InputLogic {
                     // fake delete keypress to remove the text
                     final Event backspaceEvent = Event.createSoftwareKeypressEvent(KeyCode.DELETE, 0,
                             event.getX(), event.getY(), event.isKeyRepeat());
-                    handleBackspaceEvent(backspaceEvent, inputTransaction, currentKeyboardScript);
+                    handleBackspaceEvent(backspaceEvent, inputTransaction, currentKeyboardScript, false);
                     inputTransaction.setDidAffectContents();
                 }
                 break;
@@ -1470,8 +1473,9 @@ public final class InputLogic {
      * @param inputTransaction The transaction in progress.
      */
     private void handleBackspaceEvent(final Event event, final InputTransaction inputTransaction,
-            final String currentKeyboardScript) {
-        final boolean shouldConsumePhantomSpace = SpaceState.PHANTOM == mSpaceState
+            final String currentKeyboardScript, final boolean deleteWord) {
+        final SettingsValues sv = inputTransaction.getSettingsValues();
+        final boolean shouldConsumePhantomSpace = !deleteWord && SpaceState.PHANTOM == mSpaceState
                 && !mConnection.hasSelection() && !mWordComposer.isComposingWord();
         mSpaceState = SpaceState.NONE;
         mDeleteCount++;
@@ -1515,8 +1519,14 @@ public final class InputLogic {
             } else {
                 if (GestureDataGatheringKt.useBackgroundGathering)
                     BackgroundGatheringCache.INSTANCE.removeLast(mWordComposer.getTypedWord());
-                mWordComposer.applyProcessedEvent(event);
-                StatsUtils.onBackspacePressed(1);
+                if (deleteWord) {
+                    final int length = mWordComposer.size();
+                    mWordComposer.reset();
+                    StatsUtils.onBackspaceWordDelete(length);
+                } else {
+                    mWordComposer.applyProcessedEvent(event);
+                    StatsUtils.onBackspacePressed(1);
+                }
             }
             if (mWordComposer.isComposingWord()) {
                 setComposingTextInternal(getTextWithUnderline(mWordComposer.getTypedWord()), 1);
@@ -1639,7 +1649,9 @@ public final class InputLogic {
                         // TODO: Add a new StatsUtils method onBackspaceWhenNoText()
                         return;
                     }
-                    int lengthToDelete = mConnection.getCharCountToDeleteBeforeCursor();
+                    int lengthToDelete = deleteWord
+                            ? mConnection.getWordLengthBeforeCursor(sv.mSpacingAndPunctuations)
+                            : mConnection.getCharCountToDeleteBeforeCursor();
                     mConnection.deleteTextBeforeCursor(lengthToDelete);
                     int totalDeletedLength = lengthToDelete;
                     if (mDeleteCount > Constants.DELETE_ACCELERATE_AT) {
@@ -1647,11 +1659,13 @@ public final class InputLogic {
                         // consider unlearning here because we may have already reached
                         // the previous word, and will lose it after next deletion.
                         hasUnlearnedWordBeingDeleted |= unlearnWordBeingDeleted(
-                                inputTransaction.getSettingsValues(), currentKeyboardScript);
+                                sv, currentKeyboardScript);
                         final int codePointBeforeCursorToDeleteAgain =
                                 mConnection.getCodePointBeforeCursor();
                         if (codePointBeforeCursorToDeleteAgain != Constants.NOT_A_CODE) {
-                            int lengthToDeleteAgain = mConnection.getCharCountToDeleteBeforeCursor();
+                            int lengthToDeleteAgain = deleteWord
+                                    ? mConnection.getWordLengthBeforeCursor(sv.mSpacingAndPunctuations)
+                                    : mConnection.getCharCountToDeleteBeforeCursor();
                             mConnection.deleteTextBeforeCursor(lengthToDeleteAgain);
                             totalDeletedLength += lengthToDeleteAgain;
                         }
@@ -3106,11 +3120,9 @@ public final class InputLogic {
 
     public void updateEmojiDictionary(Locale locale) {
         if (Settings.getValues().mInlineEmojiSearch && Settings.getValues().needsToLookupSuggestions() && ! mLatinIME.isEmojiSearch()) {
-            if (mEmojiDictionaryFacilitator == null || ! mEmojiDictionaryFacilitator.isForLocale(locale)) {
+            if (mEmojiDictionaryFacilitator == null || !mEmojiDictionaryFacilitator.isForLocales(EmojiSearchActivity.currentEmojiLocales())) {
                 closeEmojiDictionary();
-                var dictFile = DictionaryInfoUtils.getCachedDictForLocaleAndType(locale, "emoji", mLatinIME);
-                var dictionary = dictFile != null? DictionaryFactory.getDictionary(dictFile, locale) : null;
-                mEmojiDictionaryFacilitator = dictionary != null? new SingleDictionaryFacilitator(dictionary) : null;
+                mEmojiDictionaryFacilitator = EmojiSearchActivity.createEmojiDictFacilitatorForCurrentSettings(mLatinIME);
             }
         } else {
             closeEmojiDictionary();

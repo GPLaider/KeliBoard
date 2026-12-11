@@ -11,6 +11,7 @@ import android.os.Process
 import helium314.keyboard.compat.isUserLocked
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.define.DebugFlags
+import helium314.keyboard.latin.dictionary.ExpandableDictionaryUtils
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.FoldableUtils
@@ -28,6 +29,8 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         DebugFlags.init(this)
+        runCatching { ExpandableDictionaryUtils.initUpToDateDicts(this) }
+            .onFailure { Log.w("startup", "failed to init up-to-date dicts", it) }
         FoldableUtils.init(this)
         Settings.init(this)
         SubtypeSettings.init(this)

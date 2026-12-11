@@ -233,7 +233,10 @@ class P1RemainingWaveTest {
             isReloading.set(true)
             dirtyFlag.set(false)
 
-            val observer: android.database.ContentObserver = ReflectionHelpers.getField(userDict, "mObserver")
+            val observerManager: helium314.keyboard.latin.dictionary.DictionaryObserverManager =
+                ReflectionHelpers.getField(latinIME, "mDictionaryObserverManager")
+            val observer: android.database.ContentObserver =
+                ReflectionHelpers.getField(observerManager, "personalDictObserver")
             observer.onChange(false, UserDictionary.Words.CONTENT_URI)
             assertTrue(dirtyFlag.get(), "ContentObserver.onChange during active reload must keep mNeedsToRecreate true")
 

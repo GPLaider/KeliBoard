@@ -24,7 +24,7 @@ import helium314.keyboard.latin.common.InputPointers
 import helium314.keyboard.latin.common.combiningRange
 import helium314.keyboard.latin.common.moveStepsToCharCount
 import helium314.keyboard.latin.common.moveStepsToCharCountChecked
-import helium314.keyboard.latin.define.ProductionFlags
+import helium314.keyboard.latin.common.wordStepsToCharCount
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.BackgroundGatheringCache
@@ -113,7 +113,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onKeyUp(keyCode: Int, keyEvent: KeyEvent): Boolean {
         if (emojiAltPhysicalKeyDetector.onKeyUp(keyEvent)) return true
-        if (!ProductionFlags.IS_HARDWARE_KEYBOARD_SUPPORTED)
+        if (!settings.current.mEnableHardwareKeyboard)
             return false
 
         val keyIdentifier = keyEvent.deviceId.toLong() shl 32 + keyEvent.keyCode
@@ -122,7 +122,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onKeyDown(keyCode: Int, keyEvent: KeyEvent): Boolean {
         if (emojiAltPhysicalKeyDetector.onKeyDown(keyEvent)) return true
-        if (!ProductionFlags.IS_HARDWARE_KEYBOARD_SUPPORTED)
+        if (!settings.current.mEnableHardwareKeyboard)
             return false
 
         val event: Event
@@ -345,6 +345,11 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     private fun actualSteps(steps: Int): Int {
+        if (settings.current.mDeleteSwipe == 2) {
+            val text = if (steps > 0) connection.getSelectedText(0) ?: return steps
+            else connection.getTextBeforeCursor(-steps * 50, 0) ?: return steps
+            return wordStepsToCharCount(text, steps, settings.current.mSpacingAndPunctuations)
+        }
         if (steps > 0) {
             val text = connection.getSelectedText(0) ?: return steps
             return moveStepsToCharCount(text, steps)

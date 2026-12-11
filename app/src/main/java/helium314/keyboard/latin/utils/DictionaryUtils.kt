@@ -3,6 +3,7 @@
 package helium314.keyboard.latin.utils
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -16,6 +17,8 @@ import helium314.keyboard.latin.common.LocaleUtils
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.ScriptUtils.defaultScript
+import helium314.keyboard.latin.utils.ScriptUtils.script
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import java.io.File
 import java.util.Locale
@@ -39,14 +42,18 @@ fun getDictionaryLocales(context: Context, includeDownloadable: Boolean = false)
     }
     // The multilingual typing picker must continue to offer installed dictionaries only.
     if (includeDownloadable) {
-        context.assets.open("dictionaries_in_dict_repo.csv").bufferedReader().useLines { lines ->
+        context.assets.open("dictionaries_in_dict_repo.txt").bufferedReader().useLines { lines ->
             lines.filter { it.isNotBlank() }.forEach { entry ->
-                locales.add(entry.substringAfter(',').substringBefore(',').constructLocale())
+                locales.add(extractCatalogLocaleString(entry).constructLocale())
             }
         }
     }
     return locales
 }
+
+internal fun extractCatalogLocaleString(entry: String): String =
+    if (entry.startsWith("cldr,")) entry.substringAfter("cldr,")
+    else entry.substringAfter("_").substringBefore("__")
 
 @Composable
 fun MissingDictionaryDialog(onDismissRequest: () -> Unit, locale: Locale) {
@@ -88,24 +95,35 @@ fun createDictionaryTextAnnotated(locale: Locale): AnnotatedString {
 /** returns a pair of dictionary description and link for each dictionary  */
 fun getKnownDictionariesForLocale(locale: Locale, context: Context): List<Pair<String, String>> {
     val knownDicts = mutableListOf<Pair<String, String>>()
-    context.assets.open("dictionaries_in_dict_repo.csv").reader().forEachLine {
+    context.assets.open("dictionaries_in_dict_repo.txt").reader().forEachLine {
         if (it.isBlank()) return@forEachLine
-        val (type, localeString, experimental) = it.split(",")
+        if (it.startsWith("cldr,")) {
+            val localeString = it.substringAfter("cldr,")
+            val dictLocale = localeString.constructLocale()
+            if (LocaleUtils.getMatchLevel(locale, dictLocale) < LocaleUtils.LOCALE_GOOD_MATCH) return@forEachLine
+            val dictBaseUrl = Links.DICTIONARY_URL + Links.DICTIONARY_DOWNLOAD_SUFFIX + Links.DICTIONARY_EMOJI_CLDR_SUFFIX
+            val dictLink = dictBaseUrl + "emoji_" + localeString + ".dict"
+            val dictString = "emoji: ${dictLocale.getDisplayName(context.resources.configuration.locale())}"
+            knownDicts.add(dictString to dictLink)
+            return@forEachLine
+        }
+
+        val (type, rest) = it.split("_", limit = 2)
+        val localeString = rest.substringBefore("__")
+        val extra = if (localeString == rest) null else rest.substringAfter("__")
         // we use a locale string here because that's in the dictionaries repo
         // ideally the repo would switch to language tag, but not sure how this is handled in the dictionary header
         // further, the dicts in the dictionaries repo should be compatible with other AOSP-based keyboards
         val dictLocale = localeString.constructLocale()
         if (LocaleUtils.getMatchLevel(locale, dictLocale) < LocaleUtils.LOCALE_GOOD_MATCH) return@forEachLine
         val rawDictString = "$type: ${dictLocale.getDisplayName(context.resources.configuration.locale())}"
-        val dictString = if (experimental != "exp") rawDictString
-            else context.getString(R.string.available_dictionary_experimental, rawDictString)
-        val dictLinkSuffix = when (experimental) {
-            "cldr" -> Links.DICTIONARY_EMOJI_CLDR_SUFFIX
-            "exp"  -> Links.DICTIONARY_EXPERIMENTAL_SUFFIX
-            else   -> Links.DICTIONARY_NORMAL_SUFFIX
+        val dictString = when (extra) {
+            null -> rawDictString
+            "experimental" -> context.getString(R.string.available_dictionary_experimental, rawDictString)
+            else -> "$rawDictString ($extra)"
         }
-        val dictBaseUrl = Links.DICTIONARY_URL + Links.DICTIONARY_DOWNLOAD_SUFFIX + dictLinkSuffix
-        val dictLink = dictBaseUrl + type + "_" + localeString.lowercase() + ".dict"
+        val dictBaseUrl = Links.DICTIONARY_URL + Links.DICTIONARY_DOWNLOAD_SUFFIX + Links.DICTIONARY_NORMAL_SUFFIX
+        val dictLink = "$dictBaseUrl$it.dict"
         knownDicts.add(dictString to dictLink)
     }
     return knownDicts
@@ -134,3 +152,53 @@ fun cleanUnusedMainDicts(context: Context) {
 
 private fun hasAnythingOtherThanExtractedMainDictionary(dir: File) =
     dir.listFiles()?.any { it.name != DictionaryInfoUtils.MAIN_DICT_FILE_NAME } != false
+
+private fun Locale.stripExtensionsCompat(): Locale =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) stripExtensions() else this
+
+/** creates the request (string and args) to content resolver to get personal dictionary content */
+fun createPersonalDictionaryRequest(locale: Locale, alsoUseMoreRestrictiveLocales: Boolean): Pair<String, Array<String>> {
+    val cleanLocale = locale.stripExtensionsCompat()
+    val request = StringBuilder("(locale is NULL)")
+    if (cleanLocale.script() != cleanLocale.defaultScript) {
+        // non-default script (e.g. sr-Latn / sr__#Latn) -> we want an exact match
+        request.append(" or (locale=?)")
+        return request.toString() to arrayOf(cleanLocale.toString())
+    }
+    // this really needs to be the locale string, as it interacts with system
+    val localeString = if (cleanLocale.language == SubtypeLocaleUtils.NO_LANGUAGE)
+        "" // If we don't have a locale, use the "all locales" user dictionary.
+    else cleanLocale.toString()
+
+    // process e.g. "en_US_foo_bar_qux" to ["en", "en_US", "en_US_foo_bar_qux"] and build the request string
+    val localeSplit = localeString.split("_", limit = 3)
+    var localeSoFar = ""
+    val localeStrings = localeSplit.mapTo(mutableListOf()) {
+        localeSoFar += if (localeSoFar.isEmpty()) it else "_$it"
+        request.append(" or (locale=?)")
+        localeSoFar
+    }
+
+    if (localeString.isEmpty()) return request.toString() to localeStrings.toTypedArray()
+
+    if (alsoUseMoreRestrictiveLocales && localeStrings.size < 3) {
+        request.append(" or (locale like ?)")
+        localeStrings.add("${localeString}_%")
+    }
+
+    val enabledLocales = SubtypeSettings.getEnabledSubtypes(true).map { it.locale().stripExtensionsCompat() }
+    SubtypeSettings.getSystemLocales().map { it.stripExtensionsCompat() }.distinct().forEach { sysLocale ->
+        if (sysLocale.language != cleanLocale.language || localeString == sysLocale.toString()) return@forEach
+        if (sysLocale.country.isNullOrEmpty() || cleanLocale.country.isNullOrEmpty() || sysLocale.country == cleanLocale.country) return@forEach
+        if (sysLocale in enabledLocales) return@forEach
+        // same language, different (but existing) countries, no subtype specifically for that system locale
+        // in that case we also want to use the personal dictionary of that locale (e.g. en_GB dict and en_IE system locale)
+        request.append(" or (locale=?)")
+        localeStrings.add("${sysLocale.language}_${sysLocale.country}")
+        if (alsoUseMoreRestrictiveLocales) {
+            request.append(" or (locale like ?)")
+            localeStrings.add("${sysLocale.language}_${sysLocale.country}_%")
+        }
+    }
+    return request.toString() to localeStrings.toTypedArray()
+}

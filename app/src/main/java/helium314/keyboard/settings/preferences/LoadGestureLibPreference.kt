@@ -17,6 +17,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ChecksumCalculator
+import helium314.keyboard.latin.utils.IntentUtils
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.protectedPrefs
 import helium314.keyboard.settings.Setting
@@ -85,9 +86,7 @@ fun LoadGestureLibPreference(setting: Setting) {
             onDismissRequest = { showDialog = false },
             onConfirmed = {
                 showDialog = false
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/octet-stream")
+                val intent = IntentUtils.getResolvableTypeIntent(ctx, Intent.ACTION_OPEN_DOCUMENT, "application/octet-stream")
                 launcher.launch(intent)
             },
             confirmButtonText = stringResource(R.string.load_gesture_library_button_load),

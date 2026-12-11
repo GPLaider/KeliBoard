@@ -126,7 +126,7 @@ object Defaults {
     val PREF_SPACE_HORIZONTAL_SWIPE = KeyboardActionListener.SwipeAction.MOVE_CURSOR.name
     @JvmField
     val PREF_SPACE_VERTICAL_SWIPE = KeyboardActionListener.SwipeAction.NONE.name
-    const val PREF_DELETE_SWIPE = true
+    const val PREF_DELETE_SWIPE = 1
     const val PREF_AUTOSPACE_AFTER_PUNCTUATION = false
     const val PREF_AUTOSPACE_AFTER_SUGGESTION = true
     const val PREF_AUTOSPACE_AFTER_GESTURE_TYPING = true
@@ -145,6 +145,7 @@ object Defaults {
     const val PREF_TOOLBAR_LONGPRESS_TIMEOUT = 0 // inherit letter-key delay
     const val PREF_LONG_PRESS_ENTER_FOR_CLIPBOARD = true
     const val PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY = true
+    const val PREF_ENABLE_HARDWARE_KEYBOARD = false
     const val PREF_GESTURE_PREVIEW_TRAIL = true
     const val PREF_GESTURE_FLOATING_PREVIEW_TEXT = true
     const val PREF_GESTURE_FLOATING_PREVIEW_DYNAMIC = true

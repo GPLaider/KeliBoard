@@ -54,9 +54,20 @@ import kotlin.collections.set
 
 fun checkVersionUpgrade(context: Context) {
     val prefs = context.prefs()
+    migrateDeleteSwipePref(prefs)
     val oldVersion = prefs.getInt(Settings.PREF_VERSION_CODE, 0)
     if (oldVersion != BuildConfig.VERSION_CODE)
         AppUpgrade.onUpgrade(context)
+}
+
+internal fun migrateDeleteSwipePref(prefs: android.content.SharedPreferences) {
+    if (prefs.contains("delete_swipe")) {
+        val old = runCatching { prefs.getBoolean("delete_swipe", true) }.getOrDefault(true)
+        prefs.edit {
+            putInt(Settings.PREF_DELETE_SWIPE, if (old) 1 else 0)
+            remove("delete_swipe")
+        }
+    }
 }
 
 fun transferOldPinnedClips(context: Context) {
@@ -713,6 +724,9 @@ private object AppUpgrade {
                 RecentEmojis.set(old)
                 prefs.edit { remove("emoji_recent_keys")  }
             }
+        }
+        if (oldVersion <= 4050) {
+            migrateDeleteSwipePref(prefs)
         }
         upgradeToolbarPrefs(prefs)
         LayoutUtilsCustom.onLayoutFileChanged() // just to be sure

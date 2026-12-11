@@ -71,6 +71,7 @@ import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.latin.common.InputPointers;
 import helium314.keyboard.latin.common.ViewOutlineProviderUtilsKt;
 import helium314.keyboard.latin.define.DebugFlags;
+import helium314.keyboard.latin.dictionary.DictionaryObserverManager;
 import helium314.keyboard.latin.inputlogic.InputLogic;
 import helium314.keyboard.latin.personalization.PersonalizationHelper;
 import helium314.keyboard.latin.settings.Settings;
@@ -178,6 +179,9 @@ public class LatinIME extends InputMethodService implements
 
     private final BroadcastReceiver mDictionaryDumpBroadcastReceiver =
             new DictionaryDumpBroadcastReceiver(this);
+
+    private final DictionaryObserverManager mDictionaryObserverManager =
+            new DictionaryObserverManager();
 
     private final BroadcastReceiver mEmojiSearchReceiver = new BroadcastReceiver() {
         @Override
@@ -645,6 +649,8 @@ public class LatinIME extends InputMethodService implements
         emojiSearchFilter.addAction(EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION);
         ContextCompat.registerReceiver(this, mEmojiSearchReceiver, emojiSearchFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
 
+        mDictionaryObserverManager.updateObservers(this);
+
         StatsUtils.onCreate(mSettings.getCurrent(), mRichImm);
     }
 
@@ -726,6 +732,7 @@ public class LatinIME extends InputMethodService implements
     // TODO: make sure the current settings always have the right locales, and read from them.
     private void resetDictionaryFacilitator(@NonNull final Locale locale) {
         final SettingsValues settingsValues = mSettings.getCurrent();
+        mDictionaryObserverManager.updateObservers(this);
         try {
             mDictionaryFacilitator.resetDictionaries(this, locale,
                 settingsValues.mUseContactsDictionary, settingsValues.mUseAppsDictionary,
@@ -768,6 +775,7 @@ public class LatinIME extends InputMethodService implements
         unregisterReceiver(mDictionaryDumpBroadcastReceiver);
         unregisterReceiver(mRestartAfterDeviceUnlockReceiver);
         unregisterReceiver(mEmojiSearchReceiver);
+        mDictionaryObserverManager.unregister(this);
         mStatsUtilsManager.onDestroy(this /* context */);
         super.onDestroy();
         mHandler.removeCallbacksAndMessages(null);
@@ -1285,7 +1293,8 @@ public class LatinIME extends InputMethodService implements
         }
         final int inputHeight = mInputView.getHeight();
         final boolean showingStrip = mKeyboardSwitcher.isShowingStripContainer();
-        if (isImeSuppressedByHardwareKeyboard() && !visibleKeyboardView.isShown() && !showingStrip) {
+        final boolean showingFloating = mSettings.getCurrent().mIsFloatingKeyboard && mInputView.isShown();
+        if (isImeSuppressedByHardwareKeyboard() && !visibleKeyboardView.isShown() && !showingStrip && !showingFloating) {
             // If there is a hardware keyboard and no visual element is shown on screen, report an
             // empty touchable region so the hidden IME window cannot block touches (#464).
             outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION;
@@ -1303,8 +1312,8 @@ public class LatinIME extends InputMethodService implements
             mSuggestionStripView.setMoreSuggestionsHeight(visibleTopY);
         }
 
-        // Need to set expanded touchable region only if a keyboard view or strip is being shown.
-        if (visibleKeyboardView.isShown() || showingStrip) {
+        // Need to set expanded touchable region only if a keyboard view, strip, or floating handle is being shown.
+        if (visibleKeyboardView.isShown() || showingStrip || showingFloating) {
             int touchLeft = 0;
             int touchTop = mKeyboardSwitcher.isShowingPopupKeysPanel() ? 0 : visibleTopY;
             int touchRight = visibleKeyboardView.isShown() ? visibleKeyboardView.getWidth() : mInputView.getWidth();

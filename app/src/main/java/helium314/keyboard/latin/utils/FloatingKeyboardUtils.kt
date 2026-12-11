@@ -27,6 +27,11 @@ object FloatingKeyboardUtils {
     private val windowFrame = Rect()
     private var extraHeight = 0f
 
+    // mFloatingHeight does not consider whether the full keyboard body or only the toolbar is shown.
+    private val actualFloatingHeight get() =
+        if (Settings.getInstance().readShowToolbarOnly() && KeyboardSwitcher.getInstance().wrapperView?.isShown != true) 0
+        else Settings.getValues().mFloatingHeight
+
     private fun updateWindowFrame(view: View) {
         val frame = Rect()
         view.getWindowVisibleDisplayFrame(frame)
@@ -49,10 +54,10 @@ object FloatingKeyboardUtils {
         val (x, y) = readPosition(
             view.context,
             windowFrame.right - windowFrame.left - sv.mFloatingWidth,
-            windowFrame.bottom - windowFrame.top - extraHeight.toInt() - sv.mFloatingHeight
+            windowFrame.bottom - windowFrame.top - extraHeight.toInt() - actualFloatingHeight
         )
         if (DebugFlags.DEBUG_ENABLED)
-            Log.d(TAG, "place floating view at $x, $y, width ${sv.mFloatingWidth}, height ${sv.mFloatingHeight}")
+            Log.d(TAG, "place floating view at $x, $y, width ${sv.mFloatingWidth}, height $actualFloatingHeight")
         ViewLayoutUtils.placeViewAt(view, x, y, sv.mFloatingWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
         view.requestLayout()
         val handleContainer = view.findViewById<View>(R.id.float_handle_container)
@@ -146,7 +151,7 @@ object FloatingKeyboardUtils {
                     val availableWidth = windowFrame.right - windowFrame.left
                     val availableHeight = windowFrame.bottom - windowFrame.top
                     val maxX = (availableWidth - sv.mFloatingWidth).coerceAtLeast(0).toFloat()
-                    val maxY = (availableHeight - extraHeight - sv.mFloatingHeight).coerceAtLeast(0f)
+                    val maxY = (availableHeight - extraHeight - actualFloatingHeight).coerceAtLeast(0f)
                     positionX = (positionX + dx).coerceIn(0f, maxX)
                     positionY = (positionY + dy).coerceIn(0f, maxY)
                     lp.leftMargin = positionX.toInt()
@@ -185,10 +190,13 @@ object FloatingKeyboardUtils {
                     val minWidth = resources.getDimensionPixelSize(R.dimen.config_floating_min_width).coerceAtMost(maxWidth)
                     val minHeight = resources.getDimensionPixelSize(R.dimen.config_floating_min_height).coerceAtMost(maxHeight)
                     val newWidth = (Settings.getValues().mFloatingWidth + dx / scale).toInt().coerceIn(minWidth, maxWidth)
-                    val newHeight = (Settings.getValues().mFloatingHeight + dy / scale).toInt().coerceIn(minHeight, maxHeight)
+                    val toolbarOnly = actualFloatingHeight == 0
+                    val newHeight = if (toolbarOnly) Settings.getValues().mFloatingHeight
+                        else (Settings.getValues().mFloatingHeight + dy / scale).toInt().coerceIn(minHeight, maxHeight)
                     // Pull margins inward to stay inside windowFrame instead of squishing below min size (#2725).
                     val maxLeft = (availableWidth - newWidth).coerceAtLeast(0)
-                    val maxTop = (availableHeight - extraHeight.toInt() - newHeight).coerceAtLeast(0)
+                    val effectiveHeight = if (toolbarOnly) 0 else newHeight
+                    val maxTop = (availableHeight - extraHeight.toInt() - effectiveHeight).coerceAtLeast(0)
                     val newLeft = lp.leftMargin.coerceIn(0, maxLeft)
                     val newTop = lp.topMargin.coerceIn(0, maxTop)
                     if (newLeft != lp.leftMargin || newTop != lp.topMargin) {
