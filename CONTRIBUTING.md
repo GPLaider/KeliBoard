@@ -92,3 +92,9 @@ Releases use translations from the checked-out KeliBoard commit. Use the English
 # Dictionaries
 
 KeliBoard uses external dictionaries for most languages to keep APK size reasonable. Please submit general dictionary updates and wordlists to the shared [dictionaries repository](https://github.com/GPLaider/keliboard-dictionaries).
+
+# Upstream review
+
+The scheduled HeliBoard review proposes a [checkpoint](docs/upstream-review.md) in a draft PR. Check the linked diff for relevant fixes, attribution, compatibility and regression tests. Record the selection in the review and port selected changes separately. Merging the checkpoint advances tracking only. No workflow approves or merges PRs.
+
+The weekly external link audit can also be run with `KELIBOARD_LIVE_LINKS=1 ./gradlew :app:testRunTestsUnitTest --tests '*XLinkTest'`. Ordinary builds verify local layout references without contacting external hosts.
