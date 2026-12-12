@@ -5,7 +5,7 @@ Funkce:
 <ul>
   <li>Přidávejte slovníky pro návrhy a kontrolu pravopisu</li>
   <ul>
-    <li>vytvořte si vlastní, nebo si je stáhněte <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">zde</a>, nebo v <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">experimentální</a> sekci (kvalita se může lišit)</li>
+    <li>vytvořte si vlastní, nebo si je stáhněte <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">zde</a>, nebo v <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">experimentální</a> sekci (kvalita se může lišit)</li>
     <li>další slovníky pro emotikony nebo vědecké symboly lze použít k poskytování návrhů (podobně jako „vyhledávání emoji“)</li>
   </ul>
   <li>Přizpůsobte si vzhled klávesnice (styl, barvy a obrázek na pozadí)</li>

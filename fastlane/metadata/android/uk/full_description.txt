@@ -5,7 +5,7 @@ KeliBoard — це клавіатура з відкритим вихідним �
 <ul>
   <li>Додавання словників для пропозицій та перевірки правопису</li>
   <ul>
-    <li>створити свій власний або отримати їх <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">тут</a>, або в <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">експериментальному</a> розділі (якість може відрізнятися)</li>
+    <li>створити свій власний або отримати їх <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">тут</a>, або в <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">експериментальному</a> розділі (якість може відрізнятися)</li>
     <li>додаткові словники емоджі або наукових символів можуть бути використані для надання пропозицій (подібно до «пошуку емоджі»)</li>
   </ul>
   <li>Налаштування тем клавіатури (стиль, кольори та фонове зображення)</li>

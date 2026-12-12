@@ -45,13 +45,13 @@ def check_default_values_diff():
 
 
 def read_dicts_readme() -> list[str]:
-    dicts_readme_file = "../dictionaries/README.md"
+    dicts_readme_file = "../keliboard-dictionaries/README.md"
     if os.path.isfile(dicts_readme_file):
         f = open(dicts_readme_file)
         lines = f.readlines()
         f.close()
         return lines
-    readme_url = "https://codeberg.org/Helium314/aosp-dictionaries/raw/branch/main/README.md"
+    readme_url = "https://raw.githubusercontent.com/GPLaider/keliboard-dictionaries/main/README.md"
     tmp_readme = "dicts_readme_tmp.md"
     urlretrieve(readme_url, tmp_readme)
     f = open(tmp_readme)
@@ -61,8 +61,7 @@ def read_dicts_readme() -> list[str]:
     return lines
 
 
-# generate a list of dictionaries available in the dictionaries repository at (https://codeberg.org/Helium314/aosp-dictionaries
-# for convenient linking when adding dictionaries in HeliBoard.
+# Keep upstream-only entries visible without requesting them from the mirror.
 def update_dict_list():
     lines = read_dicts_readme()
     mode = 0
@@ -80,8 +79,14 @@ def update_dict_list():
         (dict_type, locale) = dict_name.split("_", 1)
         if "UNICODE LICENSE V3 (CLDR)" in split[7]:
             dicts.append(f"cldr,{locale}\n")
-        else:
+        elif "https://codeberg.org/Helium314/aosp-dictionaries/" in split[2]:
+            dicts.append(f"upstream,{dict_name}\n")
+        elif "https://raw.githubusercontent.com/GPLaider/keliboard-dictionaries/" in split[2]:
             dicts.append(dict_name + "\n")
+        else:
+            raise ValueError(f"Unexpected dictionary link: {split[2]}")
+    if not dicts or len(set(dicts)) != len(dicts):
+        raise ValueError("Empty or duplicate dictionary catalog")
     target_file = "app/src/main/assets/dictionaries_in_dict_repo.txt"
     dicts.sort()
     with open(target_file, 'w') as f:
@@ -113,12 +118,12 @@ def check_changelog():
 # this is for active data gathering for gesture typing, remove when data gathering phase is done (end of 2026 latest)
 def update_dict_hashes():
     # assumes the dictionaries repository is in the folder below
-    dicts_dir = "../dictionaries"
+    dicts_dir = "../keliboard-dictionaries"
     if not os.path.isdir(dicts_dir):
         return
     hashes = []
     normal_dicts_dir = dicts_dir + "/dictionaries/"
-    for file in os.listdir(normal_dicts_dir):
+    for file in sorted(os.listdir(normal_dicts_dir)):
         if not file.startswith("main_"):
             continue
         with open(normal_dicts_dir + file, "rb") as f:

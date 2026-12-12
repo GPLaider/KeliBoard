@@ -5,7 +5,7 @@ Funkciók:
 <ul>
   <li>Szótárak hozzáadása a javaslatokhoz és a helyesírás-ellenőrzéshez</li>
   <ul>
-    <li>készítsen sajátot, vagy szerezze be őket <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">innen</a>, vagy a <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">kísérleti</a> szekcióból (a minőség változó lehet)</li>
+    <li>készítsen sajátot, vagy szerezze be őket <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">innen</a>, vagy a <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">kísérleti</a> szekcióból (a minőség változó lehet)</li>
     <li>további szótárak használhatók emodzsikhoz vagy tudományos szimbólumokhoz javaslatok biztosítására (hasonlóan az „Emodzsikeresés” funkcióhoz)</li>
   </ul>
   <li>Billentyűzet témáinak testreszabása (stílus, színek és háttérkép)</li>

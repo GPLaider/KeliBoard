@@ -5,7 +5,7 @@ Característiques:
 <ul>
   <li>Afegiu diccionaris per a suggeriments i correcció ortogràfica</li>
   <ul>
-    <li>Creeu el vostre o obteniu-los <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">aquí</a> o a <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">secció experimental</a> (la qualitat pot variar)</li>
+    <li>Creeu el vostre o obteniu-los <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">aquí</a> o a <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">secció experimental</a> (la qualitat pot variar)</li>
     <li>Podeu utilitzar diccionaris addicionals per a emojis o símbols científics per oferir suggeriments (com ara «cerca d'emojis»)</li>
   </ul>
   <li>Personalitzeu els temes del teclat (estil, colors i imatge de fons)</li>

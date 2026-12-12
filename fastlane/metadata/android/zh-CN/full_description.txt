@@ -5,7 +5,7 @@ KeliBoard 是基于 HeliBoard / AOSP / OpenBoard 的注重隐私的开源键盘�
 <ul>
   <li>添加字典以获取建议和拼写检查</li>
   <ul>
-    <li>自行构建，或在<a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">此处</a>或在<a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">实验</a>部分获取（质量可能会有所不同）</li>
+    <li>自行构建，或在<a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">此处</a>或在<a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">实验</a>部分获取（质量可能会有所不同）</li>
     <li>可以使用表情符号或科学符号的附加字典来提供建议（类似于“表情符号搜索”）</li>
   </ul>
   <li>自定义键盘主题（风格、颜色和背景图片）</li>

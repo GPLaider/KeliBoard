@@ -5,7 +5,7 @@ Kenmerken:
 <ul>
   <li>Woordenboeken toevoegen voor suggesties en spellingcontrole</li>
   <ul>
-    <li>bouw je eigen, of download ze <a href = "https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">hier</a>, of vanuit de sectie <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">experimenteel</a> (kwaliteit kan variëren)</li>
+    <li>bouw je eigen, of download ze <a href = "https://github.com/GPLaider/keliboard-dictionaries#dictionaries">hier</a>, of vanuit de sectie <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">experimenteel</a> (kwaliteit kan variëren)</li>
     <li>aanvullende woordenboeken voor emoji's of wetenschappelijke symbolen kunnen worden gebruikt voor het geven van suggesties (vergelijkbaar met "emoji zoeken")</li>
   </ul>
   <li>Toetsenbordthema's aanpassen (stijl, kleuren en achtergrondafbeelding)</li>

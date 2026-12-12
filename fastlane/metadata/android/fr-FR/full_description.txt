@@ -5,7 +5,7 @@ Caractéristiques :
 <ul>
   <li>Ajouter des dictionnaires pour les suggestions et la vérification de l'orthographe</li>
   <ul>
-    <li>construisez les vôtres ou obtenez-les  <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">ici</a>, ou dans la section <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">expérimental</a> (la qualité peut varier)</li>
+    <li>construisez les vôtres ou obtenez-les  <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">ici</a>, ou dans la section <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">expérimental</a> (la qualité peut varier)</li>
     <li>des dictionnaires supplémentaires pour les emojis ou les symboles scientifiques peuvent être utilisés pour fournir des suggestions (similaires à la "recherche d'emojis")</li>
   </ul>
   <li>Personnalisation des thèmes du clavier (style, couleurs et image de fond)</li>

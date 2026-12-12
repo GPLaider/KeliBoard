@@ -5,7 +5,7 @@ Ominaisuudet:
 <ul>
  <li>Lisää sanakirjoja ehdotuksia ja oikeinkirjoituksen tarkistusta varten</li>
  <ul>
- <li>rakenna omasi tai hanki ne <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">täältä</a> tai <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">kokeellinen toukokuu</a> -osiossa (laatu voi vaihdella)</li>
+ <li>rakenna omasi tai hanki ne <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">täältä</a> tai <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">kokeellinen toukokuu</a> -osiossa (laatu voi vaihdella)</li>
  <li>hymiöiden tai tieteellisten symbolien lisäsanakirjoja voidaan käyttää ehdotusten antamiseen (samanlainen kuin "emojihaku")</li>
  </ul>
  <li>Muokkaa näppäimistöteemoja (tyyli, värit ja taustakuva)</li>

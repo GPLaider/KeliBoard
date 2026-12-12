@@ -5,7 +5,7 @@ Caratteristiche:
 <ul>
 <li>Dizionari multilingua per suggerimenti e controllo ortografico</li>
 <ul>
-<li>crea il tuo, oppure scarica quelli esistenti da <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">qui</a>, o dalla sezione <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">sperimentale</a> (la qualità può variare)</li>
+<li>crea il tuo, oppure scarica quelli esistenti da <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">qui</a>, o dalla sezione <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">sperimentale</a> (la qualità può variare)</li>
 <li>dizionari specializzati per emoji o simboli scientifici possono essere usati per fornire suggerimenti specifici</li>
 </ul>
 <li>temi personalizzati (stile, colori, immagine di sfondo)</li>

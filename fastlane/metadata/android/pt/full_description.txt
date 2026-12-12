@@ -5,7 +5,7 @@ Funcionalidades:
 <ul>
   <li>Adicionar dicionários para sugestões e correção ortográfica</li>
   <ul>
-    <li>construa os seus próprios, ou obtenha-os  <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">aqui</a>, ou na secção <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">experimental</a> (qualidade pode variar)</li>
+    <li>construa os seus próprios, ou obtenha-os  <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">aqui</a>, ou na secção <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">experimental</a> (qualidade pode variar)</li>
     <li>additional dictionaries for emojis or scientific symbols can be used to provide suggestions (similar to "emoji search")</li>
   </ul>
   <li>Personalize temas do teclado (estilo, cores e imagem de fundo)</li>

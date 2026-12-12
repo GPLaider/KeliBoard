@@ -5,7 +5,7 @@ KeliBoard היא מקלדת קוד פתוח מכבדת פרטיות, מבוסס�
 <ul>
   <li>ניתן להוסיף מילונים להצעות ולבדיקת איות</li>
   <ul>
-    <li>הגדירו בעצמכם או הורידו אותם  <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">כאן</a>, או באזור ה<a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">נסיוני</a> (האיכות איננה אחידה)</li>
+    <li>הגדירו בעצמכם או הורידו אותם  <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">כאן</a>, או באזור ה<a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">נסיוני</a> (האיכות איננה אחידה)</li>
     <li>מילונים נוספים לאימוג'ים או סימנים מדעיים יכולים לשמש להצעות (בדומה ל"חיפוש אימוג'י")</li>
   </ul>
   <li>ניתן להתאים ערכות-נושא (סגנון, צבעים ותמונת רקע)</li>

@@ -5,7 +5,7 @@ KeliBoard গোপনীয়তা-সচেতন ওপেন সোর্স 
 <ul>
   <li>পরামর্শ এবং বানান পরীক্ষার জন্য অভিধান সংযুক্তি</li>
   <ul>
-    <li>নিজে তৈরি করুন অথবা  <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">এখানে</a> উপলব্ধ, অথবা <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">পরীক্ষামূলক</a> বিভাগ (গুণমান পরিবর্তিত হতে পারে)</li>
+    <li>নিজে তৈরি করুন অথবা  <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">এখানে</a> উপলব্ধ, অথবা <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">পরীক্ষামূলক</a> বিভাগ (গুণমান পরিবর্তিত হতে পারে)</li>
     <li>ইমোজি বা বৈজ্ঞানিক প্রতীকের জন্য অতিরিক্ত অভিধান পরামর্শ দেওয়ার জন্য ব্যবহার করা যেতে পারে ("ইমোজি অনুসন্ধান" এর মতো)</li>
   </ul>
   <li>কিবোর্ড থিম নিজস্বীকরণ (শৈলী, রং এবং পটভূমির ছবি)</li>

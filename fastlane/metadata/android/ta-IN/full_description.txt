@@ -4,7 +4,7 @@ KeliBoard என்பது HeliBoard / AOSP / OpenBoard ஐ அடிப்ப
 <ul>
   <li>பரிந்துரைகள் மற்றும் எழுத்துப்பிழை சரிபார்ப்புக்கு அகராதிகளைச் சேர்</li>
   <ul>
-    <li>உங்கள் சொந்தமாக உருவாக்கவும், அல்லது அவற்றை <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">இங்கே</a> அல்லது <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">சோதனை</a> பிரிவில் (தரம் மாறுபடலாம்) பெறவும்</li>
+    <li>உங்கள் சொந்தமாக உருவாக்கவும், அல்லது அவற்றை <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">இங்கே</a> அல்லது <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">சோதனை</a> பிரிவில் (தரம் மாறுபடலாம்) பெறவும்</li>
     <li>ஈமோஜிகள் அல்லது அறிவியல் சின்னங்களுக்கான கூடுதல் அகராதிகளைப் பயன்படுத்தி பரிந்துரைகளை வழங்கலாம் ("ஈமோஜி தேடல்" போன்றவை)</li>
   </ul>
   <li>விசைப்பலகை தீம்களைத் தனிப்பயனாக்குங்கள் (நடை, வண்ணங்கள் மற்றும் பின்னணி படம்)</li>

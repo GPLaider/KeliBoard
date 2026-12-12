@@ -2,10 +2,11 @@
 package helium314.keyboard.latin.common
 
 object Links {
-    const val DICTIONARY_URL = "https://codeberg.org/Helium314/aosp-dictionaries"
-    const val DICTIONARY_DOWNLOAD_SUFFIX = "/raw/branch/main/"
-    const val DICTIONARY_NORMAL_SUFFIX = "dictionaries/"
+    const val DICTIONARY_URL = "https://github.com/GPLaider/keliboard-dictionaries"
+    const val DICTIONARY_DOWNLOAD_BASE = "https://raw.githubusercontent.com/GPLaider/keliboard-dictionaries/main/"
+    const val UPSTREAM_DOWNLOAD_BASE = "https://codeberg.org/Helium314/aosp-dictionaries/raw/branch/main/"
     const val DICTIONARY_EMOJI_CLDR_SUFFIX = "emoji_cldr_signal_dictionaries/"
+    const val DICTIONARY_EMOJI_BROWSE_URL = "$DICTIONARY_URL/tree/main/$DICTIONARY_EMOJI_CLDR_SUFFIX"
     const val GITHUB = "https://github.com/GPLaider/KeliBoard"
     const val LICENSE = "$GITHUB/blob/main/LICENSE"
     const val WIKI_URL = "$GITHUB/blob/main/README.md"

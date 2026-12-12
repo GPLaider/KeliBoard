@@ -5,7 +5,7 @@ Features:
 <ul>
    <li>Wörterbücher für Vorschläge und Rechtschreibprüfung hinzufügen
    <ul>
-     <li>Erstelle deine eigenen oder hole sie dir <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">hier</a> oder im <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">experimentellen</a> Bereich (Qualität kann variieren)</li>
+     <li>Erstelle deine eigenen oder hole sie dir <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">hier</a> oder im <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">experimentellen</a> Bereich (Qualität kann variieren)</li>
      <li>Zusätzliche Wörterbücher für Emojis oder wissenschaftliche Symbole können zur Bereitstellung von Vorschlägen genutzt werden (ähnlich wie bei der „Emoji-Suche“)</li>
    </ul>
    </li>

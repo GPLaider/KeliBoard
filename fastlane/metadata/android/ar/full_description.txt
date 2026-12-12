@@ -5,7 +5,7 @@
 <ul>
  <li>أضف قواميس للاقتراحات والتدقيق الإملائي</li>
  <ul>
- <li>قم ببناء قاموس خاص بك، أو احصل عليه <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">هنا</a>، أو في <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">القسم التجريبي</a> (قد تختلف الجودة)</li>
+ <li>قم ببناء قاموس خاص بك، أو احصل عليه <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">هنا</a>، أو في <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">القسم التجريبي</a> (قد تختلف الجودة)</li>
  <li>يمكن استخدام قواميس إضافية للرموز التعبيرية أو الرموز العلمية لتقديم اقتراحات (على غرار "البحث عن الرموز التعبيرية")</li>
  </ul>
  <li>تخصيص سمات لوحة المفاتيح (النمط والألوان وصورة الخلفية)</li>

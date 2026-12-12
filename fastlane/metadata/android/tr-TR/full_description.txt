@@ -5,7 +5,7 @@ KeliBoard, gizliliğe önem veren, HeliBoard / AOSP / OpenBoard tabanlı açık 
 <ul>
   <li>Öneriler ve yazım denetimi için sözlükler ekle</li>
   <ul>
-    <li>Kendi sözlüklerini oluşturabilir veya <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">buradan</a> veya <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">deneysel</a> bölümden (kalite değişebilir) indirebilirsin</li>
+    <li>Kendi sözlüklerini oluşturabilir veya <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">buradan</a> veya <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">deneysel</a> bölümden (kalite değişebilir) indirebilirsin</li>
     <li>Emojiler veya bilimsel semboller için ek sözlükler kullanarak öneriler sağlayabilirsin (emoji araması gibi)</li>
   </ul>
   <li>Klavyenin temasını (stil, renkler ve arka plan resmi) özelleştir</li>

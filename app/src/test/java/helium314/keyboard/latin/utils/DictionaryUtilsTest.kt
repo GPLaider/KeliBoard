@@ -8,12 +8,26 @@ import helium314.keyboard.settings.screens.getUserAndInternalDictionaries
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class DictionaryUtilsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test fun catalogRoutesLegacyAndCldrEntriesIndependently() {
+        val upstream = "https://codeberg.org/Helium314/aosp-dictionaries/raw/branch/main/dictionaries/"
+        val mirror = "https://raw.githubusercontent.com/GPLaider/keliboard-dictionaries/main/"
+        val entries = context.assets.open("dictionaries_in_dict_repo.txt").bufferedReader().use { it.readLines() }
+        val urls = entries.map(::dictionaryDownloadUrl).toSet()
+        assertEquals(entries.size, urls.size)
+        assertTrue("${upstream}main_pt_br.dict" in urls)
+        assertTrue("${upstream}main_sk.dict" in urls)
+        assertTrue("${mirror}dictionaries/main_sk__experimental.dict" in urls)
+        assertTrue("${mirror}emoji_cldr_signal_dictionaries/emoji_en.dict" in urls)
+        assertEquals("pt_br", extractCatalogLocaleString("upstream,main_pt_br"))
+    }
 
     @Test fun uninstalledCatalogLanguagesAreNotOfferedForMultilingualTyping() {
         val locales = getDictionaryLocales(context)

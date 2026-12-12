@@ -5,7 +5,7 @@ Fitur:
 <ul>
   <li>Tambahkan kamus untuk saran dan pemeriksaan ejaan</li>
   <ul>
-    <li>buat kamus Anda sendiri, atau dapatkan <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">di sini</a>, atau di bagian <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">eksperimental</a> (kualitas dapat bervariasi)</li>
+    <li>buat kamus Anda sendiri, atau dapatkan <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">di sini</a>, atau di bagian <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">eksperimental</a> (kualitas dapat bervariasi)</li>
     <li>kamus tambahan untuk emoji atau simbol ilmiah dapat digunakan untuk memberikan saran (mirip dengan "pencarian emoji")</li>
   </ul>
   <li>Sesuaikan tema keyboard (gaya, warna, dan gambar latar)</li>

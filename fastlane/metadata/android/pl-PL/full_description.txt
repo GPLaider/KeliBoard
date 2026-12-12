@@ -5,7 +5,7 @@ Funkcje:
 <ul>
   <li>Dodawaj słowniki, aby otrzymywać sugestie i sprawdzać pisownię</li>
   <ul>
-    <li>stwórz własny lub pobierz  <a href="https://codeberg.org/Helium314/aosp-dictionaries#dictionaries">stąd</a> albo z sekcji <a href="https://codeberg.org/Helium314/aosp-dictionaries#experimental-dictionaries">eksperymentalnej</a> (jakość może być różna)</li>
+    <li>stwórz własny lub pobierz  <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">stąd</a> albo z sekcji <a href="https://github.com/GPLaider/keliboard-dictionaries#dictionaries">eksperymentalnej</a> (jakość może być różna)</li>
     <li>dodatkowe słowniki dla emoji lub symboli naukowych można wykorzystać do otrzymywania sugestii (coś w stylu "wyszukiwania emoji")</li>
   </ul>
   <li>Dostosuj motyw klawiatury (styl, kolory i obraz tła)</li>

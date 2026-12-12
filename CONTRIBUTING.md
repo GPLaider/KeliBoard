@@ -89,4 +89,4 @@ Translation updates and new language additions can be submitted via pull request
 
 # Dictionaries
 
-KeliBoard uses external dictionaries for most languages to keep APK size reasonable. Please submit general dictionary updates and wordlists to the shared [dictionaries repository](https://codeberg.org/Helium314/aosp-dictionaries).
+KeliBoard uses external dictionaries for most languages to keep APK size reasonable. Please submit general dictionary updates and wordlists to the shared [dictionaries repository](https://github.com/GPLaider/keliboard-dictionaries).
