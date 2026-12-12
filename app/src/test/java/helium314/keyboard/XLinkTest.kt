@@ -2,7 +2,7 @@ package helium314.keyboard
 
 import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.latin.App
-import helium314.keyboard.latin.BuildConfig
+import org.junit.Assume.assumeTrue
 import helium314.keyboard.latin.common.Links
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.utils.extractCatalogLocaleString
@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 @RunWith(RobolectricTestRunner::class)
 class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. WTF?
     @Test fun knownDictionaries() {
-        if (BuildConfig.BUILD_TYPE == "runTests") return // avoid network requests to dictionary hosts on every PR update
+        requireNetworkChecks()
         val context = ApplicationProvider.getApplicationContext<App>()
         val urls = mutableSetOf<String>()
         context.assets.open("dictionaries_in_dict_repo.txt").reader().readLines().forEach { line ->
@@ -33,6 +33,7 @@ class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. W
     }
 
     @Test fun readmeLinks() {
+        requireNetworkChecks()
         val file = File("../README.md")
         val linkRegex = "(?:https?:\\/\\/.)?(?:www\\.)?[-a-zA-Z0-9@%._\\+~#=]{2,256}\\.[a-z]{2,6}\\b(?:[-a-zA-Z0-9@:%_\\+.~#?&\\/\\/=]*)".toRegex()
         val links = linkRegex.findAll(file.readText())
@@ -43,6 +44,7 @@ class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. W
     }
 
     @Test fun layoutsLinks() {
+        requireNetworkChecks()
         val file = File("../layouts.md")
         val linkRegex = "(?:https?:\\/\\/.)?(?:www\\.)?[-a-zA-Z0-9@%._\\+~#=]{2,256}\\.[a-z]{2,6}\\b(?:[-a-zA-Z0-9@:%_\\+.~#?&\\/\\/=]*)".toRegex()
         val links = linkRegex.findAll(file.readText())
@@ -57,11 +59,13 @@ class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. W
         val internalLinkRegex = "app/src/\\b(?:[-a-zA-Z0-9@:%_\\+.~#?&\\/\\/=]*)".toRegex()
         val links = internalLinkRegex.findAll(file.readText())
         links.forEach {
-            checkLink(it.value.replace("app/src", Links.GITHUB + "/blob/main/app/src"))
+            val path = it.value.substringBefore('#')
+            check(File("..", path).exists()) { "Missing layout reference: $path" }
         }
     }
 
     @Test fun otherLinks() {
+        requireNetworkChecks()
         listOf(
             Links.LICENSE,
             Links.LAYOUT_WIKI_URL,
@@ -74,26 +78,24 @@ class XLinkTest { // Without the X, SubtypeTests fail with ClassCastException. W
         }
     }
 
-    private fun checkLink(link: String) {
-        if (link.contains("wiki/"))
-            return checkWikiLink(link)
-        val url = URL(link)
-        val connection = url.openConnection() as HttpURLConnection
-        connection.requestMethod = "HEAD"
-        if (connection.responseCode != 200)
-            println("error checking $link")
-        assertEquals(200, connection.responseCode)
+    private fun requireNetworkChecks() {
+        assumeTrue("Opt in with KELIBOARD_LIVE_LINKS=1", System.getenv("KELIBOARD_LIVE_LINKS") == "1")
     }
 
-    private fun checkWikiLink(link: String) {
-        val url = URL(link)
-        val connection = url.openConnection() as HttpURLConnection
-        if (connection.responseCode != 200)
-            println("error checking $link")
-        assertEquals(200, connection.responseCode)
-        val text = connection.getInputStream().reader().readText()
-        if ("Create new page" in text)
-            println("error checking wiki $link")
-        assert("Create new page" !in text)
+    private fun checkLink(link: String) {
+        val connection = URL(link).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000
+            val wiki = link.contains("wiki/")
+            connection.requestMethod = if (wiki) "GET" else "HEAD"
+            assertEquals(200, connection.responseCode, link)
+            if (wiki) {
+                val text = connection.inputStream.bufferedReader().use { it.readText() }
+                check("Create new page" !in text) { "Missing wiki page: $link" }
+            }
+        } finally {
+            connection.disconnect()
+        }
     }
 }

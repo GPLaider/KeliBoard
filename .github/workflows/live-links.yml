@@ -1,0 +1,27 @@
+name: Live link audit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 2'
+permissions:
+  contents: read
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up JDK
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          # Robolectric's API 36 sandbox requires Java 21; app bytecode stays Java 17.
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+
+      - name: Check documentation and dictionary hosts
+        env:
+          KELIBOARD_LIVE_LINKS: '1'
+        run: ./gradlew :app:testRunTestsUnitTest --tests '*XLinkTest' --rerun-tasks

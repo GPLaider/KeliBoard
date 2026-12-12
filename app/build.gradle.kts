@@ -160,3 +160,11 @@ dependencies {
     testImplementation("androidx.test:runner:1.7.0")
     testImplementation("androidx.test:core:1.7.0")
 }
+
+// A live check must never reuse an offline test result or vice versa.
+tasks.withType<Test>().configureEach {
+    val liveLinks = providers.environmentVariable("KELIBOARD_LIVE_LINKS").orElse("0").get()
+    inputs.property("liveLinks", liveLinks)
+    environment("KELIBOARD_LIVE_LINKS", liveLinks)
+    if (liveLinks == "1") outputs.upToDateWhen { false }
+}
