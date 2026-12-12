@@ -87,6 +87,8 @@ See the make-emoji-keys tool [README](tools/make-emoji-keys/README.md).
 
 Translation updates and new language additions can be submitted via pull requests to `app/src/main/res/values-<locale>/strings.xml` or `fastlane/metadata/android/<locale>/`. Keep XML escaping valid and avoid introducing unrelated formatting diffs.
 
+Releases use translations from the checked-out KeliBoard commit. Use the English files under `app/src/main/res/values/` as templates, preserve numbered format arguments, and register a new UI language in `app/src/main/res/xml/locales_config.xml`. Run `python3 tools/check_translations.py` from the repository root to check XML, format arguments and store text without network access. Include the locale and any screenshots of changed screens in the PR.
+
 # Dictionaries
 
 KeliBoard uses external dictionaries for most languages to keep APK size reasonable. Please submit general dictionary updates and wordlists to the shared [dictionaries repository](https://github.com/GPLaider/keliboard-dictionaries).

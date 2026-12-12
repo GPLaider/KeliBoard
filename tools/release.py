@@ -3,7 +3,6 @@
 import os
 import subprocess
 import sys
-import zipfile
 import hashlib
 from urllib.request import urlretrieve
 
@@ -15,34 +14,6 @@ def check_git():
         cont = input("uncommitted changes found, continue? [y/N] ")
         if cont != "y":
             sys.exit()
-
-# download and update translations
-def update_translations():
-    zip_file_name = "translations.zip"
-    # currently need to download manually because auto-download is blocked by codeberg ai scraper defense
-    if not os.path.isfile(zip_file_name):
-        url = "https://translate.codeberg.org/download/heliboard/?format=zip"
-        urlretrieve(url, zip_file_name)
-    # extract all in heliboard/heliboard/app/src/main/res and heliboard/heliboard/fastlane/metadata
-    with zipfile.ZipFile(zip_file_name, "r") as f:
-        for file in f.filelist:
-            if not file.filename.startswith("heliboard/heliboard/app/src/main/res")\
-                    and not file.filename.startswith("heliboard/heliboard/fastlane/metadata"):
-                continue
-            file.filename = file.filename.replace("heliboard/heliboard/", "")
-            f.extract(file)
-    result = subprocess.run(["git", "status", "--short"], capture_output=True)
-    if b"?? app/src/main/res/values" in result.stdout:
-        print("new translation(s) found, add it to locales_config.xml")
-    os.remove(zip_file_name)
-
-
-# git diff to make sure default strings are the same
-def check_default_values_diff():
-    result = subprocess.run(["git", "diff", "--name-only", "app/src/main/res/values"], capture_output=True)
-    if result.returncode != 0 or len(result.stdout) != 0:
-        print("default strings changed after translation import, something is wrong")
-
 
 def read_dicts_readme() -> list[str]:
     dicts_readme_file = "../keliboard-dictionaries/README.md"
@@ -171,8 +142,8 @@ def main():
     if os.getcwd().endswith("tools"):
         os.chdir("../")
     check_git()
-    update_translations()
-    check_default_values_diff()
+    # The reviewed resources in this checkout are the release translations.
+    subprocess.run([sys.executable, "tools/check_translations.py"], check=True)
     update_dict_list()
     update_khipro_mappings()
     check_changelog()

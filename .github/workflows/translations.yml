@@ -1,0 +1,16 @@
+name: Translation checks
+on:
+  pull_request:
+    paths: ['app/src/main/res/values*/strings*.xml', 'fastlane/metadata/**', 'tools/check_translations.py']
+  push:
+    branches: [main]
+    paths: ['app/src/main/res/values*/strings*.xml', 'fastlane/metadata/**', 'tools/check_translations.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  translations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: python3 tools/check_translations.py
