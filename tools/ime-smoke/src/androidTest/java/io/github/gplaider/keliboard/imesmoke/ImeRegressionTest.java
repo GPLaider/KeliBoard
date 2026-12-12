@@ -143,6 +143,27 @@ public final class ImeRegressionTest {
         } finally { event.recycle(); }
     }
 
+    // KeliBoard #20. Lift in place so no slide can override the default popup.
+    @Test public void longPressUsesLanguageOrder() throws Exception {
+        String[][] cases = {{"pl", "s", "ś"}, {"cs", "s", "š"}, {"de", "s", "ß"},
+                {"en", "s", "#"}, {"ko", "ㅂ", "ㅃ"}};
+        for (String[] item : cases) {
+            scenario("hold-" + item[0]);
+            device.waitForIdle();
+            Rect bounds = key(item[1]).getVisibleBounds();
+            long down = SystemClock.uptimeMillis();
+            touch(MotionEvent.ACTION_DOWN, down, bounds.centerX(), bounds.centerY());
+            try {
+                SystemClock.sleep(900);
+            } finally {
+                touch(MotionEvent.ACTION_UP, down, bounds.centerX(), bounds.centerY());
+            }
+            text(item[2]);
+            evidence("hold-" + item[0]);
+            step("PASS " + item[0] + " " + item[1] + " -> " + item[2]);
+        }
+    }
+
     private void popup(String source, String description) throws Exception {
         Rect bounds = key(source).getVisibleBounds();
         long down = SystemClock.uptimeMillis();

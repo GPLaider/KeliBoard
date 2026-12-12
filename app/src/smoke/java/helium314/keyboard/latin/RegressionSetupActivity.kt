@@ -34,6 +34,10 @@ class RegressionSetupActivity : Activity() {
         check(packageName.endsWith(".smoke"))
         val scenario = intent.getStringExtra("scenario")
         val settingsSubtype = when (scenario) {
+            "hold-pl", "hold-cs", "hold-de", "hold-en" ->
+                SettingsSubtype(Locale.forLanguageTag(scenario.substringAfter("-")), "")
+                    .withLayout(LayoutType.MAIN, "qwerty")
+            "hold-ko" -> SettingsSubtype(Locale.KOREAN, "").withLayout(LayoutType.MAIN, "korean")
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
             "utility-keys-default", "utility-keys-hidden", "physical-emoji",
