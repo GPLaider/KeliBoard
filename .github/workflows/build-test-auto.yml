@@ -107,7 +107,10 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python tools/ime-smoke/run.py --serial emulator-5554 --output build/ime-smoke-ci
+          script: |
+            python tools/ime-smoke/run.py --serial emulator-5554 --output build/ime-smoke-ci/input
+            python tools/ime-smoke/run.py --serial emulator-5554 --output build/ime-smoke-ci/pinning --test-class io.github.gplaider.keliboard.imesmoke.ImeRegressionTest#clipboardPinModeAndSectionsWork
+            python tools/ime-smoke/run.py --serial emulator-5554 --output build/ime-smoke-ci/backup --test-class io.github.gplaider.keliboard.imesmoke.ImeRegressionTest#personalDictionaryBackupRestoresWordsAndPreservesFiles
 
       - name: Upload IME smoke evidence
         if: ${{ always() }}
