@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+## [4.0.6] - 2026-12-12 (4060)
+
 ### Added
 
 - Delete swipe can now remove whole words, remove letters, or be turned off (Settings > Advanced > Delete swipe). Ported from HeliBoard.
@@ -193,7 +195,8 @@ Partly addressed
 
 Earlier Korean preview builds are listed on the [releases page](https://github.com/GPLaider/KeliBoard/releases).
 
-[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v4.0.5...main
+[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v4.0.6...main
+[4.0.6]: https://github.com/GPLaider/KeliBoard/compare/v4.0.5...v4.0.6
 [4.0.5]: https://github.com/GPLaider/KeliBoard/compare/v4.0.4...v4.0.5
 [4.0.4]: https://github.com/GPLaider/KeliBoard/compare/v4.0.3...v4.0.4
 [4.0.3]: https://github.com/GPLaider/KeliBoard/compare/v4.0.2...v4.0.3
