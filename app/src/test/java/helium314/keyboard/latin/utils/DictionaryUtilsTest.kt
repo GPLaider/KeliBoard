@@ -3,6 +3,9 @@ package helium314.keyboard.latin.utils
 
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
+import android.content.Intent
+import android.provider.DocumentsContract
+import helium314.keyboard.settings.dictionaryPickerIntent
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.settings.screens.getUserAndInternalDictionaries
 import org.junit.runner.RunWith
@@ -15,6 +18,15 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 class DictionaryUtilsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test fun dictionaryPickerAcceptsDownloadsWithUnknownMimeTypes() {
+        val intent = dictionaryPickerIntent()
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
+        assertTrue(intent.hasCategory(Intent.CATEGORY_OPENABLE))
+        assertEquals("*/*", intent.type)
+        val initial = intent.getParcelableExtra(DocumentsContract.EXTRA_INITIAL_URI, android.net.Uri::class.java)
+        assertEquals("primary:Download", DocumentsContract.getDocumentId(requireNotNull(initial)))
+    }
 
     @Test fun catalogRoutesLegacyAndCldrEntriesIndependently() {
         val upstream = "https://codeberg.org/Helium314/aosp-dictionaries/raw/branch/main/dictionaries/"

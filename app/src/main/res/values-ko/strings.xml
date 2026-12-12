@@ -83,6 +83,10 @@
     <string name="show_setup_wizard_icon_summary">"런처에 애플리케이션 아이콘 표시"</string>
     <string name="dictionary_category_title">"사전 추가"</string>
     <string name="dictionary_available">"사전 사용 가능"</string>
+    <string name="dictionary_download">%1$s 다운로드</string>
+    <string name="dictionary_after_download">다운로드가 끝나면 다운로드 폴더에서 %1$s 파일을 선택하세요.</string>
+    <string name="dictionary_import_download">파일 선택</string>
+    <string name="dictionary_no_browser">사전을 내려받을 브라우저가 없습니다.</string>
     <string name="settings">"설정"</string>
     <string name="delete">"삭제"</string>
     <string name="version_text">버전 %s</string>

@@ -2,7 +2,6 @@
 package helium314.keyboard.settings.screens
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,7 +32,8 @@ import helium314.keyboard.latin.common.LocaleUtils
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
 import helium314.keyboard.latin.common.splitOnWhitespace
 import helium314.keyboard.latin.utils.DictionaryInfoUtils
-import helium314.keyboard.latin.utils.IntentUtils
+import helium314.keyboard.settings.dictionaryPickerIntent
+import androidx.compose.runtime.saveable.rememberSaveable
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.getDictionaryLocales
@@ -59,7 +59,7 @@ fun DictionaryScreen(
     val cachedDictFolders = DictionaryInfoUtils.getCacheDirectories(ctx).map { it.name }
     val comparer = compareBy<Locale>({ it.language !in enabledLanguages }, { it.toLanguageTag() !in cachedDictFolders }, { it.displayName })
     val dictionaryLocales = listOf<Locale?>(null) + getDictionaryLocales(ctx, includeDownloadable = true).sortedWith(comparer)
-    var selectedLocale: Locale? by remember { mutableStateOf(null) }
+    var selectedLocale: Locale? by rememberSaveable { mutableStateOf(null) }
     var showAddDictDialog by remember { mutableStateOf(false) }
     val dictPicker = dictionaryFilePicker(selectedLocale)
     SearchScreen(
@@ -114,8 +114,7 @@ fun DictionaryScreen(
         ConfirmationDialog(
             onDismissRequest = { showAddDictDialog = false },
             onConfirmed = {
-                val intent = IntentUtils.getResolvableTypeIntent(ctx, Intent.ACTION_OPEN_DOCUMENT, "application/octet-stream")
-                dictPicker.launch(intent)
+                dictPicker.launch(dictionaryPickerIntent())
             },
             title = { Text(stringResource(R.string.add_new_dictionary_title)) },
             content = {

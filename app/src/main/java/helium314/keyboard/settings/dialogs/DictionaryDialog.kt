@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,13 +25,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.core.net.toUri
 import helium314.keyboard.compat.locale
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
 import helium314.keyboard.latin.utils.DictionaryInfoUtils
-import helium314.keyboard.latin.utils.createDictionaryTextAnnotated
+import helium314.keyboard.latin.utils.getKnownDictionariesForLocale
 import helium314.keyboard.latin.utils.DeleteButton
 import helium314.keyboard.latin.utils.ExpandButton
 import helium314.keyboard.latin.utils.Theme
@@ -43,7 +46,7 @@ import java.util.Locale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import helium314.keyboard.dictionarypack.DictionaryPackConstants
-import helium314.keyboard.latin.utils.IntentUtils
+import helium314.keyboard.settings.dictionaryPickerIntent
 
 @Composable
 fun DictionaryDialog(
@@ -55,6 +58,8 @@ fun DictionaryDialog(
     val mainDict = dictionaries.firstOrNull { it.name == Dictionary.TYPE_MAIN + "_" + DictionaryInfoUtils.USER_DICTIONARY_SUFFIX }
     val addonDicts = dictionaries.filterNot { it == mainDict }
     val picker = dictionaryFilePicker(locale)
+    val downloads = remember(locale, LocalConfiguration.current) { getKnownDictionariesForLocale(locale, ctx) }
+    var pendingFile by rememberSaveable(locale) { mutableStateOf<String?>(null) }
     ThreeButtonAlertDialog(
         onDismissRequest = onDismissRequest,
         onConfirmed = {},
@@ -85,23 +90,34 @@ fun DictionaryDialog(
                     )
                     addonDicts.forEach { DictionaryDetails(it) }
                 }
-                val dictString = createDictionaryTextAnnotated(locale)
-                if (dictString.isNotEmpty()) {
+                if (downloads.isNotEmpty()) {
                     HorizontalDivider()
                     Text(stringResource(R.string.dictionary_available),
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         style = MaterialTheme.typography.titleSmall
                     )
-                    Text(dictString, style = LocalTextStyle.current.merge(lineHeight = 1.8.em))
+                    pendingFile?.let { file ->
+                        Text(stringResource(R.string.dictionary_after_download, file))
+                    }
+                    downloads.forEach { (label, url) ->
+                        TextButton(onClick = {
+                            try {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                                pendingFile = url.substringAfterLast('/')
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(ctx, R.string.dictionary_no_browser, Toast.LENGTH_LONG).show()
+                            }
+                        }) {
+                            Text(stringResource(R.string.dictionary_download, label))
+                        }
+                    }
                 }
             }
         },
         scrollContent = true,
-        neutralButtonText = stringResource(R.string.add_new_dictionary_title),
-        onNeutral = {
-            val intent = IntentUtils.getResolvableTypeIntent(ctx, Intent.ACTION_OPEN_DOCUMENT, "application/octet-stream")
-            picker.launch(intent)
-        }
+        neutralButtonText = stringResource(if (pendingFile == null) R.string.add_new_dictionary_title
+            else R.string.dictionary_import_download),
+        onNeutral = { picker.launch(dictionaryPickerIntent()) }
     )
 }
 

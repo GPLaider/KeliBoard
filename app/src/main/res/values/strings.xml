@@ -709,6 +709,10 @@ New dictionary:
     <string name="dictionary_load_error">"Error loading dictionary file"</string>
     <!-- Message about some dictionary indicating it can be downloaded, but hasn't been yet -->
     <string name="dictionary_available">Dictionary available</string>
+    <string name="dictionary_download">Download %1$s</string>
+    <string name="dictionary_after_download">After downloading, choose %1$s from Downloads.</string>
+    <string name="dictionary_import_download">Choose file</string>
+    <string name="dictionary_no_browser">No browser is available to download this dictionary.</string>
     <!-- Hint to tell when the data was last updated. Usage : "Last updated [date]", may contain a : or so. -->
     <!-- Action to delete (a file) -->
     <string name="delete">Delete</string>

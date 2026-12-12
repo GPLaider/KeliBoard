@@ -92,11 +92,6 @@ fun MissingDictionaryDialog(onDismissRequest: () -> Unit, locale: Locale) {
     )
 }
 
-/** if dictionaries for [locale] or language are available returns links to them */
-@Composable
-fun createDictionaryTextAnnotated(locale: Locale): AnnotatedString =
-    formatDictionaryLinks(getKnownDictionariesForLocale(locale, LocalContext.current))
-
 @Composable
 private fun formatDictionaryLinks(knownDicts: List<Pair<String, String>>): AnnotatedString {
     if (knownDicts.isEmpty()) return AnnotatedString("")
