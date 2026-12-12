@@ -14,7 +14,8 @@ This directory contains the canonical logo and favicon assets for KeliBoard.
 The Android adaptive and legacy launcher icons are stored in `app/src/main/res/`:
 
 - `drawable/ic_launcher_background.xml` — Solid `#101010` full-bleed adaptive icon background.
-- `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_foreground.png` — Adaptive icon foreground (`108`–`432 px`) with the matte PBT keycap centered inside the `66dp` safe zone and smoothly feathered outer alpha for launcher parallax.
+- `drawable-nodpi/keliboard_logo.png` — Exact copy of the 512px README logo for the launcher and About screen. When changing this asset, update the README and store copies together. `BrandAssetsTest` checks that all three match.
+- `mipmap-anydpi-v26/ic_launcher_foreground.xml` — Centers the logo in the visible 72dp area of the adaptive icon’s 108dp canvas. Both launcher variants share this layer.
 - `drawable/ic_launcher_monochrome.xml` — Android 13+ themed monochrome vector silhouette.
 - `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` — Legacy squircle launcher icon (`48`–`192 px`).
 - `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_round.png` — Legacy round launcher icon (`48`–`192 px`).

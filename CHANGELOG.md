@@ -25,12 +25,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The emoji and clipboard panels load only when you open them, which shortens keyboard startup. Ported from HeliBoard.
 - The recent emoji row keeps more entries.
 - The language list puts languages that match your system locales first. Ported from HeliBoard.
-- Dictionary downloads follow the new layout of the HeliBoard dictionary repository.
+- The launcher and About screen now use the same K keycap artwork as the README. Android still applies your launcher’s shape and themed icon preferences.
+- Download dictionaries from the [KeliBoard catalog](https://github.com/GPLaider/keliboard-dictionaries#dictionaries). KeliBoard hosts 227 files and links to 56 more on Codeberg. Downloads open in your browser, so the keyboard still needs no internet permission.
+- After you choose a download in the language dialog, KeliBoard shows the filename to import and asks Android to open the Downloads folder.
 - Translations for 36 languages updated from Weblate.
 
 ### Fixed
 
-- File pickers for backups, backgrounds, dictionaries, and gesture libraries fall back to any file type when no app handles the specific one. Should help with [HeliBorg/HeliBoard#2519](https://github.com/HeliBorg/HeliBoard/issues/2519).
+- The dictionary picker accepts files even when Android does not recognize the .dict extension. KeliBoard validates the file before installation. Backup, background and gesture library pickers fall back to any file type when needed. Should help with [HeliBorg/HeliBoard#2519](https://github.com/HeliBorg/HeliBoard/issues/2519).
 - Gesture typing with auto-capitalization no longer shows the same word twice in the suggestion strip.
 - Emoji and clipboard panels show up correctly in toolbar-only and floating toolbar-only hardware keyboard modes.
 
@@ -47,7 +49,9 @@ Found and fixed while porting the changes above:
 
 ### Development
 
-- 516 unit tests, plus an on-device suite of 34 tests that passes on two physical Android 16 phones (gesture and 3-button navigation).
+- Moved live link checks to a separate weekly audit. The Android 35 emulator now tests clipboard pinning and personal dictionary backup and restore alongside typing and settings.
+- Releases use reviewed translations from this repository. Automated checks validate Android strings and store listings.
+- Scheduled workflows propose dictionary updates and HeliBoard changes for review in draft pull requests.
 - Fixed the CI emulator smoke test picking a suggestion chip instead of the language row on API 35.
 - Added a security policy, Dependabot, dependency review, and OpenSSF Scorecard.
 

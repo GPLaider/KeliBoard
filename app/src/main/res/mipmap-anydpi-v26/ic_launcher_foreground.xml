@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The visible 72dp area occupies two thirds of the 108dp adaptive icon layer. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/keliboard_logo"
+    android:inset="16.666667%" />

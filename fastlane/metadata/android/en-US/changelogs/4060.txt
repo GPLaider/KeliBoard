@@ -1,0 +1,5 @@
+- The app icon and About screen now use the README’s K keycap logo.
+- Download a dictionary by language, then pick the suggested file from Downloads. The keyboard still needs no internet permission.
+- Swipe to delete words or letters, or turn the gesture off.
+- Search for emoji in your secondary languages.
+- Improved multilingual learning and personal dictionary lookup. Fixed a crash when rotating the screen while customizing icons.

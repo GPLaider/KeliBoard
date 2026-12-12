@@ -68,11 +68,6 @@ def update_dict_list():
 def check_changelog():
     changelog_dir = "fastlane/metadata/android/en-US/changelogs"
     assert os.path.isdir(changelog_dir)
-    filenames = []
-    for file in os.scandir(changelog_dir):
-        filenames.append(file.name)
-    filenames.sort()
-    changelog_version = filenames[-1].replace(".txt", "")
     version = ""
     with open("app/build.gradle.kts") as f:
         for line in f:
@@ -80,7 +75,7 @@ def check_changelog():
             if line.startswith("versionCode"):
                 version = line.split(" ")[2].rstrip()
                 break
-    if changelog_version == version:
+    if os.path.isfile(os.path.join(changelog_dir, f"{version}.txt")):
         print("changelog for", version, "exists")
     else:
         print("changelog for", version, "does not exist")

@@ -1,0 +1,5 @@
+- Das App-Symbol und die Infoseite zeigen dieselbe K-Taste wie die README.
+- Wörterbuch nach Sprache herunterladen und die angezeigte Datei im Downloadordner auswählen. Die Tastatur benötigt weiterhin keinen Internetzugriff.
+- Per Wischgeste Wörter oder Buchstaben löschen oder die Geste abschalten.
+- Emojis auch in Zweitsprachen suchen.
+- Mehrsprachiges Lernen und Wörterbuchsuche verbessert. Absturz beim Drehen des Displays während der Symbolanpassung behoben.
