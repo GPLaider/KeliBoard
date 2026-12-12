@@ -26,6 +26,7 @@ import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsSubtype
@@ -1031,18 +1032,40 @@ f""", // no newline at the end
         assertEquals(10, keys2[2].size)
     }
 
-    @Test fun popupHintIsDefaultLongPressKey() {
-        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.GERMANY, "qwertz+", true)
-        val (_, keys) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET)
-
-        fun assertHintIsDefault(label: String, expected: String) {
-            val key = keys.flatten().single { it.mLabel == label }
-            assertEquals(expected, key.mHintLabel)
-            assertEquals(expected, key.mPopupKeys?.first()?.mLabel)
+    // https://github.com/GPLaider/KeliBoard/issues/20
+    @Test fun languagePopupsCanPrecedeSymbolHints() {
+        for ((language, expected) in mapOf("pl" to "ś", "cs" to "š", "de" to "ß", "en" to "#")) {
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(
+                Locale.forLanguageTag(language), "qwerty", true
+            )
+            val (_, keys) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET)
+            val key = keys.flatten().single { it.mLabel == "s" }
+            assertEquals("#", key.mHintLabel, language)
+            assertEquals(expected, key.mPopupKeys?.first()?.mLabel, language)
+            assertTrue(key.mPopupKeys.orEmpty().any { it.mLabel == "#" }, language)
         }
+    }
 
-        assertHintIsDefault("s", "#")
-        assertHintIsDefault("q", "1")
+    @Test fun symbolFirstOrderKeepsLanguagePopupsAvailable() {
+        val prefs = latinIME.prefs()
+        val previous = prefs.getString(Settings.PREF_POPUP_KEYS_ORDER, null)
+        val symbolsFirst = POPUP_KEYS_ORDER_DEFAULT.split(Separators.ENTRY)
+            .sortedByDescending { it.substringBefore(Separators.KV) == "symbols" }
+            .joinToString(Separators.ENTRY)
+        try {
+            prefs.edit().putString(Settings.PREF_POPUP_KEYS_ORDER, symbolsFirst).commit()
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.GERMANY, "qwertz+", true)
+            val (_, keys) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET)
+            val key = keys.flatten().single { it.mLabel == "s" }
+            assertEquals("#", key.mHintLabel)
+            assertEquals("#", key.mPopupKeys?.first()?.mLabel)
+            assertTrue(key.mPopupKeys.orEmpty().any { it.mLabel == "ß" })
+            val numberKey = keys.flatten().single { it.mLabel == "q" }
+            assertEquals("1", numberKey.mHintLabel)
+            assertEquals("%", numberKey.mPopupKeys?.first()?.mLabel)
+        } finally {
+            prefs.edit().putString(Settings.PREF_POPUP_KEYS_ORDER, previous).commit()
+        }
     }
 
     @Test fun `popup key count does not depend on shift for (for simple layout)`() {

@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Fixed
 
+- Long presses now follow your popup key order independently of corner hints. On the Polish keyboard, holding **s** selects **ś** by default even when the hint shows **#** ([#20](https://github.com/GPLaider/KeliBoard/issues/20)).
 - The dictionary picker accepts files even when Android does not recognize the .dict extension. KeliBoard validates the file before installation. Backup, background and gesture library pickers fall back to any file type when needed. Should help with [HeliBorg/HeliBoard#2519](https://github.com/HeliBorg/HeliBoard/issues/2519).
 - Gesture typing with auto-capitalization no longer shows the same word twice in the suggestion strip.
 - Emoji and clipboard panels show up correctly in toolbar-only and floating toolbar-only hardware keyboard modes.
