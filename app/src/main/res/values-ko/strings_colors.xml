@@ -38,4 +38,10 @@
     <string name="color_label_tool_bar_key">툴바 버튼 아이콘</string>
     <string name="color_label_tool_bar_key_enabled_background">활성 툴바 버튼 배경</string>
     <string name="active_color_theme">%1$s · 사용 중</string>
+    <string name="theme_preview_only">미리보기입니다. 현재 키보드에는 %1$s 테마가 적용되어 있습니다.</string>
+    <string name="theme_preview_dark_active">미리보기입니다. 현재 다크 모드에서 %1$s 테마를 사용 중입니다.</string>
+    <string name="theme_preview_light_active">미리보기입니다. 현재 라이트 모드에서 %1$s 테마를 사용 중입니다.</string>
+    <string name="theme_used_both_modes">라이트 모드와 다크 모드에 모두 적용됨</string>
+    <string name="theme_apply_both_modes">라이트 모드와 다크 모드에 모두 적용</string>
+    <string name="theme_use_now">이 테마 적용</string>
 </resources>

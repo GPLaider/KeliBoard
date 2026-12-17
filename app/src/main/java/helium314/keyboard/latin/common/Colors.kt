@@ -395,6 +395,10 @@ class DefaultColors (
     private var keyboardBackground: Drawable? = null,
     private val dynamicColorsChanged: ((Context) -> Boolean)? = null,
     private val accentShiftedIcon: Boolean = false,
+    stripBackgroundOverride: Int? = null,
+    private val toolbarExpandBackground: Int? = null,
+    actionKeyIconOverride: Int? = null,
+    private val actionKeyBackground: Int = accent,
 ) : Colors {
     override fun haveColorsChanged(context: Context): Boolean = dynamicColorsChanged?.invoke(context) == true
     private val navBar: Int
@@ -411,7 +415,7 @@ class DefaultColors (
     private val suggestionTextFilter = colorFilter(suggestionText)
     private val accentColorFilter = colorFilter(accent)
 
-    /** color filter for the white action key icons in material theme, switches to gray if necessary for contrast */
+    private val actionKeyIcon: Int
     private val actionKeyIconColorFilter: ColorFilter?
 
     private val backgroundStateList: ColorStateList
@@ -441,7 +445,10 @@ class DefaultColors (
 
         val stripBackground: Int
         val pressedStripElementBackground: Int
-        if (keyboardBackground != null || (themeStyle == STYLE_HOLO && hasKeyBorders)) {
+        if (stripBackgroundOverride != null) {
+            stripBackground = stripBackgroundOverride
+            pressedStripElementBackground = brightenOrDarken(stripBackground, true)
+        } else if (keyboardBackground != null || (themeStyle == STYLE_HOLO && hasKeyBorders)) {
             stripBackground = Color.TRANSPARENT
             pressedStripElementBackground = if (isDarkColor(background)) 0x22ffffff // assume background is similar to the background color
                 else 0x11000000
@@ -464,39 +471,36 @@ class DefaultColors (
         }
 
         adjustedBackgroundFilter = colorFilter(adjustedBackground)
+        backgroundStateList = pressedStateList(brightenOrDarken(background, true), background)
         if (hasKeyBorders) {
-            backgroundStateList = pressedStateList(brightenOrDarken(background, true), background)
             keyStateList = if (themeStyle == STYLE_HOLO) pressedStateList(keyBackground, keyBackground)
                 else pressedStateList(brightenOrDarken(keyBackground, true), keyBackground)
             functionalKeyStateList = pressedStateList(brightenOrDarken(functionalKey, true), functionalKey)
-            actionKeyStateList = if (themeStyle == STYLE_HOLO) functionalKeyStateList
-                else pressedStateList(brightenOrDarken(accent, true), accent)
             spaceBarStateList = if (themeStyle == STYLE_HOLO) pressedStateList(spaceBar, spaceBar)
                 else pressedStateList(brightenOrDarken(spaceBar, true), spaceBar)
         } else {
-            // need to set color to background if key borders are disabled, or there will be ugly keys
-            backgroundStateList = pressedStateList(brightenOrDarken(background, true), background)
             keyStateList = pressedStateList(keyBackground, Color.TRANSPARENT)
             functionalKeyStateList = keyStateList
-            actionKeyStateList = if (themeStyle == STYLE_HOLO) functionalKeyStateList
-                else pressedStateList(brightenOrDarken(accent, true), accent)
             spaceBarStateList = pressedStateList(brightenOrDarken(spaceBar, true), spaceBar)
         }
+        actionKeyStateList = if (themeStyle == STYLE_HOLO) functionalKeyStateList
+            else pressedStateList(brightenOrDarken(actionKeyBackground, true), actionKeyBackground)
         keyTextFilter = colorFilter(keyText)
-        actionKeyIconColorFilter = when {
-            themeStyle == STYLE_HOLO -> keyTextFilter
-            // the white icon may not have enough contrast, and can't be adjusted by the user
-            needsDarkActionKeyIcon(accent) -> colorFilter(Color.DKGRAY)
-            else -> null
+        actionKeyIcon = actionKeyIconOverride ?: when {
+            themeStyle == STYLE_HOLO -> keyText
+            needsDarkActionKeyIcon(actionKeyBackground) -> Color.DKGRAY
+            else -> Color.WHITE
         }
+        actionKeyIconColorFilter = if (actionKeyIcon == Color.WHITE) null else colorFilter(actionKeyIcon)
     }
 
     override fun get(color: ColorType): Int = when (color) {
-        TOOL_BAR_KEY_ENABLED_BACKGROUND, EMOJI_CATEGORY_SELECTED, ACTION_KEY_BACKGROUND,
-            CLIPBOARD_PIN -> accent
+        TOOL_BAR_KEY_ENABLED_BACKGROUND, EMOJI_CATEGORY_SELECTED, CLIPBOARD_PIN -> accent
+        ACTION_KEY_BACKGROUND -> actionKeyBackground
         AUTOFILL_BACKGROUND_CHIP -> if (themeStyle == STYLE_MATERIAL && !hasKeyBorders) background else adjustedBackground
         GESTURE_PREVIEW, POPUP_KEYS_BACKGROUND, MORE_SUGGESTIONS_BACKGROUND, KEY_PREVIEW_BACKGROUND -> adjustedBackground
-        TOOL_BAR_EXPAND_KEY_BACKGROUND, CLIPBOARD_SUGGESTION_BACKGROUND -> doubleAdjustedBackground
+        TOOL_BAR_EXPAND_KEY_BACKGROUND -> toolbarExpandBackground ?: doubleAdjustedBackground
+        CLIPBOARD_SUGGESTION_BACKGROUND -> doubleAdjustedBackground
         GESTURE_TRAIL -> gesture
         KEY_TEXT, REMOVE_SUGGESTION_ICON, FUNCTIONAL_KEY_TEXT, KEY_ICON, EMOJI_KEY_TEXT,
             POPUP_KEY_TEXT, POPUP_KEY_ICON, KEY_PREVIEW_TEXT, EMOJI_SEARCH_TEXT, CLIPBOARD_SUGGESTION_ICON -> keyText
@@ -508,11 +512,11 @@ class DefaultColors (
         MORE_SUGGESTIONS_WORD_BACKGROUND, MAIN_BACKGROUND -> background
         KEY_BACKGROUND -> keyBackground
         ACTION_KEY_POPUP_KEYS_BACKGROUND -> if (themeStyle == STYLE_HOLO) adjustedBackground else accent
-        STRIP_BACKGROUND -> if (!hasKeyBorders && themeStyle == STYLE_MATERIAL) adjustedBackground else background
+        STRIP_BACKGROUND -> stripBackgroundList.defaultColor
         NAVIGATION_BAR -> navBar
         SUGGESTION_AUTO_CORRECT, EMOJI_CATEGORY, TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY, ONE_HANDED_MODE_BUTTON -> suggestionText
         MORE_SUGGESTIONS_HINT, SUGGESTED_WORD, SUGGESTION_TYPED_WORD, SUGGESTION_VALID_WORD -> adjustedSuggestionText
-        ACTION_KEY_ICON -> Color.WHITE
+        ACTION_KEY_ICON -> actionKeyIcon
     }
 
     override fun setColor(drawable: Drawable, color: ColorType) {
@@ -643,10 +647,11 @@ private fun colorFilter(color: Int, mode: BlendModeCompat = BlendModeCompat.MODU
 private fun Drawable.copyForView(view: View) = constantState?.newDrawable(view.resources)?.mutate() ?: mutate()
 
 internal fun needsDarkActionKeyIcon(@ColorInt background: Int) =
-    ColorUtils.calculateContrast(Color.WHITE, background) < 3.0
+    ColorUtils.calculateContrast(Color.WHITE, background or ALPHA_OPAQUE) < 3.0
 
 private fun pressedStateList(pressed: Int, normal: Int): ColorStateList {
-    val states = arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf(-android.R.attr.state_pressed))
+    // A wildcard is also the default returned to color swatches and inherited theme colors.
+    val states = arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf())
     return ColorStateList(states, intArrayOf(pressed, normal))
 }
 

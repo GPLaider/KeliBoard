@@ -38,4 +38,10 @@
     <string name="color_label_tool_bar_key">Toolbar button icon</string>
     <string name="color_label_tool_bar_key_enabled_background">Active toolbar button background</string>
     <string name="active_color_theme">%1$s · Active</string>
+    <string name="theme_preview_only">Preview only. The keyboard currently uses %1$s.</string>
+    <string name="theme_preview_dark_active">Preview only. Dark mode is active and uses %1$s.</string>
+    <string name="theme_preview_light_active">Preview only. Light mode is active and uses %1$s.</string>
+    <string name="theme_used_both_modes">Used in light and dark modes</string>
+    <string name="theme_apply_both_modes">Use in light and dark modes</string>
+    <string name="theme_use_now">Use this theme</string>
 </resources>

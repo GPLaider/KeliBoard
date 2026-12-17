@@ -258,6 +258,7 @@
     <string name="hidden_features_text">기기 보호 저장소</string>
     <string name="hidden_features_title">숨겨진 기능 설명</string>
     <string name="hint_source">힌트 출처 선택</string>
+    <string name="hint_source_summary">키 모서리에 작게 표시할 문자를 고릅니다. 예를 들어 폴란드어 키보드에서 s에 #이 보여도 길게 누르면 ś를 입력할 수 있습니다.</string>
     <string name="icon_style">아이콘 모양</string>
     <string name="inline_emoji_search">인라인 이모지 검색</string>
     <string name="inline_emoji_search_summary">단어 앞에 콜론을 입력하면 이모지를 검색합니다. 이모지 추천이 꺼져 있으면 스페이스바를 누를 때 검색이 끝납니다.</string>
@@ -292,6 +293,7 @@
     <string name="paste">@android:string/paste</string>
     <string name="pinned_toolbar_keys">고정할 도구 모음 키 선택</string>
     <string name="popup_order">팝업 키 순서 선택</string>
+    <string name="popup_order_summary">키를 길게 누른 뒤 손가락을 옆으로 밀지 않고 떼면 입력될 문자를 정합니다.</string>
     <string name="popup_order_and_hint_source">팝업 키 순서 및 힌트 출처</string>
     <string name="prefs_always_show_suggestions">추천 단어 항상 표시</string>
     <string name="prefs_always_show_suggestions_except_web_text">웹 입력란에서는 추천 단어 강제 표시 안 함</string>
@@ -687,6 +689,7 @@
     <string name="theme_name_dark">어둡게</string>
     <string name="theme_name_darker">더 어둡게</string>
     <string name="theme_name_black">검정</string>
+    <string name="theme_name_pure_black">순수 검정 (AMOLED)</string>
     <string name="theme_name_dynamic">동적 색상</string>
     <string name="theme_name_blue_gray">청회색</string>
     <string name="theme_name_brown">갈색</string>

@@ -38,4 +38,10 @@
     <string name="color_label_tool_bar_key">Ikona przycisku paska narzędzi</string>
     <string name="color_label_tool_bar_key_enabled_background">Tło aktywnego przycisku paska narzędzi</string>
     <string name="active_color_theme">%1$s · Aktywny</string>
+    <string name="theme_preview_only">Tylko podgląd. Klawiatura używa teraz motywu %1$s.</string>
+    <string name="theme_preview_dark_active">Tylko podgląd. Włączony jest tryb ciemny z motywem %1$s.</string>
+    <string name="theme_preview_light_active">Tylko podgląd. Włączony jest tryb jasny z motywem %1$s.</string>
+    <string name="theme_used_both_modes">Motyw ustawiony w trybie jasnym i ciemnym</string>
+    <string name="theme_apply_both_modes">Zastosuj w trybie jasnym i ciemnym</string>
+    <string name="theme_use_now">Użyj tego motywu</string>
 </resources>

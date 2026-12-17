@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.ColorThemeSelection
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.R
@@ -389,10 +390,10 @@ private fun ColorThemePreference(setting: Setting, isNight: Boolean) {
     val revision = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()?.value
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val default = if (isNight) Defaults.PREF_THEME_COLORS_NIGHT else Defaults.PREF_THEME_COLORS
-    val themeName = remember(setting.key, revision) { prefs.getString(setting.key, default)!! }
-    val theme = themeName.getStringResourceOrName("theme_name_", ctx)
-    val automatic = prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
-    val active = automatic && isNight == isSystemInDarkTheme()
+    val systemDark = isSystemInDarkTheme()
+    val selection = remember(revision, systemDark) { ColorThemeSelection(prefs, systemDark) }
+    val theme = selection.nameFor(isNight).getStringResourceOrName("theme_name_", ctx)
+    val active = selection.automatic && isNight == selection.nightActive
     Preference(
         name = setting.title,
         description = if (active) stringResource(R.string.active_color_theme, theme) else theme,

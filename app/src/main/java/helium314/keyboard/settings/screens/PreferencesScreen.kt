@@ -116,10 +116,10 @@ fun createPreferencesSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_SHOW_HINTS, R.string.show_hints, R.string.show_hints_summary) {
         SwitchPreference(it, Defaults.PREF_SHOW_HINTS) { KeyboardSwitcher.getInstance().reloadKeyboard() }
     },
-    Setting(context, Settings.PREF_POPUP_KEYS_HINT_ORDER, R.string.hint_source) {
+    Setting(context, Settings.PREF_POPUP_KEYS_HINT_ORDER, R.string.hint_source, R.string.hint_source_summary) {
         ReorderSwitchPreference(it, Defaults.PREF_POPUP_KEYS_HINT_ORDER)
     },
-    Setting(context, Settings.PREF_POPUP_KEYS_ORDER, R.string.popup_order) {
+    Setting(context, Settings.PREF_POPUP_KEYS_ORDER, R.string.popup_order, R.string.popup_order_summary) {
         ReorderSwitchPreference(it, Defaults.PREF_POPUP_KEYS_ORDER)
     },
     Setting(

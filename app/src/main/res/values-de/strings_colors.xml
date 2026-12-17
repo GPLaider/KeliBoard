@@ -38,4 +38,10 @@
     <string name="color_label_tool_bar_key">Symbol der Werkzeugtaste</string>
     <string name="color_label_tool_bar_key_enabled_background">Hintergrund aktiver Werkzeugtasten</string>
     <string name="active_color_theme">%1$s · Aktiv</string>
+    <string name="theme_preview_only">Nur Vorschau. Die Tastatur verwendet derzeit %1$s.</string>
+    <string name="theme_preview_dark_active">Nur Vorschau. Im aktiven dunklen Modus wird %1$s verwendet.</string>
+    <string name="theme_preview_light_active">Nur Vorschau. Im aktiven hellen Modus wird %1$s verwendet.</string>
+    <string name="theme_used_both_modes">Im hellen und dunklen Modus aktiv</string>
+    <string name="theme_apply_both_modes">Für hellen und dunklen Modus übernehmen</string>
+    <string name="theme_use_now">Dieses Farbschema verwenden</string>
 </resources>

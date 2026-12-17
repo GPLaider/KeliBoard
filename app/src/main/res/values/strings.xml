@@ -345,8 +345,10 @@
     <string name="popup_order_and_hint_source">Popup key order and hints source</string>
     <!-- Title of the setting to select key hints source -->
     <string name="hint_source">Select hint source</string>
+    <string name="hint_source_summary">Choose the small hint in each key’s corner. On a Polish keyboard, s can show # and still type ś when held.</string>
     <!-- Title of the setting to set popup key order -->
     <string name="popup_order">Select popup key order</string>
+    <string name="popup_order_summary">Choose which character you type when you hold a key and lift your finger without sliding.</string>
     <!-- Title of the setting to show TLD popup keys -->
     <string name="show_tld_popup_keys">Show TLD popup keys</string>
     <!-- Description of the setting to show TLD popup keys -->
@@ -767,6 +769,7 @@ New dictionary:
     <string name="theme_name_darker" tools:keep="@string/theme_name_darker">Darker</string>
     <!-- Theme name for black theme (based on old amoled black) -->
     <string name="theme_name_black" tools:keep="@string/theme_name_black">Black</string>
+    <string name="theme_name_pure_black" tools:keep="@string/theme_name_pure_black">Pure black (AMOLED)</string>
     <!-- Theme name for dynamic colors light theme -->
     <string name="theme_name_dynamic" tools:keep="@string/theme_name_dynamic">Dynamic colors</string>
     <!-- Theme name for blue-gray theme -->

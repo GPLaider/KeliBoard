@@ -54,6 +54,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         const val THEME_DARK = "dark"
         const val THEME_DARKER = "darker"
         const val THEME_BLACK = "black"
+        const val THEME_PURE_BLACK = "pure_black"
         const val THEME_DYNAMIC = "dynamic"
         const val THEME_BLUE_GRAY = "blue_gray"
         const val THEME_BROWN = "brown"
@@ -71,6 +72,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             if (prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == STYLE_HOLO) THEME_HOLO_WHITE else null,
             THEME_DARKER,
             THEME_BLACK,
+            THEME_PURE_BLACK,
             if (!isNight) THEME_BLUE_GRAY else null,
             if (!isNight) THEME_BROWN else null,
             THEME_CHOCOLATE,
@@ -133,15 +135,12 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         @JvmStatic
         fun getColorsForCurrentTheme(context: Context): Colors {
             val prefs = context.prefs()
-            val isNight = SettingsActivity.forceNight
-                ?: (ResourceUtils.isNight(context.resources) && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT))
-            val themeName = SettingsActivity.forceTheme ?: if (isNight)
-                prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
-            else
-                prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
+            val selection = ColorThemeSelection(prefs, ResourceUtils.isNight(context.resources))
+            val isNight = SettingsActivity.forceNight ?: selection.nightActive
+            val themeName = SettingsActivity.forceTheme ?: selection.nameFor(isNight)
             val themeStyle = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)
 
-            return getThemeColors(themeName!!, themeStyle!!, context, prefs, isNight)
+            return getThemeColors(themeName, themeStyle!!, context, prefs, isNight)
         }
 
         private fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {
@@ -208,6 +207,15 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     ContextCompat.getColor(context, R.color.background_amoled_dark),
                     ContextCompat.getColor(context, R.color.key_text_color_lxx_dark),
                     ContextCompat.getColor(context, R.color.key_hint_letter_color_lxx_dark),
+                )
+                THEME_PURE_BLACK -> DefaultColors(
+                    themeStyle, hasBorders,
+                    accent = ContextCompat.getColor(context, R.color.gesture_trail_color_lxx_dark),
+                    background = Color.BLACK, keyBackground = Color.BLACK, functionalKey = Color.BLACK,
+                    spaceBar = Color.BLACK, keyText = Color.WHITE, keyHintText = Color.LTGRAY,
+                    keyboardBackground = backgroundImage, accentShiftedIcon = accentShiftedIcon,
+                    stripBackgroundOverride = Color.BLACK, toolbarExpandBackground = Color.BLACK,
+                    actionKeyBackground = Color.BLACK,
                 )
                 THEME_BLUE_GRAY -> preset(
                     Color.rgb(120, 144, 156),
@@ -356,6 +364,9 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 backgroundImage,
                 dynamicColorsChanged,
                 accentShiftedIcon = context.prefs().getBoolean(Settings.PREF_ACCENT_SHIFTED_ICON, Defaults.PREF_ACCENT_SHIFTED_ICON),
+                stripBackgroundOverride = colorSettings.mainOverride(ColorType.STRIP_BACKGROUND),
+                toolbarExpandBackground = colorSettings.mainOverride(ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND),
+                actionKeyIconOverride = colorSettings.mainOverride(ColorType.ACTION_KEY_ICON),
             )
         }
 
@@ -417,6 +428,27 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             while ("$initialName$i" in existingNames)
                 i++
             return "$initialName$i"
+        }
+
+        // Keep the two normal assignments so the user can change either mode later.
+        fun applyUserTheme(prefs: SharedPreferences, themeName: String, bothModes: Boolean) {
+            prefs.edit {
+                putString(Settings.PREF_THEME_COLORS, themeName)
+                if (bothModes) putString(Settings.PREF_THEME_COLORS_NIGHT, themeName)
+            }
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        }
+
+        fun deleteUserTheme(prefs: SharedPreferences, themeName: String) {
+            SettingsActivity.clearForceThemeIfMatching(themeName)
+            prefs.edit {
+                remove(Settings.PREF_USER_COLORS_PREFIX + themeName)
+                remove(Settings.PREF_USER_ALL_COLORS_PREFIX + themeName)
+                remove(Settings.PREF_USER_MORE_COLORS_PREFIX + themeName)
+                if (prefs.getString(Settings.PREF_THEME_COLORS, null) == themeName) remove(Settings.PREF_THEME_COLORS)
+                if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null) == themeName) remove(Settings.PREF_THEME_COLORS_NIGHT)
+            }
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
         }
 
         private fun getExistingThemeNames(prefs: SharedPreferences) =
@@ -523,6 +555,24 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             }
         }
     }
+}
+
+/** An automatic expand button follows a manually chosen toolbar background. */
+internal fun List<ColorSetting>.mainOverride(type: ColorType): Int? {
+    fun manual(key: ColorType) = firstOrNull { it.name == key.name && it.auto == false }?.color
+    return manual(type) ?: if (type == ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND) manual(ColorType.STRIP_BACKGROUND) else null
+}
+
+/** Saved theme selection, deliberately independent of the temporary editor preview. */
+internal class ColorThemeSelection(prefs: SharedPreferences, systemDark: Boolean) {
+    val automatic = prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
+    val nightActive = automatic && systemDark
+    private val day = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)!!
+    private val night = prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)!!
+    val active = nameFor(nightActive)
+
+    fun nameFor(isNight: Boolean) = if (isNight) night else day
+    fun usesBoth(name: String) = name == day && name == night
 }
 
 @Serializable

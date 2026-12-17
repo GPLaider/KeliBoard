@@ -240,14 +240,7 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
                     content = { Text(stringResource(R.string.delete_confirmation, item)) },
                     onConfirmed = {
                         showDialog = false
-                        SettingsActivity.clearForceThemeIfMatching(item)
-                        prefs.edit {
-                            remove(Settings.PREF_USER_COLORS_PREFIX + item)
-                            remove(Settings.PREF_USER_ALL_COLORS_PREFIX + item)
-                            remove(Settings.PREF_USER_MORE_COLORS_PREFIX + item)
-                            if (isSelected) remove(prefKey)
-                        }
-                        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                        KeyboardTheme.deleteUserTheme(prefs, item)
                     }
                 )
         }

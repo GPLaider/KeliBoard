@@ -158,6 +158,7 @@
     <string name="style_name_Rounded" tools:keep="@string/style_name_Rounded">Abgerundet</string>
     <string name="button_backup">Sicherung</string>
     <string name="theme_name_black" tools:keep="@string/theme_name_black">Schwarz</string>
+    <string name="theme_name_pure_black" tools:keep="@string/theme_name_pure_black">Tiefschwarz (AMOLED)</string>
     <string name="subtype_generic_sebeolsik_final">%s (Sebeolsik Final)</string>
     <string name="theme_name_chocolate" tools:keep="@string/theme_name_chocolate">Schokolade</string>
     <string name="remove_dictionary_message">Soll das vom Benutzer hinzugefügte Wörterbuch „%s“ wirklich entfernt werden?</string>
@@ -202,8 +203,10 @@
     <string name="popup_keys_number" tools:keep="@string/popup_keys_number">Ziffernzeile</string>
     <string name="button_restore">Wiederherstellen</string>
     <string name="popup_order">Popup-Tastenreihenfolge wählen</string>
+    <string name="popup_order_summary">Legt fest, welches Zeichen beim langen Drücken und Loslassen ohne Wischen eingegeben wird.</string>
     <string name="version">Version</string>
     <string name="hint_source">Hinweisquelle wählen</string>
+    <string name="hint_source_summary">Legt das kleine Zeichen in der Tastenecke fest. Auf der polnischen Tastatur kann auf s ein # stehen und langes Drücken trotzdem ś eingeben.</string>
     <string name="load_gesture_library_summary">Native Bibliothek bereitstellen, um Gesten-Tippen zu aktivieren</string>
     <string name="layout_symbols_shifted">Mehr Symbole</string>
     <string name="url_detection_summary">Versuchen, URLs und Ähnliches als einzelnes Wort zu erkennen</string>
