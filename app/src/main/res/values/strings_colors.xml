@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="color_label_action_key_icon">Enter and action key icon</string>
+    <string name="color_label_action_key_background">Enter and action key background</string>
+    <string name="color_label_action_key_popup_keys_background">Action key popup background</string>
+    <string name="color_label_autofill_background_chip">Autofill suggestion background</string>
+    <string name="color_label_clipboard_pin">Clipboard pin</string>
+    <string name="color_label_emoji_category">Emoji category icon</string>
+    <string name="color_label_emoji_category_selected">Selected emoji category</string>
+    <string name="color_label_emoji_key_text">Emoji key text</string>
+    <string name="color_label_emoji_search_text">Emoji search text</string>
+    <string name="color_label_emoji_search_background">Emoji search background</string>
+    <string name="color_label_functional_key_text">Function key text</string>
+    <string name="color_label_key_icon">Key icon</string>
+    <string name="color_label_key_preview_background">Key preview background</string>
+    <string name="color_label_key_preview_text">Key preview text</string>
+    <string name="color_label_gesture_preview">Gesture preview background</string>
+    <string name="color_label_more_suggestions_hint">More suggestions indicator</string>
+    <string name="color_label_more_suggestions_background">More suggestions background</string>
+    <string name="color_label_more_suggestions_word_background">Word background in more suggestions</string>
+    <string name="color_label_popup_keys_background">Popup key background</string>
+    <string name="color_label_popup_key_text">Popup key text</string>
+    <string name="color_label_popup_key_icon">Popup key icon</string>
+    <string name="color_label_navigation_bar">Navigation bar</string>
+    <string name="color_label_shift_key_icon">Active Shift and Caps Lock icon</string>
+    <string name="color_label_one_handed_mode_button">One-handed mode button</string>
+    <string name="color_label_remove_suggestion_icon">Remove suggestion icon</string>
+    <string name="color_label_strip_background">Suggestion strip and toolbar background</string>
+    <string name="color_label_clipboard_suggestion_background">Clipboard suggestion background</string>
+    <string name="color_label_clipboard_suggestion_icon">Clipboard suggestion icon</string>
+    <string name="color_label_suggested_word">Suggested word</string>
+    <string name="color_label_suggestion_auto_correct">Auto-correction suggestion</string>
+    <string name="color_label_suggestion_typed_word">Typed word in suggestions</string>
+    <string name="color_label_suggestion_valid_word">Recognized word in suggestions</string>
+    <string name="color_label_tool_bar_expand_key">Toolbar expand button icon</string>
+    <string name="color_label_tool_bar_expand_key_background">Toolbar expand button background</string>
+    <string name="color_label_tool_bar_key">Toolbar button icon</string>
+    <string name="color_label_tool_bar_key_enabled_background">Active toolbar button background</string>
+    <string name="active_color_theme">%1$s · Active</string>
+</resources>

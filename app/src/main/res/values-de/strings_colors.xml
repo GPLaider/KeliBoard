@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="color_label_action_key_icon">Symbol der Eingabe- und Aktionstaste</string>
+    <string name="color_label_action_key_background">Hintergrund der Eingabe- und Aktionstaste</string>
+    <string name="color_label_action_key_popup_keys_background">Hintergrund der Aktionstasten-Popups</string>
+    <string name="color_label_autofill_background_chip">Hintergrund der AutoFill-Vorschläge</string>
+    <string name="color_label_clipboard_pin">Stecknadel der Zwischenablage</string>
+    <string name="color_label_emoji_category">Symbol der Emoji-Kategorie</string>
+    <string name="color_label_emoji_category_selected">Ausgewählte Emoji-Kategorie</string>
+    <string name="color_label_emoji_key_text">Text der Emoji-Taste</string>
+    <string name="color_label_emoji_search_text">Text der Emoji-Suche</string>
+    <string name="color_label_emoji_search_background">Hintergrund der Emoji-Suche</string>
+    <string name="color_label_functional_key_text">Text der Funktionstasten</string>
+    <string name="color_label_key_icon">Tastensymbol</string>
+    <string name="color_label_key_preview_background">Hintergrund der Tastenvorschau</string>
+    <string name="color_label_key_preview_text">Text der Tastenvorschau</string>
+    <string name="color_label_gesture_preview">Hintergrund der Gestenvorschau</string>
+    <string name="color_label_more_suggestions_hint">Hinweis auf weitere Vorschläge</string>
+    <string name="color_label_more_suggestions_background">Hintergrund weiterer Vorschläge</string>
+    <string name="color_label_more_suggestions_word_background">Worthintergrund bei weiteren Vorschlägen</string>
+    <string name="color_label_popup_keys_background">Hintergrund der Popup-Tasten</string>
+    <string name="color_label_popup_key_text">Text der Popup-Tasten</string>
+    <string name="color_label_popup_key_icon">Symbol der Popup-Tasten</string>
+    <string name="color_label_navigation_bar">Navigationsleiste</string>
+    <string name="color_label_shift_key_icon">Aktive Umschalt- und Feststelltaste</string>
+    <string name="color_label_one_handed_mode_button">Taste für den Einhandmodus</string>
+    <string name="color_label_remove_suggestion_icon">Symbol zum Entfernen von Vorschlägen</string>
+    <string name="color_label_strip_background">Hintergrund der Vorschlags- und Symbolleiste</string>
+    <string name="color_label_clipboard_suggestion_background">Hintergrund der Zwischenablagevorschläge</string>
+    <string name="color_label_clipboard_suggestion_icon">Symbol der Zwischenablagevorschläge</string>
+    <string name="color_label_suggested_word">Vorgeschlagenes Wort</string>
+    <string name="color_label_suggestion_auto_correct">Autokorrekturvorschlag</string>
+    <string name="color_label_suggestion_typed_word">Eingegebenes Wort in Vorschlägen</string>
+    <string name="color_label_suggestion_valid_word">Erkanntes Wort in Vorschlägen</string>
+    <string name="color_label_tool_bar_expand_key">Symbol zum Ausklappen der Symbolleiste</string>
+    <string name="color_label_tool_bar_expand_key_background">Hintergrund der Taste zum Ausklappen der Symbolleiste</string>
+    <string name="color_label_tool_bar_key">Symbol der Werkzeugtaste</string>
+    <string name="color_label_tool_bar_key_enabled_background">Hintergrund aktiver Werkzeugtasten</string>
+    <string name="active_color_theme">%1$s · Aktiv</string>
+</resources>

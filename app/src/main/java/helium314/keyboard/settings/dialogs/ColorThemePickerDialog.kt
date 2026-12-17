@@ -255,7 +255,7 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
 }
 
 // returns whether the string was successfully deserialized and stored in prefs
-private fun loadColorString(colorString: String, prefs: SharedPreferences): Boolean {
+internal fun loadColorString(colorString: String, prefs: SharedPreferences): Boolean {
     try {
         val that = Json.decodeFromString<SaveThoseColors>(colorString)
         val themeName = KeyboardTheme.getUnusedThemeName(that.name ?: "imported colors", prefs)

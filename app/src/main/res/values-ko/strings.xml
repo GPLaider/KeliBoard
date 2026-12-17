@@ -130,7 +130,7 @@
     <string name="prefs_keyboard_height_scale">키보드 높이</string>
     <string name="number_row">숫자 행</string>
     <string name="day_night_mode">자동 밤낮 모드</string>
-    <string name="day_night_mode_summary">시스템 설정에 따른 모양</string>
+    <string name="day_night_mode_summary">라이트 모드와 다크 모드의 색상을 따로 설정합니다. 키보드는 시스템 모드를 따릅니다.</string>
     <string name="delete_swipe_summary">삭제 키를 밀어서 한 번에 많은 글자를 선택하고 제거</string>
     <string name="delete_swipe_letters">글자</string>
     <string name="delete_swipe_words">단어</string>
@@ -182,8 +182,8 @@
     <string name="after_emoji">이모지 화면에서 이모지를 선택한 후</string>
     <string name="after_numpad_and_space">숫자 키패드에서 다른 키를 누른 뒤 Enter 또는 Space를 누를 때</string>
     <string name="after_symbol_and_space">기호 화면에서 다른 키를 누른 뒤 Enter 또는 Space를 누를 때</string>
-    <string name="all_colors">모든 색상 표시</string>
-    <string name="all_colors_warning">내부에서 사용하는 모든 색상을 표시합니다. 색상 목록은 언제든 바뀔 수 있습니다. 기본값은 일반 색상에서 파생되며 색상 이름은 번역되지 않습니다.</string>
+    <string name="all_colors">모든 색상</string>
+    <string name="all_colors_warning">여기서 바꾼 색상은 모든 색상을 선택한 동안만 적용됩니다. 다른 탭으로 이동해도 설정은 저장됩니다.</string>
     <string name="auto_correct_capitalized_suggestions">대문자 추천 자동 수정</string>
     <string name="auto_correct_capitalized_suggestions_description">Shift로 추천 단어를 대문자화한 뒤에도 자동 수정을 적용</string>
     <string name="auto_correct_shortcuts">단축어 자동 수정</string>
@@ -281,11 +281,11 @@
     <string name="localized_number_row">현지 숫자 사용</string>
     <string name="localized_number_row_summary">라틴 숫자보다 해당 언어의 숫자를 우선 사용</string>
     <string name="long_press_code">길게 누르기 코드</string>
-    <string name="main_colors">주요 색상만 표시</string>
+    <string name="main_colors">기본 색상</string>
     <string name="message_add_custom_layout">호환되는 형식의 파일을 선택하세요. 파일 형식 안내는 %s에서 확인할 수 있습니다.</string>
     <string name="more_autocorrect">자동 수정 범위 확대</string>
     <string name="more_autocorrect_summary">입력란이 자동 수정을 명시적으로 요청하지 않아도 적용</string>
-    <string name="more_colors">더 많은 색상 표시</string>
+    <string name="more_colors">추가 색상</string>
     <string name="name_invalid">올바르지 않은 이름</string>
     <string name="number_row_hints">숫자 행에 힌트 표시</string>
     <string name="number_row_in_symbols">기호 화면에 숫자 행 표시</string>

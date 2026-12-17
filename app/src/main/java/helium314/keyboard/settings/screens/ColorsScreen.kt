@@ -17,10 +17,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -31,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -51,7 +56,6 @@ import helium314.keyboard.latin.common.default
 import helium314.keyboard.latin.common.encodeBase36
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.CloseIcon
@@ -73,9 +77,7 @@ fun ColorsScreen(
 ) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
-    val b = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
-    if ((b?.value ?: 0) < 0)
-        Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
+    val revision = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()?.value
 
     val themeName = theme ?: if (isNight) prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)!!
         else prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)!!
@@ -96,17 +98,21 @@ fun ColorsScreen(
         }
     }
 
-    val moreColors = KeyboardTheme.readUserMoreColors(prefs, newThemeName.text)
+    val moreColors = remember(newThemeName.text, revision) {
+        KeyboardTheme.readUserMoreColors(prefs, newThemeName.text)
+    }
     val userColors = KeyboardTheme.readUserColors(prefs, newThemeName.text)
     val shownColors = if (moreColors == 2) {
         val fallbackColors = KeyboardTheme.readUserColorTheme(
             prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)!!,
             prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS),
-        userColors, ctx, isNight, null
+            userColors, ctx, isNight, null
         )
         val allColors = KeyboardTheme.readUserAllColors(prefs, newThemeName.text, fallbackColors)
-        ColorType.entries.map {
-            ColorSetting(it.name, null, allColors[it] ?: it.default())
+        ColorType.entries.map { type ->
+            ColorSetting(type.name, null, allColors[type] ?: type.default()).apply {
+                displayName = ctx.getString(type.labelRes())
+            }
         }
     } else {
         val toDisplay = colorPrefsAndResIds.map { (colorName, resId) ->
@@ -121,8 +127,8 @@ fun ColorsScreen(
     fun ColorSetting.displayColor() = if (auto == true) KeyboardTheme.determineUserColor(userColors, ctx, name, isNight)
         else color ?: KeyboardTheme.determineUserColor(userColors, ctx, name, isNight)
 
-    var chosenColorString: String by rememberSaveable { mutableStateOf("") }
-    val chosenColor = runCatching { Json.decodeFromString<ColorSetting?>(chosenColorString) }.getOrNull()
+    var chosenName by rememberSaveable { mutableStateOf<String?>(null) }
+    val chosenColor = shownColors.firstOrNull { it.name == chosenName }
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
@@ -151,10 +157,10 @@ fun ColorsScreen(
                 textStyle = contentTextDirectionStyle,
             )
         },
+        belowSearch = {
+            ColorTabs(moreColors) { KeyboardTheme.writeUserMoreColors(prefs, newThemeName.text, it) }
+        },
         menu = listOf(
-            stringResource(R.string.main_colors) to { KeyboardTheme.writeUserMoreColors(prefs, newThemeName.text, 0) },
-            stringResource(R.string.more_colors) to { KeyboardTheme.writeUserMoreColors(prefs, newThemeName.text, 1) },
-            stringResource(R.string.all_colors) to { KeyboardTheme.writeUserMoreColors(prefs, newThemeName.text, 2) },
             stringResource(R.string.button_save_file) to {
                 val intent = IntentUtils.getResolvableTypeIntent(ctx, Intent.ACTION_CREATE_DOCUMENT, "application/json")
                     .putExtra(Intent.EXTRA_TITLE, "${newThemeName.text}.json")
@@ -167,16 +173,15 @@ fun ColorsScreen(
         ),
         onClickBack = onClickBack,
         filteredItems = { search ->
-            val result = shownColors.filter { color ->
-                color.displayName.split(" ", "_").any { it.startsWith(search, true) }
-            }
-            if (moreColors == 2) result.toMutableList<ColorSetting?>().apply { add(0, null) }
+            val result = shownColors.filter { it.matchesColorSearch(search) }
+            if (moreColors == 2 && search.isBlank()) result.toMutableList<ColorSetting?>().apply { add(0, null) }
             else result
         },
         itemContent = { colorSetting ->
             if (colorSetting == null)
                 Text( // not a colorSetting, but still best done as part of the list
                     stringResource(R.string.all_colors_warning),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -184,8 +189,8 @@ fun ColorsScreen(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .clickable { chosenName = colorSetting.name }
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .clickable { chosenColorString = Json.encodeToString(colorSetting) }
                 ) {
                     Spacer(
                         modifier = Modifier
@@ -196,6 +201,9 @@ fun ColorsScreen(
                         .weight(1f)
                         .padding(horizontal = 16.dp)) {
                         Text(colorSetting.displayName)
+                        if (colorSetting.auto == null)
+                            Text(colorSetting.name, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (colorSetting.auto == true)
                             CompositionLocalProvider(
                                 LocalTextStyle provides MaterialTheme.typography.bodyMedium,
@@ -208,7 +216,7 @@ fun ColorsScreen(
                         Switch(colorSetting.auto, onCheckedChange = { checked ->
                             val oldUserColors = KeyboardTheme.readUserColors(prefs, newThemeName.text)
                             val newUserColors = (oldUserColors + ColorSetting(colorSetting.name, checked, colorSetting.color))
-                                .reversed().distinctBy { it.displayName }
+                                .reversed().distinctBy { it.name }
                             KeyboardTheme.writeUserColors(prefs, newThemeName.text, newUserColors)
                         })
                 }
@@ -217,7 +225,7 @@ fun ColorsScreen(
     if (chosenColor != null) {
         val oldAllColors = KeyboardTheme.readUserAllColors(prefs, newThemeName.text, null)
         ColorPickerDialog(
-            onDismissRequest = { chosenColorString = "" },
+            onDismissRequest = { chosenName = null },
             initialColor = chosenColor.displayColor(),
             title = chosenColor.displayName,
             showDefault = moreColors == 2 && oldAllColors.contains(ColorType.valueOf(chosenColor.name)),
@@ -233,14 +241,33 @@ fun ColorsScreen(
             } else {
                 val oldUserColors = KeyboardTheme.readUserColors(prefs, newThemeName.text)
                 val newUserColors = (oldUserColors + ColorSetting(chosenColor.name, false, color))
-                    .reversed().distinctBy { it.displayName }
+                    .reversed().distinctBy { it.name }
                 KeyboardTheme.writeUserColors(prefs, newThemeName.text, newUserColors)
             }
         }
     }
 }
 
-private fun getColorString(prefs: SharedPreferences, themeName: String): String {
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ColorTabs(selected: Int, onSelect: (Int) -> Unit) {
+    PrimaryTabRow(selectedTabIndex = selected) {
+        listOf(R.string.main_colors, R.string.more_colors, R.string.all_colors).forEachIndexed { index, label ->
+            Tab(
+                selected = index == selected,
+                onClick = { if (index != selected) onSelect(index) },
+                text = { Text(stringResource(label), textAlign = TextAlign.Center) },
+            )
+        }
+    }
+}
+
+internal fun ColorSetting.matchesColorSearch(search: String): Boolean {
+    val query = search.trim().replace('_', ' ')
+    return displayName.contains(query, ignoreCase = true) || name.replace('_', ' ').contains(query, ignoreCase = true)
+}
+
+internal fun getColorString(prefs: SharedPreferences, themeName: String): String {
     val moreColors = KeyboardTheme.readUserMoreColors(prefs, themeName)
     if (moreColors == 2) {
         val colors = KeyboardTheme.readUserAllColors(prefs, themeName, null).map { it.key.name to it.value }

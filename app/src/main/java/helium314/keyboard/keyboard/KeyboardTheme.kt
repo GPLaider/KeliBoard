@@ -379,7 +379,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
 
         fun readUserMoreColors(prefs: SharedPreferences, themeName: String): Int {
             val key = Settings.PREF_USER_MORE_COLORS_PREFIX + themeName
-            return prefs.getInt(key, Defaults.PREF_USER_MORE_COLORS)
+            return prefs.getInt(key, Defaults.PREF_USER_MORE_COLORS).takeIf { it in 0..2 } ?: Defaults.PREF_USER_MORE_COLORS
         }
 
         fun writeUserAllColors(prefs: SharedPreferences, themeName: String, colorMap: EnumMap<ColorType, Int>) {

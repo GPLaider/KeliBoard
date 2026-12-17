@@ -122,7 +122,7 @@
     <string name="prefs_long_press_keyboard_to_change_lang">Eingabemethode mit der Leertaste ändern</string>
     <string name="prefs_long_press_keyboard_to_change_lang_summary">Langes Halten der Leertaste öffnet das Eingabemethoden-Menü</string>
     <string name="prefs_keyboard_height_scale">Tastaturgröße</string>
-    <string name="day_night_mode_summary">Aussehen (hell/dunkel) folgt der Systemeinstellung für den Tag-/Nachtmodus</string>
+    <string name="day_night_mode_summary">Für den hellen und dunklen Modus gelten separate Farben. Die Tastatur folgt dem System.</string>
     <string name="key_borders">Tastenränder</string>
     <string name="day_night_mode">Automatischer Tag-/Nachtmodus</string>
     <string name="subtype_akkhor_bn_BD">%s (Bengali)</string>
@@ -141,7 +141,7 @@
     <string name="prefs_always_show_suggestions">Vorschläge immer anzeigen</string>
     <string name="internal_dictionary_summary">Internes Hauptwörterbuch</string>
     <string name="theme_name_dark" tools:keep="@string/theme_name_dark">Dunkel</string>
-    <string name="main_colors">Nur Hauptfarben anzeigen</string>
+    <string name="main_colors">Grundfarben</string>
     <string name="up" tools:keep="@string/up">Hoch</string>
     <string name="voice" tools:keep="@string/voice">Spracheingabe</string>
     <string name="theme_name_dynamic" tools:keep="@string/theme_name_dynamic">Dynamische Farben</string>
@@ -229,7 +229,7 @@
     <string name="hidden_features_summary">Funktionen anzeigen, die leicht übersehen werden können</string>
     <string name="theme_colors_night">Farben (Nacht)</string>
     <string name="left" tools:keep="@string/left">Links</string>
-    <string name="all_colors">Alle Farben anzeigen</string>
+    <string name="all_colors">Alle Farben</string>
     <string name="delete_layout">Benutzerdefiniertes Layout %s wirklich löschen?</string>
     <string name="dictionary_settings_category">Wörterbücher</string>
     <string name="button_title_add_custom_layout">Benutzerdefiniertes Layout hinzufügen</string>
@@ -307,8 +307,8 @@
     <string name="settings_screen_toolbar">Symbolleiste</string>
     <string name="emoji" tools:keep="@string/emoji">Emoji</string>
     <string name="subtype_mns">Mansi</string>
-    <string name="more_colors">Mehr Farben anzeigen</string>
-    <string name="all_colors_warning">Mit dieser Einstellung werden alle intern verwendeten Farben angezeigt. Die Farbliste kann sich jederzeit ändern. Der Standardwert wird aus den normalen Farben abgeleitet; die Namen werden nicht übersetzt.</string>
+    <string name="more_colors">Mehr Farben</string>
+    <string name="all_colors_warning">Diese Änderungen gelten nur bei der Auswahl „Alle Farben“. Sie bleiben beim Wechsel der Ansicht gespeichert.</string>
     <string name="layout_functional_keys" tools:keep="@string/layout_functional_keys">Funktionstasten</string>
     <string name="layout_functional_keys_symbols" tools:keep="@string/layout_functional_keys_symbols">Funktionstasten (Symbole)</string>
     <string name="layout_functional_keys_symbols_shifted" tools:keep="@string/layout_functional_keys_symbols_shifted">Funktionstasten (Weitere Symbole)</string>

@@ -3,6 +3,7 @@ package helium314.keyboard.settings.screens
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -164,45 +165,11 @@ fun createAppearanceSettings(context: Context) = listOf(
             CustomizeIconsDialog(setting.key) { showDialog = false }
         }
     },
-    Setting(context, Settings.PREF_THEME_COLORS, R.string.theme_colors) { setting ->
-        val ctx = LocalContext.current
-        val prefs = ctx.prefs()
-        val b = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
-        if ((b?.value ?: 0) < 0)
-            Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
-        var showDialog by rememberSaveable { mutableStateOf(false) }
-        Preference(
-            name = setting.title,
-            description = prefs.getString(setting.key, Defaults.PREF_THEME_COLORS)!!.getStringResourceOrName("theme_name_", ctx),
-            onClick = { showDialog = true }
-        )
-        if (showDialog)
-            ColorThemePickerDialog(
-                onDismissRequest = { showDialog = false },
-                setting = setting,
-                isNight = false,
-                default = Defaults.PREF_THEME_COLORS
-            )
+    Setting(context, Settings.PREF_THEME_COLORS, R.string.theme_colors) {
+        ColorThemePreference(it, isNight = false)
     },
-    Setting(context, Settings.PREF_THEME_COLORS_NIGHT, R.string.theme_colors_night) { setting ->
-        val ctx = LocalContext.current
-        val b = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
-        val prefs = ctx.prefs()
-        if ((b?.value ?: 0) < 0)
-            Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
-        var showDialog by rememberSaveable { mutableStateOf(false) }
-        Preference(
-            name = setting.title,
-            description = prefs.getString(setting.key, Defaults.PREF_THEME_COLORS_NIGHT)!!.getStringResourceOrName("theme_name_", ctx),
-            onClick = { showDialog = true }
-        )
-        if (showDialog)
-            ColorThemePickerDialog(
-                onDismissRequest = { showDialog = false },
-                setting = setting,
-                isNight = true,
-                default = Defaults.PREF_THEME_COLORS_NIGHT
-            )
+    Setting(context, Settings.PREF_THEME_COLORS_NIGHT, R.string.theme_colors_night) {
+        ColorThemePreference(it, isNight = true)
     },
     Setting(context, Settings.PREF_THEME_KEY_BORDERS, R.string.key_borders) {
         SwitchPreference(it, Defaults.PREF_THEME_KEY_BORDERS) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
@@ -414,6 +381,31 @@ fun createAppearanceSettings(context: Context) = listOf(
         ListPreference(setting, items, Defaults.PREF_EMOJI_SKIN_TONE) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
 )
+
+@Composable
+private fun ColorThemePreference(setting: Setting, isNight: Boolean) {
+    val ctx = LocalContext.current
+    val prefs = ctx.prefs()
+    val revision = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()?.value
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    val default = if (isNight) Defaults.PREF_THEME_COLORS_NIGHT else Defaults.PREF_THEME_COLORS
+    val themeName = remember(setting.key, revision) { prefs.getString(setting.key, default)!! }
+    val theme = themeName.getStringResourceOrName("theme_name_", ctx)
+    val automatic = prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
+    val active = automatic && isNight == isSystemInDarkTheme()
+    Preference(
+        name = setting.title,
+        description = if (active) stringResource(R.string.active_color_theme, theme) else theme,
+        onClick = { showDialog = true }
+    )
+    if (showDialog)
+        ColorThemePickerDialog(
+            onDismissRequest = { showDialog = false },
+            setting = setting,
+            isNight = isNight,
+            default = default
+        )
+}
 
 @Preview
 @Composable

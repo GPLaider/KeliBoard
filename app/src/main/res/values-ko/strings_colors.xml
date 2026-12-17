@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="color_label_action_key_icon">엔터 및 동작 키 아이콘</string>
+    <string name="color_label_action_key_background">엔터 및 동작 키 배경</string>
+    <string name="color_label_action_key_popup_keys_background">동작 키 팝업 배경</string>
+    <string name="color_label_autofill_background_chip">자동 완성 제안 배경</string>
+    <string name="color_label_clipboard_pin">클립보드 고정 핀</string>
+    <string name="color_label_emoji_category">이모지 카테고리 아이콘</string>
+    <string name="color_label_emoji_category_selected">선택한 이모지 카테고리</string>
+    <string name="color_label_emoji_key_text">이모지 키 글자</string>
+    <string name="color_label_emoji_search_text">이모지 검색 글자</string>
+    <string name="color_label_emoji_search_background">이모지 검색 배경</string>
+    <string name="color_label_functional_key_text">기능 키 글자</string>
+    <string name="color_label_key_icon">키 아이콘</string>
+    <string name="color_label_key_preview_background">키 미리보기 배경</string>
+    <string name="color_label_key_preview_text">키 미리보기 글자</string>
+    <string name="color_label_gesture_preview">제스처 미리보기 배경</string>
+    <string name="color_label_more_suggestions_hint">추가 추천 표시</string>
+    <string name="color_label_more_suggestions_background">추가 추천 배경</string>
+    <string name="color_label_more_suggestions_word_background">추가 추천 단어 배경</string>
+    <string name="color_label_popup_keys_background">팝업 키 배경</string>
+    <string name="color_label_popup_key_text">팝업 키 글자</string>
+    <string name="color_label_popup_key_icon">팝업 키 아이콘</string>
+    <string name="color_label_navigation_bar">탐색 막대</string>
+    <string name="color_label_shift_key_icon">활성 Shift 및 Caps Lock 아이콘</string>
+    <string name="color_label_one_handed_mode_button">한 손 모드 버튼</string>
+    <string name="color_label_remove_suggestion_icon">추천 삭제 아이콘</string>
+    <string name="color_label_strip_background">추천 표시줄 및 툴바 배경</string>
+    <string name="color_label_clipboard_suggestion_background">클립보드 추천 배경</string>
+    <string name="color_label_clipboard_suggestion_icon">클립보드 추천 아이콘</string>
+    <string name="color_label_suggested_word">추천 단어</string>
+    <string name="color_label_suggestion_auto_correct">자동 수정 제안</string>
+    <string name="color_label_suggestion_typed_word">추천 표시줄의 입력한 단어</string>
+    <string name="color_label_suggestion_valid_word">추천 표시줄의 인식된 단어</string>
+    <string name="color_label_tool_bar_expand_key">툴바 펼치기 버튼 아이콘</string>
+    <string name="color_label_tool_bar_expand_key_background">툴바 펼치기 버튼 배경</string>
+    <string name="color_label_tool_bar_key">툴바 버튼 아이콘</string>
+    <string name="color_label_tool_bar_key_enabled_background">활성 툴바 버튼 배경</string>
+    <string name="active_color_theme">%1$s · 사용 중</string>
+</resources>
