@@ -3067,7 +3067,7 @@ public final class InputLogic {
      * - string starts with last colon before the cursor
      * - the character before the colon has to be non-word, non-digit
      * - the query starts with a letter, number, underscore or plus
-     * - the query can contain multiple words, but no punctuation other than shortcode characters
+     * - spaces separate keywords only when normal emoji suggestions are enabled
      * <p>
      * Public for testing.
      */
@@ -3082,7 +3082,8 @@ public final class InputLogic {
             return null;
         }
 
-        if (markerIndex > 0 && !isValidInlineEmojiSearchPreviousChar(text.codePointBefore(markerIndex), Settings.getValues())) {
+        final SettingsValues settings = Settings.getValues();
+        if (markerIndex > 0 && !isValidInlineEmojiSearchPreviousChar(text.codePointBefore(markerIndex), settings)) {
             return null;
         }
 
@@ -3093,7 +3094,8 @@ public final class InputLogic {
         for (int i = markerIndex + 1; i < text.length();) {
             final int codePoint = text.codePointAt(i);
             final int type = Character.getType(codePoint);
-            if (!isInlineEmojiQueryStart(codePoint) && codePoint != '-' && codePoint != ' '
+            // In inline-only mode, Space ends the shortcode even when suggestions resume (#16).
+            if (!isInlineEmojiQueryStart(codePoint) && codePoint != '-' && !(codePoint == ' ' && settings.mSuggestEmojis)
                     && type != Character.NON_SPACING_MARK && type != Character.COMBINING_SPACING_MARK) {
                 return null;
             }

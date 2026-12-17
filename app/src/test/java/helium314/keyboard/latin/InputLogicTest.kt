@@ -1194,6 +1194,21 @@ class InputLogicTest {
         assertEquals("red heart", InputLogic.getInlineEmojiSearchString(":red heart"))
     }
 
+    @Test fun spaceEndsInlineOnlyEmojiSearchEvenWhenResumingSuggestions() {
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_INLINE_EMOJI_SEARCH, true)
+            putBoolean(Settings.PREF_SUGGEST_EMOJIS, false)
+        }
+        assertEquals("fr", InputLogic.getInlineEmojiSearchString(":fr"))
+        for (text in listOf(":fr ", ":fr asd", ":fr asd asd asd", "Hi :fr  ", ":fr\t", ":fr\n")) {
+            assertEquals(null, InputLogic.getInlineEmojiSearchString(text), text)
+        }
+        assertEquals("red_heart", InputLogic.getInlineEmojiSearchString(":fr asd :red_heart"))
+        assertEquals("+1", InputLogic.getInlineEmojiSearchString("ok :+1"))
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SUGGEST_EMOJIS, true) }
+        assertEquals("red heart", InputLogic.getInlineEmojiSearchString(":red heart"))
+    }
+
     @Test fun moveCursorHorizontally() {
         chainInput("hello")
         assertEquals(5, cursor)

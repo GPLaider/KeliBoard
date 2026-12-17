@@ -631,6 +631,29 @@ public final class ImeRegressionTest {
         }
     }
 
+    // KeliBoard #16. A colon in prose must not keep later words in emoji-only mode.
+    @Test public void spaceEndsInlineOnlyEmojiSearch() throws Exception {
+        assertTrue(dictionaryFixture("seed-emoji-dict").getBoolean("valid"));
+        try {
+            scenario("inline-emoji-only");
+            key(keyboardString("spoken_description_to_symbol")).click();
+            tapCode(':');
+            key(keyboardString("spoken_description_to_alpha")).click();
+            key("f").click();
+            key("r").click();
+            text(":fr");
+            assertTrue("Expected an active inline query", dictionaryFixture("keyboard-shift-state").getBoolean("inlineEmojiSearch"));
+            tapCode(' ');
+            assertFalse("Space must end inline-only search", dictionaryFixture("keyboard-shift-state").getBoolean("inlineEmojiSearch"));
+            for (char c : "asd asd asd".toCharArray()) tapCode(c);
+            text(":fr asd asd asd");
+            assertFalse("Later words must stay in normal typing mode", dictionaryFixture("keyboard-shift-state").getBoolean("inlineEmojiSearch"));
+            evidence("inline-emoji-space");
+        } finally {
+            dictionaryFixture("cleanup");
+        }
+    }
+
     @Test public void inlineEmojiSearchIgnoresSmileysButOpensForKeywords() throws Exception {
         assertTrue(dictionaryFixture("seed-emoji-dict").getBoolean("valid"));
         try {
@@ -647,6 +670,11 @@ public final class ImeRegressionTest {
             key(keyboardString("spoken_description_to_alpha")).click();
             key("h").click();
             assertTrue(dictionaryFixture("keyboard-shift-state").getBoolean("inlineEmojiSearch"));
+            tapCode(' ');
+            key("a").click();
+            text(":) :h a");
+            assertTrue("Normal emoji suggestions allow multiword queries",
+                    dictionaryFixture("keyboard-shift-state").getBoolean("inlineEmojiSearch"));
             evidence("63-inline-emoji-keyword");
         } finally {
             dictionaryFixture("cleanup");

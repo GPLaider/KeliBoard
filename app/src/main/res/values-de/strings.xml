@@ -431,7 +431,7 @@
     <string name="about_wiki_link_description">Das Wiki kann von jedem GitHub-Nutzer verbessert werden!</string>
     <string name="about_wiki_link">Zum Wiki gehen</string>
     <string name="inline_emoji_search">Inline-Emoji-Suche</string>
-    <string name="inline_emoji_search_summary">Emojis werden nur vorgeschlagen, wenn ein Wort direkt auf einen Doppelpunkt folgt</string>
+    <string name="inline_emoji_search_summary">Ein Doppelpunkt vor einem Wort startet die Emoji-Suche. Sind Emoji-Vorschläge deaktiviert, beendet die Leertaste die Suche.</string>
     <string name="emoji_dictionary_required">Ein Emoji-Wörterbuch wird für diese Funktion benötigt. Wörterbücher im .dict-Format können %s heruntergeladen werden.</string>
     <string name="save_subtype_per_app">Sprache pro App merken</string>
     <string name="layout_emoji_bottom_row_with_action" tools:keep="@string/layout_emoji_bottom_row_with_action">Untere Emoji-Zeile mit Aktionstaste</string>

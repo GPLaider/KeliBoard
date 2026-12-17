@@ -46,7 +46,7 @@ class RegressionSetupActivity : Activity() {
             "option-scaled", "option-toolbar-padding", "option-symbols", "option-tab", "option-repeat", "appearance-split",
             "appearance-default", "appearance-horizontal", "appearance-vertical", "appearance-top", "appearance-bottom", "appearance-corner-outline", "clipboard-clear",
             "long-shortcuts", "toolbar-actions", "clipboard-list", "clipboard-grid", "longpress-options", "enter-clipboard-default",
-            "waves-autocorrect", "waves-panels", "waves-inline-emoji", "waves-nav-tint", "waves-nav-untinted",
+            "waves-autocorrect", "waves-panels", "waves-inline-emoji", "inline-emoji-only", "waves-nav-tint", "waves-nav-untinted",
             "p1-typing-and-strip", "p1-final-wave", "p2-usability-wave" ->
                 SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
             "azerbaijani" -> SettingsSubtype(Locale.forLanguageTag("az-AZ"), "")
@@ -173,6 +173,7 @@ class RegressionSetupActivity : Activity() {
             remove(Settings.PREF_AUTO_CORRECT_CONFIDENCE)
             remove(Settings.PREF_SHOW_NUMBER_ROW)
             remove(Settings.PREF_INLINE_EMOJI_SEARCH)
+            remove(Settings.PREF_SUGGEST_EMOJIS)
             remove(Settings.PREF_VARIABLE_TOOLBAR_DIRECTION)
             remove(Settings.PREF_NAVBAR_COLOR)
             remove(Settings.PREF_KEY_CORNER_RADIUS)
@@ -205,6 +206,10 @@ class RegressionSetupActivity : Activity() {
                     putString(Settings.PREF_TOOLBAR_KEYS, "CLIPBOARD:true")
                 }
                 "waves-inline-emoji" -> putBoolean(Settings.PREF_INLINE_EMOJI_SEARCH, true)
+                "inline-emoji-only" -> {
+                    putBoolean(Settings.PREF_INLINE_EMOJI_SEARCH, true)
+                    putBoolean(Settings.PREF_SUGGEST_EMOJIS, false)
+                }
                 "waves-rtl-toolbar" -> {
                     putBoolean(Settings.PREF_VARIABLE_TOOLBAR_DIRECTION, true)
                     putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name)

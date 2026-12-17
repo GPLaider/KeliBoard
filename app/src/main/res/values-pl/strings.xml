@@ -444,7 +444,7 @@
     <string name="subtype_mhr">Mari (wschodni)</string>
     <string name="subtype_khipro_bn">%s (Khipro)</string>
     <string name="inline_emoji_search">Wbudowane wyszukiwanie emotikonów</string>
-    <string name="inline_emoji_search_summary">Sugeruj emotikony tylko wtedy, gdy przed słowem znajduje się dwukropek</string>
+    <string name="inline_emoji_search_summary">Wpisz dwukropek przed słowem, aby wyszukać emoji. Gdy podpowiedzi emoji są wyłączone, spacja kończy wyszukiwanie.</string>
     <string name="emoji_dictionary_required">Do działania tej funkcji potrzebny jest słownik emotikonów. Słowniki w formacie .dict można pobrać %s.</string>
     <string name="number_row_in_symbols">Pokaż rząd numeryczny w widoku symboli</string>
     <string name="custom_emoji_font">Dodaj niestandardową czcionkę emotikonów z pliku</string>

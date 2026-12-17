@@ -259,7 +259,7 @@
     <string name="hint_source">힌트 출처 선택</string>
     <string name="icon_style">아이콘 모양</string>
     <string name="inline_emoji_search">인라인 이모지 검색</string>
-    <string name="inline_emoji_search_summary">콜론 뒤에 단어를 입력하면 이모지만 추천</string>
+    <string name="inline_emoji_search_summary">단어 앞에 콜론을 입력하면 이모지를 검색합니다. 이모지 추천이 꺼져 있으면 스페이스바를 누를 때 검색이 끝납니다.</string>
     <string name="internal_dictionary_summary">내장 기본 사전</string>
     <string name="key_code">키 코드</string>
     <string name="landscape">가로 모드</string>
