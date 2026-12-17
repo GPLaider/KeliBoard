@@ -178,6 +178,7 @@ class RegressionSetupActivity : Activity() {
             remove(Settings.PREF_NAVBAR_COLOR)
             remove(Settings.PREF_KEY_CORNER_RADIUS)
             remove(Settings.PREF_CUSTOM_ICON_NAMES)
+            remove(Settings.PREF_ACCENT_SHIFTED_ICON)
             remove(Settings.PREF_THEME_STYLE)
             remove(Settings.PREF_ICON_STYLE)
             if (preferences.getString(Settings.PREF_THEME_COLORS, null) in listOf("waves-nav", KeyboardTheme.THEME_DARKER))
@@ -188,10 +189,7 @@ class RegressionSetupActivity : Activity() {
                     putBoolean(Settings.PREF_THEME_DAY_NIGHT, false)
                     putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_DARKER)
                     putInt(Settings.PREF_KEY_CORNER_RADIUS, 8)
-                    putString(
-                        Settings.PREF_CUSTOM_ICON_NAMES,
-                        """{"shift_key":"sym_keyboard_shift_outline","shift_key_shifted":"sym_keyboard_shifted_outline","shift_key_locked":"sym_keyboard_shift_lock_outline"}"""
-                    )
+                    putBoolean(Settings.PREF_ACCENT_SHIFTED_ICON, true)
                     KeyboardIconsSet.needsReload = true
                 }
                 "waves-autocorrect" -> {

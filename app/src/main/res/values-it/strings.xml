@@ -363,6 +363,7 @@
     <string name="customize_toolbar_key_codes">Personalizza i codici dei tasti della barra degli strumenti</string>
     <string name="key_code">Codice tasto</string>
     <string name="long_press_code">Codice pressione lunga</string>
+    <string name="accent_shifted_icon">Icona shift con accento</string>
     <string name="customize_icons">Personalizza icone</string>
     <string name="label_shift_key" tools:keep="@string/label_shift_key">Maiuscolo</string>
     <string name="label_shift_key_shifted" tools:keep="@string/label_shift_key_shifted">Maiuscolo (attivo)</string>

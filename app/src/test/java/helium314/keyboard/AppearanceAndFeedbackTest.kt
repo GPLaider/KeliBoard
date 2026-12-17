@@ -19,6 +19,7 @@ import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.MainKeyboardView
@@ -329,41 +330,65 @@ class AppearanceAndFeedbackTest {
         }
     }
 
-    @Test fun outlinedShiftIconsAreOptInInIconCustomizerAndLoadCorrectly() {
-        val icons = KeyboardIconsSet.instance
-        try {
-            prefs.edit()
-                .putString(Settings.PREF_ICON_STYLE, KeyboardTheme.STYLE_MATERIAL)
-                .remove(Settings.PREF_CUSTOM_ICON_NAMES)
-                .commit()
-            KeyboardIconsSet.needsReload = true
-            icons.loadIcons(ime)
+    @Test fun accentedShiftUsesThemeColorUnlessTheUserOverridesIt() {
+        val custom = "test_shift"
+        prefs.edit().putBoolean(Settings.PREF_THEME_DAY_NIGHT, false).commit()
+        for (theme in listOf(KeyboardTheme.THEME_DARKER, KeyboardTheme.THEME_LIGHT, KeyboardTheme.THEME_DYNAMIC, custom)) {
+            prefs.edit().putString(Settings.PREF_THEME_COLORS, theme).remove(Settings.PREF_ACCENT_SHIFTED_ICON).commit()
+            val normal = KeyboardTheme.getColorsForCurrentTheme(ime)
+            assertEquals(normal.get(ColorType.KEY_ICON), normal.get(ColorType.SHIFT_KEY_ICON), theme)
+            prefs.edit().putBoolean(Settings.PREF_ACCENT_SHIFTED_ICON, true).commit()
+            val accented = KeyboardTheme.getColorsForCurrentTheme(ime)
+            val accent = if (theme == KeyboardTheme.THEME_DYNAMIC) ColorType.GESTURE_TRAIL else ColorType.ACTION_KEY_BACKGROUND
+            assertEquals(accented.get(accent), accented.get(ColorType.SHIFT_KEY_ICON), theme)
+            assertEquals(normal.get(ColorType.KEY_ICON), accented.get(ColorType.KEY_ICON), theme)
+        }
+        KeyboardTheme.writeUserMoreColors(prefs, custom, 2)
+        val all = KeyboardTheme.getColorsForCurrentTheme(ime)
+        assertEquals(all.get(ColorType.ACTION_KEY_BACKGROUND), all.get(ColorType.SHIFT_KEY_ICON))
+        prefs.edit().putString(Settings.PREF_USER_ALL_COLORS_PREFIX + custom, "SHIFT_KEY_ICON,${Color.MAGENTA}").commit()
+        for (enabled in listOf(true, false)) {
+            prefs.edit().putBoolean(Settings.PREF_ACCENT_SHIFTED_ICON, enabled).commit()
+            assertEquals(Color.MAGENTA, KeyboardTheme.getColorsForCurrentTheme(ime).get(ColorType.SHIFT_KEY_ICON))
+        }
+    }
 
-            // Default Material Shift icons remain untouched.
+    @Test fun materialShiftArrowsAreDefaultsAndExistingIconChoicesSurvive() {
+        val icons = KeyboardIconsSet.instance
+        val defaults = mapOf(
+            KeyboardIconsSet.NAME_SHIFT_KEY to R.drawable.sym_keyboard_shift_outline,
+            KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED to R.drawable.sym_keyboard_shifted_outline,
+            KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED to R.drawable.sym_keyboard_shift_lock_outline,
+        )
+        try {
+            prefs.edit().remove(Settings.PREF_ICON_STYLE).remove(Settings.PREF_THEME_STYLE)
+                .remove(Settings.PREF_CUSTOM_ICON_NAMES).commit()
+            icons.loadIcons(ime)
+            val choices = KeyboardIconsSet.getAllIcons(ime)
+            defaults.forEach { (name, icon) ->
+                assertEquals(icon, icons.iconIds[name])
+                assertEquals(icon, choices.getValue(name).first())
+                assertTrue(icons.getIconDrawable(name) != null)
+            }
+            assertTrue(R.drawable.sym_keyboard_shift_lxx in choices.getValue(KeyboardIconsSet.NAME_SHIFT_KEY))
+            assertTrue(R.drawable.sym_keyboard_shift_lxx in choices.getValue(KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED))
+            assertTrue(R.drawable.sym_keyboard_shift_lock_lxx in choices.getValue(KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED))
+
+            prefs.edit().putString(Settings.PREF_CUSTOM_ICON_NAMES,
+                """{"shift_key":"sym_keyboard_shift_lxx","shift_key_locked":"sym_keyboard_shift_lock_lxx"}"""
+            ).commit()
+            icons.loadIcons(ime)
             assertEquals(R.drawable.sym_keyboard_shift_lxx, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY])
-            assertEquals(R.drawable.sym_keyboard_shift_lxx, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED])
+            assertEquals(R.drawable.sym_keyboard_shifted_outline, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED])
             assertEquals(R.drawable.sym_keyboard_shift_lock_lxx, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED])
 
-            // All 3 outlined Material Shift icons are offered in CustomizeIconsDialog options.
-            val allIcons = KeyboardIconsSet.getAllIcons(ime)
-            assertTrue(allIcons[KeyboardIconsSet.NAME_SHIFT_KEY]!!.contains(R.drawable.sym_keyboard_shift_outline))
-            assertTrue(allIcons[KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED]!!.contains(R.drawable.sym_keyboard_shifted_outline))
-            assertTrue(allIcons[KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED]!!.contains(R.drawable.sym_keyboard_shift_lock_outline))
-
-            // Opting in via PREF_CUSTOM_ICON_NAMES loads all 3 outlined Shift drawables cleanly.
-            prefs.edit().putString(
-                Settings.PREF_CUSTOM_ICON_NAMES,
-                """{"shift_key":"sym_keyboard_shift_outline","shift_key_shifted":"sym_keyboard_shifted_outline","shift_key_locked":"sym_keyboard_shift_lock_outline"}"""
-            ).commit()
-            KeyboardIconsSet.needsReload = true
-            icons.loadIcons(ime)
-
-            assertEquals(R.drawable.sym_keyboard_shift_outline, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY])
-            assertEquals(R.drawable.sym_keyboard_shifted_outline, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED])
-            assertEquals(R.drawable.sym_keyboard_shift_lock_outline, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED])
-            assertTrue(icons.getIconDrawable(KeyboardIconsSet.NAME_SHIFT_KEY) != null)
-            assertTrue(icons.getIconDrawable(KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED) != null)
-            assertTrue(icons.getIconDrawable(KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED) != null)
+            for ((style, expected) in listOf(KeyboardTheme.STYLE_HOLO to R.drawable.sym_keyboard_shift_holo,
+                    KeyboardTheme.STYLE_ROUNDED to R.drawable.sym_keyboard_shift_rounded)) {
+                prefs.edit().remove(Settings.PREF_CUSTOM_ICON_NAMES).putString(Settings.PREF_ICON_STYLE, style).commit()
+                icons.loadIcons(ime)
+                assertEquals(expected, icons.iconIds[KeyboardIconsSet.NAME_SHIFT_KEY])
+                assertTrue(R.drawable.sym_keyboard_shift_outline in KeyboardIconsSet.getAllIcons(ime).getValue(KeyboardIconsSet.NAME_SHIFT_KEY))
+            }
         } finally {
             prefs.edit().remove(Settings.PREF_CUSTOM_ICON_NAMES).remove(Settings.PREF_ICON_STYLE).commit()
             KeyboardIconsSet.needsReload = true

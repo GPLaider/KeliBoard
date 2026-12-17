@@ -86,7 +86,13 @@ interface Colors {
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
-class DynamicColors(context: Context, override val themeStyle: String, override val hasKeyBorders: Boolean, private var keyboardBackground: Drawable? = null) : Colors {
+class DynamicColors(
+    context: Context,
+    override val themeStyle: String,
+    override val hasKeyBorders: Boolean,
+    private var keyboardBackground: Drawable? = null,
+    accentShiftedIcon: Boolean = false,
+) : Colors {
 
     private val isNight = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
@@ -97,6 +103,9 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
     private val functionalKey = getFunctionalKey(context)
     private val spaceBar = getKeyBackground(context)
     private val keyText = getKeyText(context)
+    // Use the darker system accent in day mode so Shift stands out on light keys.
+    private val shiftIcon = if (accentShiftedIcon) gesture else keyText
+    private val shiftIconFilter = colorFilter(shiftIcon)
     private val keyHintText = getKeyHintText(context)
     private val spaceBarText = getSpaceBarText(context)
 
@@ -280,8 +289,9 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
         TOOL_BAR_EXPAND_KEY_BACKGROUND -> if (!isNight) accent else doubleAdjustedBackground
         GESTURE_TRAIL -> gesture
         KEY_TEXT, SUGGESTION_AUTO_CORRECT, REMOVE_SUGGESTION_ICON, EMOJI_KEY_TEXT, KEY_PREVIEW_TEXT, POPUP_KEY_TEXT,
-            KEY_ICON, POPUP_KEY_ICON, SHIFT_KEY_ICON, ONE_HANDED_MODE_BUTTON, EMOJI_CATEGORY, TOOL_BAR_KEY, FUNCTIONAL_KEY_TEXT,
+            KEY_ICON, POPUP_KEY_ICON, ONE_HANDED_MODE_BUTTON, EMOJI_CATEGORY, TOOL_BAR_KEY, FUNCTIONAL_KEY_TEXT,
             EMOJI_SEARCH_TEXT, CLIPBOARD_SUGGESTION_ICON -> keyText
+        SHIFT_KEY_ICON -> shiftIcon
         KEY_HINT_TEXT -> keyHintText
         SPACE_BAR_TEXT -> spaceBarText
         FUNCTIONAL_KEY_BACKGROUND, EMOJI_SEARCH_BACKGROUND -> if (!isNight) functionalKey else doubleAdjustedKeyBackground
@@ -333,8 +343,9 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
 
     private fun getColorFilter(color: ColorType): ColorFilter? = when (color) {
         EMOJI_CATEGORY_SELECTED, CLIPBOARD_PIN -> accentColorFilter
+        SHIFT_KEY_ICON -> shiftIconFilter
         REMOVE_SUGGESTION_ICON, EMOJI_CATEGORY, KEY_TEXT,
-            KEY_ICON, SHIFT_KEY_ICON, ONE_HANDED_MODE_BUTTON, TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY -> keyTextFilter
+            KEY_ICON, ONE_HANDED_MODE_BUTTON, TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY -> keyTextFilter
         KEY_PREVIEW_BACKGROUND -> adjustedBackgroundFilter
         ACTION_KEY_ICON -> actionKeyIconColorFilter
         else -> colorFilter(get(color))
@@ -383,6 +394,7 @@ class DefaultColors (
     private val gesture: Int = accent,
     private var keyboardBackground: Drawable? = null,
     private val dynamicColorsChanged: ((Context) -> Boolean)? = null,
+    private val accentShiftedIcon: Boolean = false,
 ) : Colors {
     override fun haveColorsChanged(context: Context): Boolean = dynamicColorsChanged?.invoke(context) == true
     private val navBar: Int
@@ -487,7 +499,8 @@ class DefaultColors (
         TOOL_BAR_EXPAND_KEY_BACKGROUND, CLIPBOARD_SUGGESTION_BACKGROUND -> doubleAdjustedBackground
         GESTURE_TRAIL -> gesture
         KEY_TEXT, REMOVE_SUGGESTION_ICON, FUNCTIONAL_KEY_TEXT, KEY_ICON, EMOJI_KEY_TEXT,
-            POPUP_KEY_TEXT, POPUP_KEY_ICON, SHIFT_KEY_ICON, KEY_PREVIEW_TEXT, EMOJI_SEARCH_TEXT, CLIPBOARD_SUGGESTION_ICON -> keyText
+            POPUP_KEY_TEXT, POPUP_KEY_ICON, KEY_PREVIEW_TEXT, EMOJI_SEARCH_TEXT, CLIPBOARD_SUGGESTION_ICON -> keyText
+        SHIFT_KEY_ICON -> if (accentShiftedIcon) accent else keyText
         KEY_HINT_TEXT -> keyHintText
         SPACE_BAR_TEXT -> spaceBarText
         FUNCTIONAL_KEY_BACKGROUND, EMOJI_SEARCH_BACKGROUND -> functionalKey
@@ -557,7 +570,8 @@ class DefaultColors (
 
     private fun getColorFilter(color: ColorType): ColorFilter? = when (color) {
         EMOJI_CATEGORY_SELECTED, CLIPBOARD_PIN -> accentColorFilter
-        KEY_TEXT, KEY_ICON, SHIFT_KEY_ICON -> keyTextFilter
+        KEY_TEXT, KEY_ICON -> keyTextFilter
+        SHIFT_KEY_ICON -> if (accentShiftedIcon) accentColorFilter else keyTextFilter
         REMOVE_SUGGESTION_ICON, EMOJI_CATEGORY, ONE_HANDED_MODE_BUTTON, TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY -> suggestionTextFilter
         KEY_PREVIEW_BACKGROUND -> adjustedBackgroundFilter
         ACTION_KEY_ICON -> actionKeyIconColorFilter

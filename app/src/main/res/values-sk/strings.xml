@@ -460,6 +460,7 @@
     <string name="auto_hide_toolbar">Automatické skrytie panela nástrojov</string>
     <string name="auto_hide_toolbar_summary">Skryť panel nástrojov, keď sa zobrazia návrhy</string>
     <string name="toast_msg_clipboard_copy">Obsah bol skopírovaný</string>
+    <string name="accent_shifted_icon">Ikona klávesy Shift s zvýraznením</string>
     <string name="customize_icons">Prispôsobenie ikon</string>
     <string name="customize_icons_reset_message">Naozaj chcete obnoviť všetky prispôsobené ikony?</string>
     <string name="delete_confirmation">Naozaj chcete odstrániť %s?</string>

@@ -555,4 +555,5 @@
     <string name="subtype_tok">Toki Pona</string>
     <string name="layout_dpad" tools:keep="@string/layout_dpad">D-pad</string>
     <string name="space_swipe_toggle_dpad_entry">Przełącz na D-pad</string>
+    <string name="accent_shifted_icon">Wyróżnij aktywny klawisz Shift</string>
 </resources>

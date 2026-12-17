@@ -1244,6 +1244,23 @@ public final class ImeRegressionTest {
         step("PASS #2277/#2497/#1415/#2296: Expandable incognito indicator, finalized Search action, and multiline paste all work");
     }
 
+    private void assertDarkerShiftAccent(Rect key, boolean active) {
+        // The Darker preset has a blue accent and an otherwise neutral Shift key.
+        Bitmap shot = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+        try {
+            int bluePixels = 0;
+            for (int y = key.top; y < key.bottom; y++) {
+                for (int x = key.left; x < key.right; x++) {
+                    int pixel = shot.getPixel(x, y);
+                    if (Color.blue(pixel) - Color.red(pixel) > 80) bluePixels++;
+                }
+            }
+            assertEquals("Unexpected Shift tint (" + bluePixels + " accent pixels)", active, bluePixels > 10);
+        } finally {
+            shot.recycle();
+        }
+    }
+
     @Test public void keyCornerRadiusAndOutlinedShiftIconsRenderCleanly() throws Exception {
         scenario("appearance-corner-outline");
         key("a").click();
@@ -1252,9 +1269,11 @@ public final class ImeRegressionTest {
 
         // Single Shift tap switches to filled Shift arrow and types uppercase.
         Rect shiftBounds = shiftKey().getVisibleBounds();
+        assertDarkerShiftAccent(shiftBounds, false);
         device.click(shiftBounds.centerX(), shiftBounds.centerY());
         SystemClock.sleep(200);
         evidence("43-corner-8dp-shift-filled");
+        assertDarkerShiftAccent(shiftBounds, true);
         key("B").click();
         text("aB");
 
@@ -1264,10 +1283,11 @@ public final class ImeRegressionTest {
         device.click(shiftBounds.centerX(), shiftBounds.centerY());
         SystemClock.sleep(200);
         evidence("44-corner-8dp-shift-locked");
+        assertDarkerShiftAccent(shiftBounds, true);
         key("C").click();
         key("D").click();
         text("aBCD");
-        step("PASS KeliBoard #16: Custom 8dp key corner radius and opt-in outlined/filled/locked Shift icons render and type cleanly");
+        step("PASS KeliBoard #16: Custom 8dp key corner radius and default Shift arrows with active accent render and type cleanly");
     }
 
     @Test public void sensitiveClipboardExcludedFromHistoryOnDevice() throws Exception {

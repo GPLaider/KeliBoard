@@ -360,6 +360,7 @@
     <string name="label_zwnj_key" tools:keep="@string/label_zwnj_key">Bindehemmer</string>
     <string name="key_code">Tastencode</string>
     <string name="long_press_code">Langes-Drücken-Code</string>
+    <string name="accent_shifted_icon">Akzentfarbe für das Umschaltsymbol</string>
     <string name="customize_icons">Symbole anpassen</string>
     <string name="label_delete_key" tools:keep="@string/label_delete_key">Entfernen</string>
     <string name="label_bin" tools:keep="@string/label_bin">Papierkorb</string>

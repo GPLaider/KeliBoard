@@ -350,6 +350,7 @@
     <string name="customize_toolbar_key_codes">Kohanda tööriistariba klahvide koode</string>
     <string name="key_code">Klahvi kood</string>
     <string name="long_press_code">Pika vajutuse kood</string>
+    <string name="accent_shifted_icon">Rõhutatud Shift-ikoon</string>
     <string name="customize_icons">Kohanada ikoone</string>
     <string name="select_color_key">Klahvi tekst</string>
     <string name="select_color_key_hint">Klahvi vihje tekst</string>

@@ -223,6 +223,7 @@
     <string name="customize_background_image_landscape">가로 모드 배경 이미지 설정</string>
     <string name="customize_currencies">통화 기호 맞춤 설정</string>
     <string name="customize_currencies_detail">기본 통화 기호와 보조 통화 기호 최대 6개를 공백으로 구분해 입력</string>
+    <string name="accent_shifted_icon">Shift 아이콘 강조</string>
     <string name="customize_icons">아이콘 맞춤 설정</string>
     <string name="customize_icons_reset_message">맞춤 설정한 모든 아이콘을 초기화할까요?</string>
     <string name="customize_toolbar_key_code_reset_message">맞춤 설정한 키 코드를 모두 지울까요?</string>

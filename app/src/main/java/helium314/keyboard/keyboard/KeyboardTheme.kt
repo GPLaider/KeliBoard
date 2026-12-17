@@ -147,14 +147,22 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         private fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {
             val hasBorders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
             val backgroundImage = Settings.readUserBackgroundImage(context, isNight)
+            val accentShiftedIcon = prefs.getBoolean(Settings.PREF_ACCENT_SHIFTED_ICON, Defaults.PREF_ACCENT_SHIFTED_ICON)
+            fun preset(
+                accent: Int, background: Int, keys: Int, functionalKeys: Int, spaceBar: Int,
+                text: Int, hints: Int, suggestions: Int = text, spaceBarText: Int = hints,
+            ) = DefaultColors(
+                themeStyle, hasBorders, accent, background, keys, functionalKeys, spaceBar,
+                text, hints, suggestions, spaceBarText,
+                keyboardBackground = backgroundImage, accentShiftedIcon = accentShiftedIcon,
+            )
+
             return when (themeName) {
                 THEME_DYNAMIC -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicColors(context, themeStyle, hasBorders, backgroundImage)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicColors(context, themeStyle, hasBorders, backgroundImage, accentShiftedIcon)
                     else getThemeColors(THEME_LIGHT, themeStyle, context, prefs, isNight)
                 }
-                THEME_LIGHT -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_LIGHT -> preset(
                     ContextCompat.getColor(context, R.color.gesture_trail_color_lxx_light),
                     ContextCompat.getColor(context, R.color.keyboard_background_lxx_light_border),
                     ContextCompat.getColor(context, R.color.key_background_normal_lxx_light_border),
@@ -162,11 +170,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     ContextCompat.getColor(context, R.color.key_background_normal_lxx_light_border),
                     ContextCompat.getColor(context, R.color.key_text_color_lxx_light),
                     ContextCompat.getColor(context, R.color.key_hint_letter_color_lxx_light),
-                    keyboardBackground = backgroundImage
                 )
-                THEME_DARK -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_DARK -> preset(
                     ContextCompat.getColor(context, R.color.gesture_trail_color_lxx_dark),
                     "#263238".toColorInt(),
                     "#364248".toColorInt(),
@@ -174,11 +179,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     "#364248".toColorInt(),
                     ContextCompat.getColor(context, R.color.key_text_color_lxx_dark),
                     ContextCompat.getColor(context, R.color.key_hint_letter_color_lxx_dark),
-                    keyboardBackground = backgroundImage
                 )
-                THEME_HOLO_WHITE -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_HOLO_WHITE -> preset(
                     Color.WHITE,
                     "#282828".toColorInt(),
                     Color.WHITE, // drawable is transparent
@@ -188,11 +190,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     "#282828".toColorInt(),
                     Color.WHITE,
                     "#80FFFFFF".toColorInt(),
-                    keyboardBackground = backgroundImage
                 )
-                THEME_DARKER -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_DARKER -> preset(
                     ContextCompat.getColor(context, R.color.gesture_trail_color_lxx_dark),
                     ContextCompat.getColor(context, R.color.keyboard_background_lxx_dark_border),
                     ContextCompat.getColor(context, R.color.key_background_normal_lxx_dark_border),
@@ -200,11 +199,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     ContextCompat.getColor(context, R.color.key_background_normal_lxx_dark_border),
                     ContextCompat.getColor(context, R.color.key_text_color_lxx_dark),
                     ContextCompat.getColor(context, R.color.key_hint_letter_color_lxx_dark),
-                    keyboardBackground = backgroundImage
                 )
-                THEME_BLACK -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_BLACK -> preset(
                     ContextCompat.getColor(context, R.color.gesture_trail_color_lxx_dark),
                     ContextCompat.getColor(context, R.color.background_amoled_black),
                     ContextCompat.getColor(context, R.color.background_amoled_dark),
@@ -212,11 +208,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     ContextCompat.getColor(context, R.color.background_amoled_dark),
                     ContextCompat.getColor(context, R.color.key_text_color_lxx_dark),
                     ContextCompat.getColor(context, R.color.key_hint_letter_color_lxx_dark),
-                    keyboardBackground = backgroundImage
                 )
-                THEME_BLUE_GRAY -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_BLUE_GRAY -> preset(
                     Color.rgb(120, 144, 156),
                     Color.rgb(236, 239, 241),
                     Color.WHITE,
@@ -224,11 +217,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.WHITE,
                     Color.BLACK,
                     Color.BLACK,
-                    keyboardBackground = backgroundImage
                 )
-                THEME_BROWN -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_BROWN -> preset(
                     Color.rgb(141, 110, 99),
                     Color.rgb(239, 235, 233),
                     Color.WHITE,
@@ -236,11 +226,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.WHITE,
                     Color.BLACK,
                     Color.BLACK,
-                    keyboardBackground = backgroundImage
                 )
-                THEME_CHOCOLATE -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_CHOCOLATE -> preset(
                     Color.rgb(80, 128, 255),
                     Color.rgb(140, 112, 94),
                     Color.rgb(193, 163, 146),
@@ -248,11 +235,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.rgb(193, 163, 146),
                     Color.WHITE,
                     Color.WHITE,
-                    keyboardBackground = backgroundImage
                 )
-                THEME_CLOUDY -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_CLOUDY -> preset(
                     Color.rgb(255, 113, 129),
                     Color.rgb(81, 97, 113),
                     Color.rgb(117, 128, 142),
@@ -260,11 +244,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.rgb(117, 128, 142),
                     Color.WHITE,
                     Color.WHITE,
-                    keyboardBackground = backgroundImage
                 )
-                THEME_FOREST -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_FOREST -> preset(
                     Color.rgb(75, 110, 75),
                     Color.rgb(181, 125, 88),
                     Color.rgb(228, 212, 191),
@@ -274,11 +255,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.rgb(0, 50, 0),
                     Color.rgb(0, 50, 0),
                     Color.rgb(0, 80, 0),
-                    keyboardBackground = backgroundImage
                 )
-                THEME_INDIGO -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_INDIGO -> preset(
                     Color.rgb(92, 107, 192),
                     Color.rgb(232, 234, 246),
                     Color.WHITE,
@@ -286,11 +264,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.WHITE,
                     Color.BLACK,
                     Color.BLACK,
-                    keyboardBackground = backgroundImage
                 )
-                THEME_OCEAN -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_OCEAN -> preset(
                     Color.rgb(255, 124, 0),
                     Color.rgb(89, 109, 155),
                     Color.rgb(132, 157, 212),
@@ -298,11 +273,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.rgb(132, 157, 212),
                     Color.WHITE,
                     Color.WHITE,
-                    keyboardBackground = backgroundImage
                 )
-                THEME_PINK -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_PINK -> preset(
                     Color.rgb(236, 64, 122),
                     Color.rgb(252, 228, 236),
                     Color.WHITE,
@@ -310,11 +282,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.WHITE,
                     Color.BLACK,
                     Color.BLACK,
-                    keyboardBackground = backgroundImage
                 )
-                THEME_SAND -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_SAND -> preset(
                     Color.rgb(110, 155, 255),
                     Color.rgb(242, 232, 218),
                     Color.WHITE,
@@ -322,11 +291,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.WHITE,
                     Color.BLACK,
                     Color.BLACK,
-                    keyboardBackground = backgroundImage
                 )
-                THEME_VIOLETTE -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
+                THEME_VIOLETTE -> preset(
                     Color.rgb(255, 96, 255),
                     Color.rgb(112, 112, 174),
                     Color.rgb(150, 150, 216),
@@ -334,7 +300,6 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     Color.rgb(150, 150, 216),
                     Color.WHITE,
                     Color.WHITE,
-                    keyboardBackground = backgroundImage
                 )
                 else -> { // user-defined theme
                     val colorSettings = readUserColors(prefs, themeName)
@@ -390,6 +355,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 determineUserColor(colorSettings, context, COLOR_GESTURE, isNight),
                 backgroundImage,
                 dynamicColorsChanged,
+                accentShiftedIcon = context.prefs().getBoolean(Settings.PREF_ACCENT_SHIFTED_ICON, Defaults.PREF_ACCENT_SHIFTED_ICON),
             )
         }
 

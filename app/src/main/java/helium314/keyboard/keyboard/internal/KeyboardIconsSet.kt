@@ -165,9 +165,9 @@ class KeyboardIconsSet private constructor() {
         } }
 
         private val keyboardIconsMaterial by lazy { hashMapOf(
-            NAME_SHIFT_KEY to                   R.drawable.sym_keyboard_shift_lxx,
-            NAME_SHIFT_KEY_SHIFTED to           R.drawable.sym_keyboard_shift_lxx,
-            NAME_SHIFT_KEY_LOCKED to            R.drawable.sym_keyboard_shift_lock_lxx,
+            NAME_SHIFT_KEY to                   R.drawable.sym_keyboard_shift_outline,
+            NAME_SHIFT_KEY_SHIFTED to           R.drawable.sym_keyboard_shifted_outline,
+            NAME_SHIFT_KEY_LOCKED to            R.drawable.sym_keyboard_shift_lock_outline,
             NAME_DELETE_KEY to                  R.drawable.sym_keyboard_delete_lxx,
 //            NAME_SPACE_KEY to                   null,
             NAME_ENTER_KEY to                   R.drawable.sym_keyboard_return_lxx,
@@ -299,9 +299,9 @@ class KeyboardIconsSet private constructor() {
         } }
 
         private val extraIconsByName by lazy { mapOf(
-            NAME_SHIFT_KEY to listOf(R.drawable.sym_keyboard_shift_outline),
-            NAME_SHIFT_KEY_SHIFTED to listOf(R.drawable.sym_keyboard_shifted_outline),
-            NAME_SHIFT_KEY_LOCKED to listOf(R.drawable.sym_keyboard_shift_lock_outline),
+            NAME_SHIFT_KEY to listOf(R.drawable.sym_keyboard_shift_lxx),
+            NAME_SHIFT_KEY_SHIFTED to listOf(R.drawable.sym_keyboard_shift_lxx),
+            NAME_SHIFT_KEY_LOCKED to listOf(R.drawable.sym_keyboard_shift_lock_lxx),
         ) }
 
         fun getAllIcons(context: Context): Map<String, List<Int>> {

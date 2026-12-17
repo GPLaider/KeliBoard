@@ -359,6 +359,7 @@
     <string name="label_zwnj_key" tools:keep="@string/label_zwnj_key">শূন্য-প্রস্থের অ-সংযুক্তকারী</string>
     <string name="key_code">বোতামের কোড</string>
     <string name="long_press_code">দীর্ঘ চাপের কোড</string>
+    <string name="accent_shifted_icon">প্রধানীকৃত শিফট আইকন</string>
     <string name="customize_icons">আইকন নিজস্বীকরণ</string>
     <string name="label_enter_key" tools:keep="@string/label_enter_key">এন্টার</string>
     <string name="label_delete_key" tools:keep="@string/label_delete_key">বিলোপ</string>

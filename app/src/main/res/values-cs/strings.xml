@@ -366,6 +366,7 @@
     <string name="auto_show_toolbar_summary">Zobrazit panel nástrojů, když je spuštěn vstup nebo vybrán text</string>
     <string name="auto_hide_toolbar">Automaticky skrýt panel nástrojů</string>
     <string name="auto_hide_toolbar_summary">Skrýt panel nástrojů, když jsou dostupné návrhy</string>
+    <string name="accent_shifted_icon">Zvýrazněná ikona Shift</string>
     <string name="customize_icons">Přizpůsobit ikony</string>
     <string name="custom_subtype">Vlastní podtyp</string>
     <string name="layout_in_use">Varování: rozložení se aktuálně používá</string>

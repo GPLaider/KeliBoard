@@ -360,6 +360,7 @@
     <string name="customize_toolbar_key_codes">Настроить коды клавиш панели инструментов</string>
     <string name="key_code">Код клавиши</string>
     <string name="long_press_code">Код долгого нажатия</string>
+    <string name="accent_shifted_icon">Акцентный цвет значка Shift</string>
     <string name="customize_icons">Настроить значки</string>
     <string name="label_zwnj_key" tools:keep="@string/label_zwnj_key">Разъединитель нулевой ширины</string>
     <string name="label_stop_onehanded_mode_key" tools:keep="@string/label_stop_onehanded_mode_key">Выход из режима работы одной рукой</string>

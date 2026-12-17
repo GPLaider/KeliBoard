@@ -359,6 +359,7 @@
     <string name="customize_toolbar_key_codes">Personalizar las teclas de códigos de la barra de herramientas</string>
     <string name="key_code">Código clave</string>
     <string name="long_press_code">Código de presión prolongada</string>
+    <string name="accent_shifted_icon">Icono de mayúsculas resaltado</string>
     <string name="customize_icons">Personalizar iconos</string>
     <string name="show_popup_keys_main">Añadir variantes muy comunes (predeterminado)</string>
     <string name="label_bin" tools:keep="@string/label_bin">Papelera</string>

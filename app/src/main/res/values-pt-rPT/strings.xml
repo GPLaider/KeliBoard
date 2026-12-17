@@ -374,6 +374,7 @@
     <string name="action_none">Nenhuma</string>
     <string name="space_swipe_move_cursor_entry">Mover cursor</string>
     <string name="space_swipe_toggle_numpad_entry">Mudar para teclado numérico</string>
+    <string name="accent_shifted_icon">Ícone de Maiús destacado</string>
     <string name="customize_icons">Personalizar ícones</string>
     <string name="name_invalid">Nome inválido</string>
     <string name="more_colors">Mostrar mais cores</string>

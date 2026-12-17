@@ -367,6 +367,7 @@
     <string name="customize_toolbar_key_codes">تخصيص رموز مفاتيح شريط الأدوات</string>
     <string name="key_code">رمز المفتاح</string>
     <string name="long_press_code">رمز الضغطة المطولة</string>
+    <string name="accent_shifted_icon">رمز «shift» مع علامة التشديد</string>
     <string name="customize_icons">تخصيص الأيقونات</string>
     <string name="label_enter_key" tools:keep="@string/label_enter_key">إدخال</string>
     <string name="label_space_key_for_number_layout" tools:keep="@string/label_space_key_for_number_layout">مسافة (تخطيط الأرقام)</string>

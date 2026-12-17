@@ -355,6 +355,7 @@
     <string name="label_delete_key" tools:keep="@string/label_delete_key">מחיקה</string>
     <string name="label_shift_key" tools:keep="@string/label_shift_key">שיפט</string>
     <string name="label_shift_key_locked" tools:keep="@string/label_shift_key_locked">Caps lock (אותיות אנגליות גדולות)</string>
+    <string name="accent_shifted_icon">סמל shift מודגש</string>
     <string name="customize_icons">התאמת סמלים</string>
     <string name="label_zwj_key" tools:keep="@string/label_zwj_key">מחבר אורך-אפס</string>
     <string name="customize_toolbar_key_codes">התאמת קודי המקשים בסרגל הכלים</string>

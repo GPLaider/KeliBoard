@@ -368,6 +368,7 @@
     <string name="label_zwnj_key" tools:keep="@string/label_zwnj_key">Niet-verbindingsstuk met breedte nul</string>
     <string name="customize_toolbar_key_codes">Werkbalktoetscodes aanpassen</string>
     <string name="long_press_code">Code voor lang drukken</string>
+    <string name="accent_shifted_icon">Geaccentueerd Shift-pictogram</string>
     <string name="customize_icons">Pictogrammen aanpassen</string>
     <string name="label_shift_key_shifted" tools:keep="@string/label_shift_key_shifted">Shift (ingedrukt)</string>
     <string name="label_switch_onehanded_key" tools:keep="@string/label_switch_onehanded_key">Bediening met één hand wisselen</string>

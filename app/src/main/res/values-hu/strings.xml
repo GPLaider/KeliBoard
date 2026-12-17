@@ -415,6 +415,7 @@
     <string name="auto_hide_toolbar">Eszköztár automatikus elrejtése</string>
     <string name="auto_hide_toolbar_summary">Eszköztár elrejtése, amikor javaslatok állnak rendelkezésre</string>
     <string name="toast_msg_clipboard_copy">Tartalom másolva</string>
+    <string name="accent_shifted_icon">Kiemelt Shift billentyűikon</string>
     <string name="customize_icons">Ikonok testreszabása</string>
     <string name="customize_icons_reset_message">Biztosan visszaállít minden testre szabott ikont?</string>
     <string name="delete_confirmation">Biztosan törli a következőt: %s?</string>

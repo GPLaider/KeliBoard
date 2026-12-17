@@ -323,6 +323,7 @@
     <string name="key_code">Cod tastă</string>
     <string name="long_press_code">Cod apăsare lungă</string>
     <string name="toast_msg_clipboard_copy">Conținut copiat</string>
+    <string name="accent_shifted_icon">Accentuare tastă majuscule</string>
     <string name="customize_icons">Personalizează pictogramele</string>
     <string name="prefs_key_emoji_max_sdk">Suprascrie versiunea Emoji</string>
     <string name="gesture_floating_preview_static">Previzualizare plutitoare</string>

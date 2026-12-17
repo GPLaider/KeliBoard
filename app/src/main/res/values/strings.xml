@@ -1369,4 +1369,6 @@ New dictionary:
     <string name="clipboard_pinned">Pinned</string>
     <string name="clipboard_pin_item">Pin</string>
     <string name="clipboard_unpin_item">Unpin</string>
+    <!-- Use the accent color for active Shift and Caps Lock. -->
+    <string name="accent_shifted_icon">Accented Shift icon</string>
 </resources>

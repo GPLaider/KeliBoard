@@ -369,6 +369,7 @@
     <string name="customize_toolbar_key_codes">Anpassa tangentkoder för verktygsfältet</string>
     <string name="key_code">Tangentkod</string>
     <string name="long_press_code">Kod för långt tryck</string>
+    <string name="accent_shifted_icon">Accentmarkerad skift ikon</string>
     <string name="customize_icons">Anpassa ikoner</string>
     <string name="label_bin" tools:keep="@string/label_bin">Papperskorg</string>
     <string name="customize_icons_reset_message">Vill du verkligen återställa alla anpassade ikoner?</string>
