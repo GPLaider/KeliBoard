@@ -1,0 +1,6 @@
+- New Pure black (AMOLED) theme.
+- Find the toolbar, expand button and Enter icon in Main colors. Search All colors by name or ID.
+- Use one custom theme in light and dark modes. See which theme is active or only being previewed.
+- Wider Material Shift arrows with optional accent color.
+- Space ends inline emoji search when emoji suggestions are off.
+- Clearer long-press settings. On German QWERTZ+, holding u now types 7 by default.

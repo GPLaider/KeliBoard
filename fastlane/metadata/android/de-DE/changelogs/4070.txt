@@ -1,0 +1,6 @@
+- Neues Farbschema Tiefschwarz (AMOLED).
+- Farben für Symbolleiste, Ausklapptaste und Eingabesymbol unter Grundfarben ändern. Alle Farben nach Name oder ID durchsuchen.
+- Ein Farbschema für hellen und dunklen Modus wählen. Die Vorschau zeigt, welches aktiv ist.
+- Breitere Material-Umschaltpfeile mit optionaler Akzentfarbe.
+- Ohne Emoji-Vorschläge beendet ein Leerzeichen die Inline-Suche.
+- Tipps zum langen Drücken. Auf QWERTZ+ (Deutschland) ergibt langes Drücken von u jetzt 7.

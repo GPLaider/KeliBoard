@@ -8,6 +8,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+**4.0.7 (4070)**
+
+### Added
+
+- Select **Pure black (AMOLED)** for a black keyboard, space bar, toolbar, and Enter key. The existing Black theme keeps its gray keys. [#19](https://github.com/GPLaider/KeliBoard/issues/19)
+- Apply one custom theme to both light and dark modes. Appearance marks the active theme, and the editor tells you when you are previewing a different one. [#20](https://github.com/GPLaider/KeliBoard/issues/20#issuecomment-7653791515)
+- Turn on **Accented Shift icon** under Appearance to highlight active Shift and Caps Lock. [#16](https://github.com/GPLaider/KeliBoard/issues/16#issuecomment-7804669034)
+
+### Changed
+
+- Main colors, More colors, and All colors are now tabs. Adjust the toolbar, expand button, and Enter icon directly in Main colors. Search advanced colors by name or the original theme file ID. [#19](https://github.com/GPLaider/KeliBoard/issues/19#issuecomment-7622900472)
+- Material uses a wider outlined Shift arrow that fills when active and adds a bar for Caps Lock. Existing icon choices are preserved.
+- Preferences and individual language settings now explain how corner hints and long-press order work independently. [#20](https://github.com/GPLaider/KeliBoard/issues/20)
+
+### Fixed
+
+- When **Suggest emojis** is off, a space ends an inline emoji search. Multiword searches still work with emoji suggestions enabled. [#16](https://github.com/GPLaider/KeliBoard/issues/16#issuecomment-7804669034)
+- With the default popup order on German (Germany) extended layouts, holding **u** types **7** when **ü** has its own key. The umlaut remains available in the popup. [HeliBorg/HeliBoard#2985](https://github.com/HeliBorg/HeliBoard/issues/2985)
+
 ## [4.0.6] - 2026-12-12 (4060)
 
 ### Added

@@ -30,7 +30,7 @@ KeliBoard keeps HeliBoard's layout and theme customization and adds bug fixes, s
 
 - Clipboard pinning mode splits history into Pinned and Recent sections and adds a quick-pin button on the suggestion strip. Sensitive clips (`EXTRA_IS_SENSITIVE`) and text copied while a password field is active are excluded from history by default.
 - Android cloud backup is disabled (`android:allowBackup="false"`). Manual ZIP backups keep clipboard history and learned typing data opt-in and warn that archives are unencrypted.
-- Appearance settings add an opt-in key corner radius slider (0 to 14 dp) and Material outlined, filled, and locked Shift icons, alongside custom themes, Material You dynamic colors (Android 12+), system day/night sync, custom fonts, and background images.
+- Appearance settings include a Pure black (AMOLED) theme, custom colors, Material You dynamic colors (Android 12+), system day/night sync, custom fonts, and background images. You can adjust key corners (0 to 14 dp) and highlight active Shift and Caps Lock with the theme accent.
 - Releases pass 500+ unit tests, Android release lint, and an automated regression suite on physical Android 16 devices. An audit of all 343 open upstream HeliBoard bug reports resolved 62 reproducible bugs, including Direct Boot crash loops, password-field and Secure Folder inline autofill, Chromium and WebView language switcher focus drops, empty-subtype voice IME detection, wallpaper theme refreshes, and split emoji grid scaling. [CHANGELOG.md](CHANGELOG.md) links each fixed HeliBoard issue.
 
 ## Features
@@ -41,6 +41,12 @@ KeliBoard keeps HeliBoard's layout and theme customization and adds bug fixes, s
 - Includes one-handed, split, floating, numpad, and D-pad modes, plus a customizable toolbar and pinned strip keys.
 - Supports optional glide typing when you import a separately supplied compatible swipe library.
 - Exports and restores settings, themes, custom layouts, dictionaries, and optional history through local ZIP backups.
+
+### Customize colors and long presses
+
+- In **Settings > Appearance**, the active theme is marked when **Auto day/night mode** is on. Open **Colors** or **Colors (night)** to select **Pure black (AMOLED)** or edit a custom theme. Choose **Use in light and dark modes** in the editor to share that theme. You can still select a different theme for either mode later.
+- **Main colors** includes the toolbar background, its expand button, and the Enter icon. The expand button follows a custom toolbar color until you set it separately. **All colors** offers more overrides. Search by label or by a theme file ID such as `STRIP_BACKGROUND`.
+- Under **Settings > Preferences**, **Select hint source** controls the small corner labels. **Select popup key order** controls what you type when you hold a key and lift your finger. For example, a Polish keyboard can show `#` on the `s` key and type `ś` on a long press. You can also change these options for individual layouts under **Languages & Layouts**.
 
 ## Installation
 
