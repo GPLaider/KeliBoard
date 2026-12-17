@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
-**4.0.7 (4070)**
+## [4.0.7] - 2026-12-17 (4070)
 
 ### Added
 
@@ -214,7 +214,8 @@ Partly addressed
 
 Earlier Korean preview builds are listed on the [releases page](https://github.com/GPLaider/KeliBoard/releases).
 
-[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v4.0.6...main
+[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v4.0.7...main
+[4.0.7]: https://github.com/GPLaider/KeliBoard/compare/v4.0.6...v4.0.7
 [4.0.6]: https://github.com/GPLaider/KeliBoard/compare/v4.0.5...v4.0.6
 [4.0.5]: https://github.com/GPLaider/KeliBoard/compare/v4.0.4...v4.0.5
 [4.0.4]: https://github.com/GPLaider/KeliBoard/compare/v4.0.3...v4.0.4
