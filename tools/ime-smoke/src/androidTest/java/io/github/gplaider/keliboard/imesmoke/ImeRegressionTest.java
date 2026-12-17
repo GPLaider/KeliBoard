@@ -823,19 +823,107 @@ public final class ImeRegressionTest {
         step("PASS #2741/#2958/#2273: independent real key bounds, full-row top gap, 1000% bottom padding and actual typing");
     }
 
-    private void openSetting(String title) throws Exception {
+    private UiObject2 openSettingsSearch() throws Exception {
         context.startActivity(new Intent().setComponent(new ComponentName(target,
                 "helium314.keyboard.settings.SettingsActivity"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         device.waitForIdle();
+        return expandSearch();
+    }
+
+    private UiObject2 expandSearch() throws Exception {
         UiObject2 search = device.wait(Until.findObject(By.pkg(target).desc(keyboardString("label_search_key"))), TIMEOUT);
         assertNotNull(search); search.click();
         UiObject2 query = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.EditText").focused(true)), TIMEOUT);
-        assertNotNull(query); query.setText(keyboardString(title));
+        assertNotNull(query);
+        return query;
+    }
+
+    private void openSetting(String title) throws Exception {
+        openSettingsSearch().setText(keyboardString(title));
         UiObject2 preference = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.TextView")
                 .text(keyboardString(title))), TIMEOUT);
         assertNotNull(preference); preference.click();
         device.waitForIdle();
+    }
+
+    private UiObject2 settingsText(String text) {
+        // The Compose list can keep its accessibility node IDs when switching tabs.
+        device.waitForIdle();
+        if (android.os.Build.VERSION.SDK_INT >= 34)
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().clearCache();
+        UiObject2 item = device.wait(Until.findObject(By.pkg(target).text(text)), TIMEOUT);
+        assertNotNull("Missing settings item: " + text, item);
+        return item;
+    }
+
+    @Test public void allColorsAreVisibleAndSearchable() throws Exception {
+        scenario("appearance-default");
+        openSetting("theme_colors");
+        UiObject2 edit = device.wait(Until.findObject(By.pkg(target).desc("edit")), TIMEOUT);
+        assertNotNull("Create/edit theme action missing", edit);
+        edit.click();
+        settingsText(keyboardString("main_colors"));
+        settingsText(keyboardString("more_colors"));
+        UiObject2 all = settingsText(keyboardString("all_colors"));
+        evidence("61-color-tabs");
+        all.click();
+        settingsText(keyboardString("color_label_action_key_icon"));
+        settingsText("ACTION_KEY_ICON");
+        evidence("62-all-colors");
+        UiObject2 query = expandSearch();
+        query.setText("strip_background");
+        settingsText("STRIP_BACKGROUND");
+        settingsText(keyboardString("color_label_strip_background"));
+        evidence("63-strip-background");
+        query.setText(keyboardString("color_label_tool_bar_expand_key_background"));
+        settingsText("TOOL_BAR_EXPAND_KEY_BACKGROUND");
+        query.setText("action key icon");
+        settingsText("ACTION_KEY_ICON").click();
+        settingsText(context.getString(android.R.string.ok));
+        evidence("64-action-key-color-picker");
+        step("PASS KeliBoard #19: color tabs and search by localized label, ID and words");
+    }
+
+    @Test public void holdingDeleteOnlyShortensComposeSearch() throws Exception {
+        scenario("appearance-default"); // suggestions on, auto-correction off
+        UiObject2 query = openSettingsSearch();
+        final String sample = "testing interesting keyboard settings suggestions";
+        query.setText(sample.substring(0, sample.length() - 1));
+        key("s").click();
+        BySelector field = By.pkg(target).clazz("android.widget.EditText").focused(true);
+        assertTrue("Compose search did not accept the input", device.wait(Until.hasObject(
+                By.pkg(target).clazz("android.widget.EditText").text(sample)), TIMEOUT));
+        Rect delete = keyBounds(-7);
+        long oldIdle = Configurator.getInstance().getWaitForIdleTimeout();
+        String previous = sample;
+        int changes = 0;
+        long down = SystemClock.uptimeMillis();
+        try {
+            Configurator.getInstance().setWaitForIdleTimeout(0);
+            touch(MotionEvent.ACTION_DOWN, down, delete.centerX(), delete.centerY());
+            while (SystemClock.uptimeMillis() - down < 10000) {
+                SystemClock.sleep(25);
+                UiObject2 editor = device.findObject(field);
+                assertNotNull("Search field lost focus", editor);
+                String current = editor.getText();
+                if (current == null) current = "";
+                assertTrue("Holding delete changed '" + previous + "' into '" + current + "'",
+                        previous.startsWith(current));
+                if (!current.equals(previous)) changes++;
+                previous = current;
+                if (current.isEmpty()) break;
+            }
+        } finally {
+            touch(MotionEvent.ACTION_UP, down, delete.centerX(), delete.centerY());
+            Configurator.getInstance().setWaitForIdleTimeout(oldIdle);
+        }
+        assertTrue("Expected repeated deletions", changes > 4);
+        assertEquals("", previous);
+        device.waitForIdle();
+        String finalText = device.findObject(field).getText();
+        assertTrue("Unexpected text after release: " + finalText, finalText == null || finalText.isEmpty());
+        step("PASS #2987: holding delete in Compose search shortened the text in " + changes + " steps");
     }
 
     @Test public void clipboardClearRequiresConfirmationAndPreservesPinnedItems() throws Exception {
