@@ -1244,18 +1244,26 @@ public final class ImeRegressionTest {
         step("PASS #2277/#2497/#1415/#2296: Expandable incognito indicator, finalized Search action, and multiline paste all work");
     }
 
-    private void assertDarkerShiftAccent(Rect key, boolean active) {
-        // The Darker preset has a blue accent and an otherwise neutral Shift key.
+    private void assertDarkerShiftAccent(Rect key, boolean active) throws Exception {
+        // On Android 12+ the Darker preset follows the device's wallpaper accent.
+        Context keyboardContext = context.createPackageContext(target, 0);
+        String name = active ? "gesture_trail_color_lxx_dark" : "key_text_color_lxx_dark";
+        int id = keyboardContext.getResources().getIdentifier(name, "color", target);
+        assertTrue("Missing Darker preset color: " + name, id != 0);
+        int expected = keyboardContext.getColor(id);
         Bitmap shot = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
         try {
-            int bluePixels = 0;
+            int matchingPixels = 0;
             for (int y = key.top; y < key.bottom; y++) {
                 for (int x = key.left; x < key.right; x++) {
                     int pixel = shot.getPixel(x, y);
-                    if (Color.blue(pixel) - Color.red(pixel) > 80) bluePixels++;
+                    if (Math.abs(Color.red(pixel) - Color.red(expected)) <= 4 &&
+                            Math.abs(Color.green(pixel) - Color.green(expected)) <= 4 &&
+                            Math.abs(Color.blue(pixel) - Color.blue(expected)) <= 4) matchingPixels++;
                 }
             }
-            assertEquals("Unexpected Shift tint (" + bluePixels + " accent pixels)", active, bluePixels > 10);
+            assertTrue("Expected Shift tint " + Integer.toHexString(expected) +
+                    " (" + matchingPixels + " matching pixels)", matchingPixels > 10);
         } finally {
             shot.recycle();
         }
