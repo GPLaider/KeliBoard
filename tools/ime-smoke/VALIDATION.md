@@ -1,5 +1,17 @@
 # IME smoke validation
 
+## KeliBoard 4.0.7 (4070) candidate — 2026-12-17
+
+Both Android 16 phones on 9950 passed the same 10 tests each. The A063 used Korean settings and the A142 used English. Both ran the isolated arm64 smoke build with SHA-256 `06eb975b9ed29068881ab7255d1cf938ceb9688ea1f80644ea6edb2c1f76b2f4`. The production app was untouched.
+
+| Checks per phone | Result |
+| --- | --- |
+| Three appearance and settings tests | Pure black rendered black keys, space bar, Enter background and toolbar. Main colors produced a black keyboard with red text and Enter icon. The editor warned about an inactive theme. One theme worked across dark → light → dark. The long-press explanations appeared in Preferences and the Polish layout. |
+| Six input and appearance regressions | Inline-only emoji search ended at Space. Multiword search, smileys, accented Shift and Caps Lock, advanced color search, and held Delete in Compose passed. Holding a key without sliding produced Polish ś, Czech š, German ß, German QWERTZ+ 7, English # and Korean ㅃ. |
+| One standard smoke test | Actual key taps produced `qwe`. Settings opened and the Russian/Bulgarian secondary language choices persisted. |
+
+The day/night test changed only the smoke package’s mode. Both phones returned to their original input methods. All six runs removed their temporary packages and reported no cleanup or diagnostic errors.
+
 ## P2 final wave: UI, theme, popups, autofill, voice, picker, and app compatibility — 2026-12-10 (Asia/Seoul)
 
 Branch: `work/upstream-issues-batch-20261206` (base `8d04114d`).

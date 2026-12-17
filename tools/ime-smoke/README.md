@@ -212,3 +212,17 @@ See [VALIDATION.md](VALIDATION.md) for results and execution limits from the
 implementation session.
 
 For larger regression classes, set `--instrumentation-timeout 300`; the default remains 180 seconds.
+
+### Theme and input checks for 4.0.7
+
+Run these groups separately after the standard smoke test. Use Android 12 or later for the per-app light/dark test. It changes the mode of the disposable keyboard package only. The color assertions inspect actual screenshot pixels and the selected theme after the preview closes.
+
+```sh
+suite=io.github.gplaider.keliboard.imesmoke.ImeRegressionTest
+python tools/ime-smoke/run.py --serial "$ANDROID_SERIAL" --output build/ime-feedback \
+  --instrumentation-timeout 320 --expected-tests 3 \
+  --test-class "${suite}#pureBlackPresetCoversKeysAndToolbar,${suite}#popupOrderAndHintsExplainDifferentActions,${suite}#mainColorsAndSharedThemeSurviveModeChanges"
+python tools/ime-smoke/run.py --serial "$ANDROID_SERIAL" --output build/ime-input \
+  --instrumentation-timeout 320 --expected-tests 6 \
+  --test-class "${suite}#spaceEndsInlineOnlyEmojiSearch,${suite}#inlineEmojiSearchIgnoresSmileysButOpensForKeywords,${suite}#keyCornerRadiusAndOutlinedShiftIconsRenderCleanly,${suite}#allColorsAreVisibleAndSearchable,${suite}#holdingDeleteOnlyShortensComposeSearch,${suite}#longPressUsesLanguageOrder"
+```

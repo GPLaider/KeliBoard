@@ -389,6 +389,30 @@ class RegressionDictionaryProvider : ContentProvider() {
                     RecentEmojis.set(listOf("\uD83D\uDD25"))
                     Bundle().apply { putStringArrayList("recentEmojis", ArrayList(RecentEmojis.get())) }
                 }
+                "app-light", "app-dark" -> onMain {
+                    check(android.os.Build.VERSION.SDK_INT >= 31)
+                    // Override only this disposable package, never the phone's system mode.
+                    ctx.getSystemService(android.app.UiModeManager::class.java).setApplicationNightMode(
+                        if (method == "app-dark") android.app.UiModeManager.MODE_NIGHT_YES
+                        else android.app.UiModeManager.MODE_NIGHT_NO
+                    )
+                    Bundle.EMPTY
+                }
+                "theme-state" -> onMain {
+                    val dark = helium314.keyboard.latin.utils.ResourceUtils.isNight(ctx.resources)
+                    val selection = helium314.keyboard.keyboard.ColorThemeSelection(ctx.prefs(), dark)
+                    val colors = Settings.getValues().mColors
+                    Bundle().apply {
+                        putBoolean("dark", dark)
+                        putBoolean("automatic", selection.automatic)
+                        putString("active", selection.active)
+                        putBoolean("both", selection.usesBoth(selection.active))
+                        putString("preview", helium314.keyboard.settings.SettingsActivity.forceTheme)
+                        for (type in helium314.keyboard.latin.common.ColorType.entries) {
+                            putInt(type.name, colors.get(type))
+                        }
+                    }
+                }
                 "keyboard-shift-state" -> onMain {
                     val kb = KeyboardSwitcher.getInstance().keyboard
                     val elem = kb?.mId?.element

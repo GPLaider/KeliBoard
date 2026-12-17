@@ -823,11 +823,15 @@ public final class ImeRegressionTest {
         step("PASS #2741/#2958/#2273: independent real key bounds, full-row top gap, 1000% bottom padding and actual typing");
     }
 
-    private UiObject2 openSettingsSearch() throws Exception {
+    private void launchSettings() {
         context.startActivity(new Intent().setComponent(new ComponentName(target,
                 "helium314.keyboard.settings.SettingsActivity"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         device.waitForIdle();
+    }
+
+    private UiObject2 openSettingsSearch() throws Exception {
+        launchSettings();
         return expandSearch();
     }
 
@@ -836,11 +840,13 @@ public final class ImeRegressionTest {
         assertNotNull(search); search.click();
         UiObject2 query = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.EditText").focused(true)), TIMEOUT);
         assertNotNull(query);
+        device.waitForIdle();
         return query;
     }
 
     private void openSetting(String title) throws Exception {
         openSettingsSearch().setText(keyboardString(title));
+        device.waitForIdle();
         UiObject2 preference = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.TextView")
                 .text(keyboardString(title))), TIMEOUT);
         assertNotNull(preference); preference.click();
@@ -883,6 +889,155 @@ public final class ImeRegressionTest {
         settingsText(context.getString(android.R.string.ok));
         evidence("64-action-key-color-picker");
         step("PASS KeliBoard #19: color tabs and search by localized label, ID and words");
+    }
+
+    @Test public void popupOrderAndHintsExplainDifferentActions() throws Exception {
+        scenario("hold-pl");
+        launchSettings();
+        settingsText(keyboardString("settings_screen_preferences")).click();
+        settingsText(keyboardString("popup_order"));
+        settingsText(keyboardString("popup_order_summary"));
+        settingsText(keyboardString("hint_source"));
+        settingsText(keyboardString("hint_source_summary"));
+        evidence("65-popup-order-and-hint-help");
+        device.pressBack();
+        settingsText(keyboardString("language_and_layouts_title")).click();
+        settingsText(keyboardString("text_tap_languages"));
+        UiObject2 polish = device.wait(Until.findObject(By.pkg(target).textContains("QWERTY")), TIMEOUT);
+        assertNotNull("Expected enabled Polish QWERTY layout", polish);
+        polish.click();
+        settingsText(keyboardString("popup_order_and_hint_source"));
+        settingsText(keyboardString("popup_order_summary"));
+        settingsText(keyboardString("hint_source_summary"));
+        evidence("65-polish-layout-help");
+        step("PASS KeliBoard #20: both explanations appear in Preferences and Polish layout settings");
+    }
+
+    private int matchingPixels(Bitmap shot, Rect area, int expected) {
+        int matches = 0;
+        for (int y = area.top; y < area.bottom; y++) {
+            for (int x = area.left; x < area.right; x++) {
+                int pixel = shot.getPixel(x, y);
+                if (Math.abs(Color.red(pixel) - Color.red(expected)) <= 4 &&
+                        Math.abs(Color.green(pixel) - Color.green(expected)) <= 4 &&
+                        Math.abs(Color.blue(pixel) - Color.blue(expected)) <= 4) matches++;
+            }
+        }
+        return matches;
+    }
+
+    private void assertBlackSurface(Bitmap shot, Rect area, String name) {
+        int count = matchingPixels(shot, area, Color.BLACK);
+        assertTrue(name + " expected black, found " + count + " black pixels in " + area,
+                count > area.width() * area.height() * 0.75);
+    }
+
+    private void checkKeyboardColors(boolean pureBlack) throws Exception {
+        device.waitForIdle();
+        Bundle state = dictionaryFixture("theme-state");
+        assertNull("Settings preview should have ended", state.getString("preview"));
+        assertEquals(Color.BLACK, state.getInt("STRIP_BACKGROUND"));
+        assertEquals(Color.BLACK, state.getInt("TOOL_BAR_EXPAND_KEY_BACKGROUND"));
+        int enterColor = pureBlack ? Color.WHITE : Color.RED;
+        assertEquals(enterColor, state.getInt("ACTION_KEY_ICON"));
+        Rect enter = key(keyboardString("label_done_key")).getVisibleBounds();
+        Rect expand = device.findObject(By.res(target, "suggestions_strip_toolbar_key")).getVisibleBounds();
+        Rect strip = device.findObject(By.res(target, "suggestions_strip")).getVisibleBounds();
+        Rect space = keyBounds(32);
+        Rect letter = key("q").getVisibleBounds();
+        Bitmap shot = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+        try {
+            assertBlackSurface(shot, strip, "Suggestion strip");
+            assertBlackSurface(shot, expand, "Toolbar expand button");
+            assertBlackSurface(shot, space, "Space bar");
+            assertBlackSurface(shot, letter, "Letter key");
+            assertBlackSurface(shot, enter, "Enter key");
+            assertTrue("Incorrect rendered letter color", matchingPixels(shot, letter, enterColor) > 10);
+            assertTrue("Incorrect rendered Enter icon color", matchingPixels(shot, enter, enterColor) > 10);
+        } finally {
+            shot.recycle();
+        }
+    }
+
+    @Test public void pureBlackPresetCoversKeysAndToolbar() throws Exception {
+        scenario("theme-black");
+        launchSettings();
+        settingsText(keyboardString("settings_screen_appearance")).click();
+        settingsText(keyboardString("theme_colors")).click();
+        settingsText(keyboardString("theme_name_pure_black")).click();
+        resumeEditor();
+        evidence("67-pure-black");
+        checkKeyboardColors(true);
+        key("a").click();
+        text("a");
+        step("PASS #19: Pure black covers the keyboard, space bar, Enter and toolbar");
+    }
+
+    private void setMainColor(String id, String label, String hex) throws Exception {
+        UiObject2 search = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.EditText").focused(true)), TIMEOUT);
+        assertNotNull("Missing color search field", search);
+        search.setText(id);
+        settingsText(keyboardString(label)).click();
+        String ok = context.getString(android.R.string.ok);
+        settingsText(ok);
+        UiObject2 field = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.EditText")
+                .text(Pattern.compile("[0-9a-fA-F]{6,8}"))), TIMEOUT);
+        assertNotNull("Missing hex field for " + id, field);
+        field.setText(hex);
+        settingsText(ok).click();
+        assertTrue(device.wait(Until.gone(By.pkg(target).text(ok)), TIMEOUT));
+    }
+
+    private void setTestAppMode(boolean dark) {
+        dictionaryFixture(dark ? "app-dark" : "app-light");
+        long deadline = SystemClock.uptimeMillis() + TIMEOUT;
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (dictionaryFixture("theme-state").getBoolean("dark") == dark) return;
+            SystemClock.sleep(100);
+        }
+        fail("The smoke keyboard did not enter the requested app mode");
+    }
+
+    @Test public void mainColorsAndSharedThemeSurviveModeChanges() throws Exception {
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 31);
+        setTestAppMode(true);
+        scenario("theme-custom");
+        launchSettings();
+        settingsText(keyboardString("settings_screen_appearance")).click();
+        settingsText(String.format(keyboardString("active_color_theme"), keyboardString("theme_name_darker")));
+        evidence("66-active-theme");
+        settingsText(keyboardString("theme_colors")).click();
+        UiObject2 edit = device.wait(Until.findObject(By.pkg(target).desc("edit")), TIMEOUT);
+        assertNotNull(edit);
+        edit.click();
+        settingsText(String.format(keyboardString("theme_preview_dark_active"), keyboardString("theme_name_darker")));
+        evidence("68-preview-only");
+        settingsText(keyboardString("theme_apply_both_modes")).click();
+        settingsText(keyboardString("theme_used_both_modes"));
+        evidence("69-shared-theme");
+        expandSearch();
+        setMainColor("background", "select_color_background", "FF000000");
+        setMainColor("keys", "select_color_key_background", "FF000000");
+        setMainColor("spacebar", "select_color_spacebar_background", "FF000000");
+        setMainColor("text", "select_color_key", "FFFF0000");
+        setMainColor("accent", "select_color_accent", "FF000000");
+        setMainColor("strip_background", "color_label_strip_background", "FF000000");
+        setMainColor("tool_bar_expand_key_background", "color_label_tool_bar_expand_key_background", "FF000000");
+        setMainColor("action_key_icon", "color_label_action_key_icon", "FFFF0000");
+        String theme = null;
+        for (boolean dark : new boolean[]{true, false, true}) {
+            setTestAppMode(dark);
+            resumeEditor();
+            device.waitForIdle();
+            Bundle state = dictionaryFixture("theme-state");
+            assertTrue(state.getBoolean("automatic") && state.getBoolean("both"));
+            assertEquals(dark, state.getBoolean("dark"));
+            if (theme == null) theme = state.getString("active");
+            assertEquals(theme, state.getString("active"));
+            evidence(dark ? "70-custom-night" : "71-custom-day");
+            checkKeyboardColors(false);
+        }
+        step("PASS #19/#20: edited Main colors, applied one theme in both modes and switched dark/light/dark");
     }
 
     @Test public void holdingDeleteOnlyShortensComposeSearch() throws Exception {
@@ -1341,15 +1496,7 @@ public final class ImeRegressionTest {
         int expected = keyboardContext.getColor(id);
         Bitmap shot = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
         try {
-            int matchingPixels = 0;
-            for (int y = key.top; y < key.bottom; y++) {
-                for (int x = key.left; x < key.right; x++) {
-                    int pixel = shot.getPixel(x, y);
-                    if (Math.abs(Color.red(pixel) - Color.red(expected)) <= 4 &&
-                            Math.abs(Color.green(pixel) - Color.green(expected)) <= 4 &&
-                            Math.abs(Color.blue(pixel) - Color.blue(expected)) <= 4) matchingPixels++;
-                }
-            }
+            int matchingPixels = matchingPixels(shot, key, expected);
             assertTrue("Expected Shift tint " + Integer.toHexString(expected) +
                     " (" + matchingPixels + " matching pixels)", matchingPixels > 10);
         } finally {

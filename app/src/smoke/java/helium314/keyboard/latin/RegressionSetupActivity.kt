@@ -41,7 +41,7 @@ class RegressionSetupActivity : Activity() {
             "hold-ko" -> SettingsSubtype(Locale.KOREAN, "").withLayout(LayoutType.MAIN, "korean")
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
-            "utility-keys-default", "utility-keys-hidden", "physical-emoji",
+            "utility-keys-default", "utility-keys-hidden", "physical-emoji", "theme-black", "theme-custom",
             "autocap-multiline", "emoji-search-bg", "emoji-search-incognito",
             "recapitalize-backward", "recapitalize-backward-unicode", "recapitalize-forward",
             "option-scaled", "option-toolbar-padding", "option-symbols", "option-tab", "option-repeat", "appearance-split",
@@ -185,6 +185,12 @@ class RegressionSetupActivity : Activity() {
             if (preferences.getString(Settings.PREF_THEME_COLORS, null) in listOf("waves-nav", KeyboardTheme.THEME_DARKER))
                 remove(Settings.PREF_THEME_COLORS)
             when (scenario) {
+                "theme-black", "theme-custom" -> {
+                    putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED)
+                    putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT)
+                    putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_DARKER)
+                    putBoolean(Settings.PREF_THEME_DAY_NIGHT, scenario == "theme-custom")
+                }
                 "appearance-corner-outline" -> {
                     putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_MATERIAL)
                     putBoolean(Settings.PREF_THEME_DAY_NIGHT, false)
@@ -274,7 +280,7 @@ class RegressionSetupActivity : Activity() {
             "io.github.gplaider.keliboard.imesmoke.EditorActivity"))
             .putExtra("plainText", true)
             .putExtra("multilineCaps", scenario == "autocap-multiline")
-            .putExtra("allowLearning", scenario == "emoji-search-bg")
+            .putExtra("allowLearning", scenario == "emoji-search-bg" || scenario == "theme-custom")
             .putExtra("selectionFixture", scenario)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         setResult(RESULT_OK)
