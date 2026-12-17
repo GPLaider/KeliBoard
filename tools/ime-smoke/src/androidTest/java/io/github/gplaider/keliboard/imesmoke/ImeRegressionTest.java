@@ -146,7 +146,7 @@ public final class ImeRegressionTest {
     // KeliBoard #20. Lift in place so no slide can override the default popup.
     @Test public void longPressUsesLanguageOrder() throws Exception {
         String[][] cases = {{"pl", "s", "ś"}, {"cs", "s", "š"}, {"de", "s", "ß"},
-                {"en", "s", "#"}, {"ko", "ㅂ", "ㅃ"}};
+                {"de-DE", "u", "7"}, {"en", "s", "#"}, {"ko", "ㅂ", "ㅃ"}};
         for (String[] item : cases) {
             scenario("hold-" + item[0]);
             device.waitForIdle();

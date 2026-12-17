@@ -111,6 +111,8 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
         if (row > extraKeys.size) null
             else extraKeys[row]
 
+    fun hasExtraKey(label: String): Boolean = extraKeys.any { row -> row?.any { it.label == label } == true }
+
     fun addFile(dataStream: InputStream?, priority: Boolean) {
         readStream(dataStream, true, priority)
     }

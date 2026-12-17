@@ -37,6 +37,7 @@ class RegressionSetupActivity : Activity() {
             "hold-pl", "hold-cs", "hold-de", "hold-en" ->
                 SettingsSubtype(Locale.forLanguageTag(scenario.substringAfter("-")), "")
                     .withLayout(LayoutType.MAIN, "qwerty")
+            "hold-de-DE" -> SettingsSubtype(Locale.GERMANY, "").withLayout(LayoutType.MAIN, "qwertz+")
             "hold-ko" -> SettingsSubtype(Locale.KOREAN, "").withLayout(LayoutType.MAIN, "korean")
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)

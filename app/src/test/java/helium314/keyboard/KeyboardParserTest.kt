@@ -1032,6 +1032,24 @@ f""", // no newline at the end
         assertEquals(10, keys2[2].size)
     }
 
+    // https://github.com/HeliBorg/HeliBoard/issues/2985
+    @Test fun germanExtraKeysDoNotDisplaceNumbersOrSymbolsOnLongPress() {
+        for (layout in listOf("qwertz", "qwertz+", "qwertz")) {
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.GERMANY, layout, true)
+            val (_, rows) = buildKeyboard(EditorInfo(), subtype, KeyboardElement.ALPHABET)
+            val keys = rows.flatten()
+            for ((letter, variant) in mapOf("u" to "ü", "o" to "ö", "a" to "ä", "s" to "ß")) {
+                val key = keys.single { it.mLabel == letter }
+                val dedicated = keys.any { it.mLabel == variant }
+                assertEquals(layout.endsWith("+"), dedicated, letter)
+                val popups = key.mPopupKeys.orEmpty().map { it.mLabel }
+                assertTrue(variant in popups, "$layout/$letter")
+                val expected = if (dedicated) key.mHintLabel else variant
+                assertEquals(expected, popups.first(), "$layout/$letter")
+            }
+        }
+    }
+
     // https://github.com/GPLaider/KeliBoard/issues/20
     @Test fun languagePopupsCanPrecedeSymbolHints() {
         for ((language, expected) in mapOf("pl" to "ś", "cs" to "š", "de" to "ß", "en" to "#")) {

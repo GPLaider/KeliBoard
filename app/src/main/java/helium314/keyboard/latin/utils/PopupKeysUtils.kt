@@ -8,6 +8,7 @@ import helium314.keyboard.keyboard.internal.PopupKeySpec
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyLabel.rtlLabel
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.PopupSet
 import helium314.keyboard.latin.common.Constants.Separators
+import java.util.Locale
 
 const val POPUP_KEYS_NUMBER = "number"
 private const val POPUP_KEYS_LANGUAGE_PRIORITY = "language_priority"
@@ -22,6 +23,7 @@ const val POPUP_KEYS_ORDER_DEFAULT = POPUP_KEYS_LANGUAGE_PRIORITY + Separators.K
         POPUP_KEYS_LAYOUT + Separators.KV + true + Separators.ENTRY + POPUP_KEYS_LANGUAGE + Separators.KV + true
 
 private val allPopupKeyTypes = listOf(POPUP_KEYS_NUMBER, POPUP_KEYS_LAYOUT, POPUP_KEYS_SYMBOLS, POPUP_KEYS_LANGUAGE, POPUP_KEYS_LANGUAGE_PRIORITY)
+private val defaultPopupKeyOrder = getEnabledPopupKeys(POPUP_KEYS_ORDER_DEFAULT)
 
 fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: String): Array<String>? {
     // often PopupKeys are empty, so we want to avoid unnecessarily creating sets
@@ -50,6 +52,16 @@ fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: 
     }
     if (!popupKeysDelegate.isInitialized() || popupKeys.isEmpty())
         return null
+    // de-DE "+" layouts add dedicated ä, ö, ü and ß keys. Keep their shortcuts, but
+    // give numbers and symbols precedence by default, e.g. long-press u for 7 (#2985).
+    if (popupKeys.size > 1 && params.mId.locale == Locale.GERMANY && types == defaultPopupKeyOrder
+        && params.mId.subtype.mainLayoutName.endsWith("+")) {
+        val first = popupKeys.first()
+        if (params.mLocaleKeyboardInfos.hasExtraKey(first)) {
+            popupKeys.remove(first)
+            popupKeys.add(first)
+        }
+    }
     val fco = popupKeys.firstOrNull { it.startsWith(Key.POPUP_KEYS_FIXED_COLUMN_ORDER) }
     if (fco != null && fco.substringAfter(Key.POPUP_KEYS_FIXED_COLUMN_ORDER).toIntOrNull() != popupKeys.size - 1) {
         val fcoExpected = popupKeys.size - popupKeys.count { it.startsWith("!") && it.endsWith("!") } - 1
