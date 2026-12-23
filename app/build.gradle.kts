@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import com.android.build.api.variant.ApplicationVariant
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -129,7 +130,55 @@ android {
     }
 }
 
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                name = "sherpaOnnxReleases"
+                url = uri("https://github.com/k2-fsa/sherpa-onnx/releases/download")
+                patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule("org.k2fsa", "sherpa-onnx-static-link-onnxruntime") }
+    }
+}
+
+// Resolve the exact runtime files lazily. Never depend on a manually populated directory.
+val voiceInputs = configurations.create("voiceInputs") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val voiceHashes = file("voice-deps.sha256").readLines().associate {
+    it.substringAfter("  ") to it.substringBefore("  ")
+}
+fun Configuration.verifiedFiles(hashes: Map<String, String>) = elements.map { inputs ->
+    val archives = inputs.map { it.asFile }
+    check(archives.map { it.name }.toSet() == hashes.keys) { "Unexpected voice inputs" }
+    archives.forEach { archive ->
+        val digest = MessageDigest.getInstance("SHA-256")
+        archive.inputStream().buffered().use { stream ->
+            val buffer = ByteArray(65536)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        check(actual == hashes.getValue(archive.name)) { "Checksum mismatch for ${archive.name}" }
+    }
+    archives
+}
+
 dependencies {
+    add(voiceInputs.name, "org.k2fsa:sherpa-onnx-static-link-onnxruntime:2.0.3@aar")
+    add(voiceInputs.name, "org.apache.commons:commons-compress:1.28.0@jar")
+    add(voiceInputs.name, "commons-io:commons-io:2.20.0@jar")
+    add(voiceInputs.name, "org.apache.commons:commons-lang3:3.18.0@jar")
+    add(voiceInputs.name, "commons-codec:commons-codec:1.19.0@jar")
+    implementation(files(voiceInputs.verifiedFiles(voiceHashes)))
+
     // androidx
     implementation("androidx.core:core-ktx:1.17.0") // 1.18.0 requires minSdk 23
     implementation("androidx.recyclerview:recyclerview:1.4.0")
