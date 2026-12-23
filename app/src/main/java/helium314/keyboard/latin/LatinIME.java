@@ -152,6 +152,7 @@ public class LatinIME extends InputMethodService implements
     final InputLogic mInputLogic = new InputLogic(this, this, mDictionaryFacilitator);
 
     // TODO: Move these {@link View}s to {@link KeyboardSwitcher}.
+    private final VoiceSession voice = new VoiceSession(this);
     private View mInputView;
     private InsetsOutlineProvider mInsetsUpdater;
     private SuggestionStripView mSuggestionStripView;
@@ -763,6 +764,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        voice.cancel();
         mRichImm.setShortcutImeReadyListener(null);
         clearNavigationBarColor();
         mClipboardHistoryManager.onDestroy();
@@ -856,6 +858,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        voice.cancel();
         mHandler.onStartInput(editorInfo, restarting);
     }
 
@@ -867,6 +870,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        voice.cancel();
         StatsUtils.onFinishInputView();
         mHandler.onFinishInputView(finishingInput);
         mStatsUtilsManager.onFinishInputView();
@@ -876,6 +880,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        voice.cancel();
         mHandler.onFinishInput();
         BackgroundGatheringCache.saveOrClear(this);
     }
@@ -1110,6 +1115,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        voice.cancel();
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
         mClipboardHistoryManager.onInputViewHidden();
@@ -1575,7 +1581,12 @@ public class LatinIME extends InputMethodService implements
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            mRichImm.switchToShortcutIme(this);
+            if (mSettings.getCurrent().mShowsVoiceInputKey && !event.isKeyRepeat()
+                    && new InputAttributes(getCurrentInputEditorInfo(), isFullscreenMode(),
+                            getPackageName()).mShouldShowVoiceInputKey) {
+                voice.toggle(mInputView, mRichImm);
+            }
+            return;
         }
         final InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event,
@@ -1903,6 +1914,10 @@ public class LatinIME extends InputMethodService implements
     }
 
     void launchSettings() {
+        launchSettings(false);
+    }
+
+    void launchSettings(boolean voice) {
         mInputLogic.commitTyped(mSettings.getCurrent(), LastComposedWord.NOT_A_SEPARATOR);
         requestHideSelf(0);
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
@@ -1911,6 +1926,7 @@ public class LatinIME extends InputMethodService implements
         }
         final Intent intent = new Intent();
         intent.setClass(LatinIME.this, SettingsActivity2.class);
+        if (voice) intent.putExtra("open_voice", true);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP);
