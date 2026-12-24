@@ -804,7 +804,7 @@
     <string name="pack_failed">다운로드 실패</string>
     <string name="pack_refresh">다시 확인</string>
     <string name="pack_verify">설치 확인 중…</string>
-    <string name="voice_help">Whisper 모델을 고른 뒤 브라우저에서 단일 .bin 파일을 받아 가져오세요. 배포처는 Hugging Face의 ggml-org/whisper.cpp입니다. 최대 30초까지 녹음하며 완료를 누르면 변환합니다.</string>
+    <string name="voice_help">Whisper 모델을 고른 뒤 브라우저에서 단일 .bin 파일을 받아 가져오세요. 배포처는 Hugging Face의 ggerganov/whisper.cpp입니다. 최대 30초까지 녹음하며 완료를 누르면 변환합니다.</string>
     <string name="voice_processing">변환 중…</string>
     <string name="voice_selected">사용 중 · %1$s</string>
     <string name="voice_installing">검증 및 설치 중 · %1$d%%</string>

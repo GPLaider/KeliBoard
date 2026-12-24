@@ -1437,7 +1437,7 @@ New dictionary:
     <string name="pack_failed">Download failed</string>
     <string name="pack_refresh">Refresh</string>
     <string name="pack_verify">Checking installation…</string>
-    <string name="voice_help">Choose a Whisper model, download the single .bin file in your browser, then import it. Downloads are from ggml-org/whisper.cpp on Hugging Face. Models record up to 30 seconds. Tap Done to transcribe.</string>
+    <string name="voice_help">Choose a Whisper model, download the single .bin file in your browser, then import it. Downloads are from ggerganov/whisper.cpp on Hugging Face. Models record up to 30 seconds. Tap Done to transcribe.</string>
     <string name="voice_processing">Transcribing…</string>
     <string name="voice_selected">Active · %1$s</string>
     <string name="voice_installing">Verifying and installing · %1$d%%</string>

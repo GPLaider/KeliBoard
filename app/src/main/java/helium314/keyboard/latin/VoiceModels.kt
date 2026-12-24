@@ -87,7 +87,7 @@ internal object VoiceModels {
     fun ready(ctx: Context) = current(ctx)?.installed(ctx) == true
 
     private fun displayNameFromId(id: String): String =
-        id.split('-', '_', '.')
+        id.removePrefix("custom-").split('-', '_', '.')
             .filter { it.isNotEmpty() }
             .joinToString(" ") { token ->
                 token.replaceFirstChar { c ->
@@ -159,6 +159,7 @@ internal object VoiceModels {
             .substringAfterLast('/')
             .substringAfterLast('\\')
             .replace(Regex("(?i)\\.(bin|gguf)$"), "")
+            .replace(Regex("(?i)^custom[-_]"), "")
         val clean = base.replace(Regex("[^A-Za-z0-9._-]"), "_")
             .replace(Regex("\\.+"), ".")
             .trim('.', '_', '-')
