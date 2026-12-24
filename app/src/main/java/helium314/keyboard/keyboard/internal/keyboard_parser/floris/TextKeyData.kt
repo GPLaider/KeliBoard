@@ -217,22 +217,24 @@ sealed interface KeyData : AbstractKeyData {
             // (probably not necessary, but whatever) and in emoji mode
             if ((Settings.getInstance().isTablet || params.mId.element == KeyboardElement.EMOJI_BOTTOM_ROW)
                 && popupKeys.remove("!icon/emoji_action_key|!code/key_emoji")) {
-                val i = popupKeys.indexOfFirst { it.startsWith(Key.POPUP_KEYS_FIXED_COLUMN_ORDER) }
-                if (i > -1) {
-                    val n = popupKeys[i].substringAfter(Key.POPUP_KEYS_FIXED_COLUMN_ORDER).toIntOrNull()
-                    if (n != null)
-                        popupKeys[i] = popupKeys[i].replace(n.toString(), (n - 1).toString())
-                }
+                decrementFixedColumnOrder(popupKeys)
             }
             if ((params.mId.element == KeyboardElement.CLIPBOARD_BOTTOM_ROW || !Settings.getValues().mLongPressEnterForClipboard)
                 && popupKeys.removeAll { it.endsWith("|!code/key_clipboard") }) {
-                val i = popupKeys.indexOfFirst { it.startsWith(Key.POPUP_KEYS_FIXED_COLUMN_ORDER) }
-                if (i >= 0) {
-                    val columns = popupKeys[i].substringAfter(Key.POPUP_KEYS_FIXED_COLUMN_ORDER).toIntOrNull()
-                    if (columns != null) popupKeys[i] = "${Key.POPUP_KEYS_FIXED_COLUMN_ORDER}${(columns - 1).coerceAtLeast(1)}"
-                }
+                decrementFixedColumnOrder(popupKeys)
             }
+            if (popupKeys.all { it.startsWith(Key.POPUP_KEYS_FIXED_COLUMN_ORDER)
+                    || it.startsWith(Key.POPUP_KEYS_AUTO_COLUMN_ORDER)
+                    || (it.startsWith("!") && it.endsWith("!")) })
+                return SimplePopups(null)
             return SimplePopups(popupKeys)
+        }
+
+        private fun decrementFixedColumnOrder(popupKeys: MutableList<String>) {
+            val i = popupKeys.indexOfFirst { it.startsWith(Key.POPUP_KEYS_FIXED_COLUMN_ORDER) }
+            if (i < 0) return
+            val columns = popupKeys[i].substringAfter(Key.POPUP_KEYS_FIXED_COLUMN_ORDER).toIntOrNull() ?: return
+            popupKeys[i] = "${Key.POPUP_KEYS_FIXED_COLUMN_ORDER}${(columns - 1).coerceAtLeast(1)}"
         }
 
         fun String.replaceIconWithLabelIfNoDrawable(params: KeyboardParams): String {
@@ -258,11 +260,11 @@ sealed interface KeyData : AbstractKeyData {
                     && (params.mId.mode == KeyboardMode.URL || params.mId.mode == KeyboardMode.EMAIL))
 
         // could make arrays right away, but they need to be copied anyway as popupKeys arrays are modified when creating KeyParams
-        private const val POPUP_KEYS_NAVIGATE_PREVIOUS = "!icon/previous_key|!code/key_action_previous,!icon/clipboard_action_key|!code/key_clipboard"
-        private const val POPUP_KEYS_NAVIGATE_NEXT = "!icon/clipboard_action_key|!code/key_clipboard,!icon/next_key|!code/key_action_next"
+        private const val POPUP_KEYS_NAVIGATE_PREVIOUS = "!fixedColumnOrder!2,!needsDividers!,!icon/previous_key|!code/key_action_previous,!icon/clipboard_action_key|!code/key_clipboard"
+        private const val POPUP_KEYS_NAVIGATE_NEXT = "!fixedColumnOrder!2,!needsDividers!,!icon/clipboard_action_key|!code/key_clipboard,!icon/next_key|!code/key_action_next"
         private const val POPUP_KEYS_NAVIGATE_PREVIOUS_NEXT = "!fixedColumnOrder!3,!needsDividers!,!icon/previous_key|!code/key_action_previous,!icon/clipboard_action_key|!code/key_clipboard,!icon/next_key|!code/key_action_next"
         private const val POPUP_KEYS_NAVIGATE_EMOJI_PREVIOUS = "!fixedColumnOrder!3,!needsDividers!,!icon/previous_key|!code/key_action_previous,!icon/clipboard_action_key|!code/key_clipboard,!icon/emoji_action_key|!code/key_emoji"
-        private const val POPUP_KEYS_NAVIGATE_EMOJI = "!icon/clipboard_action_key|!code/key_clipboard,!icon/emoji_action_key|!code/key_emoji"
+        private const val POPUP_KEYS_NAVIGATE_EMOJI = "!fixedColumnOrder!2,!needsDividers!,!icon/clipboard_action_key|!code/key_clipboard,!icon/emoji_action_key|!code/key_emoji"
         private const val POPUP_KEYS_NAVIGATE_EMOJI_NEXT = "!fixedColumnOrder!3,!needsDividers!,!icon/clipboard_action_key|!code/key_clipboard,!icon/emoji_action_key|!code/key_emoji,!icon/next_key|!code/key_action_next"
         private const val POPUP_KEYS_NAVIGATE_EMOJI_PREVIOUS_NEXT = "!fixedColumnOrder!4,!needsDividers!,!icon/previous_key|!code/key_action_previous,!icon/clipboard_action_key|!code/key_clipboard,!icon/emoji_action_key|!code/key_emoji,!icon/next_key|!code/key_action_next"
     }

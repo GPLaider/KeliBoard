@@ -1221,8 +1221,6 @@ public class LatinIME extends InputMethodService implements
         Log.i(TAG, "hideWindow");
         mAwaitingStartInputView = false;
         mPendingInlineSuggestionsResponse = null;
-        if (hasSuggestionStripView() && mSettings.getCurrent().mToolbarMode == ToolbarMode.EXPANDABLE)
-            mSuggestionStripView.setToolbarVisibility(false);
         mKeyboardSwitcher.onHideWindow();
 
         if (TRACE) Debug.stopMethodTracing();

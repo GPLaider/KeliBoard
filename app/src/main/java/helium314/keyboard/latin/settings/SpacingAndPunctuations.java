@@ -34,6 +34,7 @@ public final class SpacingAndPunctuations {
     public final boolean mCurrentLanguageHasSpaces;
     public final boolean mUsesAmericanTypography;
     public final boolean mUsesGermanRules;
+    public final boolean mUsesDutchRules;
     public final Locale mLocale;
     public final String mScript;
 
@@ -62,6 +63,7 @@ public final class SpacingAndPunctuations {
         // English variants. German rules (not "German typography") also have small gotchas.
         mUsesAmericanTypography = Locale.ENGLISH.getLanguage().equals(locale.getLanguage());
         mUsesGermanRules = Locale.GERMAN.getLanguage().equals(locale.getLanguage());
+        mUsesDutchRules = "nl".equals(locale.getLanguage());
     }
 
     public boolean isWordSeparator(final int code) {
@@ -138,6 +140,8 @@ public final class SpacingAndPunctuations {
                 "\n   mUsesAmericanTypography = " +
                 "" + mUsesAmericanTypography +
                 "\n   mUsesGermanRules = " +
-                "" + mUsesGermanRules;
+                "" + mUsesGermanRules +
+                "\n   mUsesDutchRules = " +
+                "" + mUsesDutchRules;
     }
 }

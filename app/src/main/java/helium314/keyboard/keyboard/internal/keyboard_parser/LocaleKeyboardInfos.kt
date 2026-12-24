@@ -283,7 +283,7 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
         }
 
         private fun genericCurrencyKey(currency: String) = currency to genericCurrencyPopupKeys
-        private val genericCurrencyPopupKeys = listOf("£", "€", "$", "¢", "¥", "₱")
+        private val genericCurrencyPopupKeys = listOf("£", "€", "$", "¢", "¥", "₱", "₹")
 
         private fun getCurrency(locale: Locale): String {
             if (locale.country == "BD") return "৳"
@@ -320,13 +320,13 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
         }
 
         // needs at least 4 popupKeys for working shift-symbol keyboard
-        private val euro = "€" to listOf("£", "¥", "$", "¢", "₱")
-        private val dram = "֏" to listOf("€", "₽", "$", "£", "¥")
+        private val euro = "€" to listOf("£", "¥", "$", "¢", "₱", "₹")
+        private val dram = "֏" to listOf("€", "₽", "$", "£", "¥", "₹")
         private val rupee = "₹" to listOf("£", "€", "$", "¢", "¥", "₱")
-        private val pound = "£" to listOf("€", "¥", "$", "¢", "₱")
-        private val ruble = "₽" to listOf("€", "$", "£", "¥", "₱")
-        private val lira = "₺" to listOf("€", "$", "£", "¥", "₱")
-        private val dollar = "$" to listOf("£", "¢", "€", "¥", "₱")
+        private val pound = "£" to listOf("€", "¥", "$", "¢", "₱", "₹")
+        private val ruble = "₽" to listOf("€", "$", "£", "¥", "₱", "₹")
+        private val lira = "₺" to listOf("€", "$", "£", "¥", "₱", "₹")
+        private val dollar = "$" to listOf("£", "¢", "€", "¥", "₱", "₹")
         private val euroCountries = "AD|AT|BE|BG|HR|CY|CZ|DA|EE|FI|FR|DE|GR|HU|IE|IT|XK|LV|LT|LU|MT|MO|ME|NL|PL|PT|RO|SM|SK|SI|ES|VA".toRegex()
         private val euroLocales = "bg|ca|cs|da|de|el|en|es|et|eu|fi|fr|ga|gl|hr|hu|it|lb|lt|lv|mt|nl|pl|pt|ro|sk|sl|sq|sr|sv".toRegex()
 

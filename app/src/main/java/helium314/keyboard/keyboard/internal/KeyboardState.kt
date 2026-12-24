@@ -207,6 +207,12 @@ class KeyboardState(private val switchActions: SwitchActions) {
         }
         if (mode == layout.mode()) {
             loadPreviousLayout(autoCapsFlags, recapitalizeMode)
+        } else if (!isInLayoutSlide
+            && (mode == Mode.NUMPAD || mode == Mode.DPAD)
+            && (layout == Utility.NUMPAD || layout == Utility.DPAD)) {
+            // Deliberately switching between numpad and d-pad should not push the sibling
+            // overlay, so toggling back returns to the base layout instead of bouncing.
+            loadLayout(layout)
         } else {
             setLayout(layout)
         }

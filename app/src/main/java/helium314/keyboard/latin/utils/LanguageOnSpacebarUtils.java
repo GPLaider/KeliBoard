@@ -27,6 +27,7 @@ public final class LanguageOnSpacebarUtils {
 
     private static List<InputMethodSubtype> sEnabledSubtypes = Collections.emptyList();
     private static boolean sIsSystemLanguageSameAsInputLanguage;
+    private static String sSystemLocaleLanguage;
 
     private LanguageOnSpacebarUtils() {
         // This utility class is not publicly instantiable.
@@ -38,8 +39,13 @@ public final class LanguageOnSpacebarUtils {
         if (subtype.isNoLanguage()) {
             return FORMAT_TYPE_FULL_LOCALE;
         }
-        // Only this subtype is enabled and equals to the system locale.
-        if (sEnabledSubtypes.size() < 2 && sIsSystemLanguageSameAsInputLanguage && Settings.getValues().mSecondaryLocales.isEmpty()) {
+        // Only this subtype is enabled and matches the system language. This also hides the
+        // language label when the subtype was explicitly saved but a second language was removed.
+        final boolean sameLanguageAsSystemLocale = sSystemLocaleLanguage != null
+                && sSystemLocaleLanguage.equals(subtype.getLocale().getLanguage());
+        if (sEnabledSubtypes.size() < 2
+                && (sIsSystemLanguageSameAsInputLanguage || sameLanguageAsSystemLocale)
+                && Settings.getValues().mSecondaryLocales.isEmpty()) {
             return FORMAT_TYPE_NONE;
         }
         final Locale locale = subtype.getLocale();
@@ -65,11 +71,13 @@ public final class LanguageOnSpacebarUtils {
     public static void onSubtypeChanged(@NonNull final RichInputMethodSubtype subtype,
            final boolean implicitlyEnabledSubtype, @NonNull final Locale systemLocale) {
         final Locale newLocale = subtype.getLocale();
+        sSystemLocaleLanguage = systemLocale.getLanguage();
+        final boolean sameLanguage = sSystemLocaleLanguage.equals(newLocale.getLanguage());
         if (systemLocale.equals(newLocale)) {
             sIsSystemLanguageSameAsInputLanguage = true;
             return;
         }
-        if (!systemLocale.getLanguage().equals(newLocale.getLanguage())) {
+        if (!sameLanguage) {
             sIsSystemLanguageSameAsInputLanguage = false;
             return;
         }

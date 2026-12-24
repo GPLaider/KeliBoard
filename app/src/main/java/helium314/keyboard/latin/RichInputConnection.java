@@ -44,6 +44,7 @@ import helium314.keyboard.latin.inputlogic.PrivateCommandPerformer;
 import helium314.keyboard.latin.settings.SpacingAndPunctuations;
 import helium314.keyboard.latin.utils.CapsModeUtils;
 import helium314.keyboard.latin.utils.DebugLogUtils;
+import helium314.keyboard.latin.utils.InputTypeUtils;
 import helium314.keyboard.latin.utils.NgramContextUtils;
 import helium314.keyboard.latin.utils.StatsUtils;
 import helium314.keyboard.latin.utils.TextRange;
@@ -946,7 +947,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         if (before == null || after == null) {
             return null;
         }
-        return StringUtilsKt.getTouchedWordRange(before, after, script, spacingAndPunctuations, includeDigits);
+        final helium314.keyboard.latin.settings.SettingsValues settingsValues = Settings.getValues();
+        final boolean slashIsWordBoundary = settingsValues != null
+                && InputTypeUtils.isUriInputType(settingsValues.mInputAttributes.mInputType);
+        return StringUtilsKt.getTouchedWordRange(before, after, script, spacingAndPunctuations, includeDigits, slashIsWordBoundary);
     }
 
     public boolean isCursorTouchingWord(final SpacingAndPunctuations spacingAndPunctuations,

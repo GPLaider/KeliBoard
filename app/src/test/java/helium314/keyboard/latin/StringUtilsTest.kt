@@ -123,6 +123,16 @@ class StringUtilsTest {
         checkTextRange("@@@", "@@@", spUrl, script, 0, 6)
         checkTextRange("a...", "", spUrl, script, 0, 4)
         checkTextRange("@@@", "", spUrl, script, 0, 3)
+
+        // https://github.com/HeliBorg/HeliBoard/issues/2916
+        checkTextRange("reddit.com/r/", "something", spUrl, script, 13, 22)
+        checkTextRange("reddit.com/r/", "something", spUrl, script, 13, 22, slashIsWordBoundary = true)
+        checkTextRange("reddit.com", "/r/something", spUrl, script, 0, 10)
+        checkTextRange("reddit.com", "/r/something", spUrl, script, 0, 10, slashIsWordBoundary = true)
+        checkTextRange("foo/r/something", "", spUrl, script, 6, 15)
+        checkTextRange("foo/r/something", "", spUrl, script, 6, 15, slashIsWordBoundary = true)
+        // Protocol URL detection behavior is preserved.
+        checkTextRange("http:/", "/example.com", spUrl, script, 0, 18)
     }
 
     @Test fun singleGrapheme() {
@@ -269,8 +279,9 @@ class StringUtilsTest {
         assertEquals("word", stripTrailingSeparatorsAndConnectors("word'-'", svfs))
     }
 
-    private fun checkTextRange(before: String, after: String, sp: SpacingAndPunctuations, script: String, wordStart: Int, wordEnd: Int) {
-        val got = getTouchedWordRange(before, after, script, sp)
+    private fun checkTextRange(before: String, after: String, sp: SpacingAndPunctuations, script: String,
+                               wordStart: Int, wordEnd: Int, slashIsWordBoundary: Boolean = false) {
+        val got = getTouchedWordRange(before, after, script, sp, slashIsWordBoundary = slashIsWordBoundary)
         val wanted = TextRange(before + after, wordStart, wordEnd, before.length, false)
         assertEquals(wanted, got)
     }

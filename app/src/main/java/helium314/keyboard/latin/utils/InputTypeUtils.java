@@ -44,6 +44,11 @@ public final class InputTypeUtils implements InputType {
         return maskedInputType == TYPE_TEXT_VARIATION_URI || isEmailVariation(maskedInputType);
     }
 
+    public static boolean isUriInputType(final int inputType) {
+        if ((inputType & TYPE_MASK_CLASS) != TYPE_CLASS_TEXT) return false;
+        return (inputType & TYPE_MASK_VARIATION) == TYPE_TEXT_VARIATION_URI;
+    }
+
     // Please refer to TextView.isPasswordInputType
     public static boolean isPasswordInputType(final int inputType) {
         final int maskedInputType = inputType & (TYPE_MASK_CLASS | TYPE_MASK_VARIATION);

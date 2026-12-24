@@ -57,6 +57,74 @@ public final class CapsModeUtils {
      */
     public static int getCapsMode(final CharSequence cs, final int reqModes,
             final SpacingAndPunctuations spacingAndPunctuations, final boolean hasSpaceBefore) {
+        if (spacingAndPunctuations.mUsesDutchRules) {
+            final int dutchResult = getDutchCapsModeOverride(cs, reqModes, spacingAndPunctuations,
+                    hasSpaceBefore);
+            if (dutchResult != DUTCH_RULES_NOT_APPLICABLE) {
+                return dutchResult;
+            }
+        }
+        return getCapsModeInternal(cs, reqModes, spacingAndPunctuations, hasSpaceBefore);
+    }
+
+    private static final int DUTCH_RULES_NOT_APPLICABLE = -1;
+
+    private static boolean isDutchApostrophe(final char c) {
+        return c == Constants.CODE_SINGLE_QUOTE || c == '\u2019';
+    }
+
+    private static boolean isDutchElidedLetter(final char c) {
+        final char lower = Character.toLowerCase(c);
+        return lower == 't' || lower == 's' || lower == 'n' || lower == 'k' || lower == 'm';
+    }
+
+    private static boolean isDutchWhitespace(final char c) {
+        return Character.isWhitespace(c) || Character.isSpaceChar(c);
+    }
+
+    private static boolean isSentenceStartBefore(final CharSequence cs, final int index,
+            final SpacingAndPunctuations spacingAndPunctuations) {
+        if (index <= 0) return true;
+        final CharSequence before = cs.subSequence(0, index);
+        return (getCapsModeInternal(before, TextUtils.CAP_MODE_SENTENCES, spacingAndPunctuations, false)
+                & TextUtils.CAP_MODE_SENTENCES) != 0;
+    }
+
+    /**
+     * Dutch elision rules: a sentence-start apostrophe keeps 't/'s/'n/'k/'m lowercase, while
+     * whitespace after such an elided article restores sentence capitalization for the next word.
+     */
+    private static int getDutchCapsModeOverride(final CharSequence cs, final int reqModes,
+            final SpacingAndPunctuations spacingAndPunctuations, final boolean hasSpaceBefore) {
+        final int length = cs.length();
+        if (length == 0) return DUTCH_RULES_NOT_APPLICABLE;
+
+        int end = length;
+        boolean hasTrailingWhitespace = false;
+        while (end > 0 && isDutchWhitespace(cs.charAt(end - 1))) {
+            end--;
+            hasTrailingWhitespace = true;
+        }
+        if ((hasTrailingWhitespace || hasSpaceBefore) && end >= 2
+                && isDutchElidedLetter(cs.charAt(end - 1))
+                && isDutchApostrophe(cs.charAt(end - 2))) {
+            final int apostropheIndex = end - 2;
+            if (isSentenceStartBefore(cs, apostropheIndex, spacingAndPunctuations)) {
+                return (TextUtils.CAP_MODE_CHARACTERS | TextUtils.CAP_MODE_WORDS
+                        | TextUtils.CAP_MODE_SENTENCES) & reqModes;
+            }
+        }
+
+        final char lastChar = cs.charAt(length - 1);
+        if (isDutchApostrophe(lastChar)
+                && isSentenceStartBefore(cs, length - 1, spacingAndPunctuations)) {
+            return (TextUtils.CAP_MODE_CHARACTERS | TextUtils.CAP_MODE_WORDS) & reqModes;
+        }
+        return DUTCH_RULES_NOT_APPLICABLE;
+    }
+
+    private static int getCapsModeInternal(final CharSequence cs, final int reqModes,
+            final SpacingAndPunctuations spacingAndPunctuations, final boolean hasSpaceBefore) {
         // Quick description of what we want to do:
         // CAP_MODE_CHARACTERS is always on.
         // CAP_MODE_WORDS is on if there is some whitespace before the cursor.

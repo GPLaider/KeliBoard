@@ -137,6 +137,46 @@ class InputLogicTest {
         assertEquals("some 3D", text)
     }
 
+    // https://github.com/HeliBorg/HeliBoard/pull/2636
+    @Test fun `picking suggestion with leading digit replaces the whole word`() {
+        chainInput("2u2j")
+        pickSuggestion("2u2j@addres.com")
+        assertEquals("2u2j@addres.com", text)
+    }
+
+    @Test fun `picking suggestion for partially typed leading digit word replaces the whole word`() {
+        chainInput("2u")
+        pickSuggestion("2u2j@addres.com")
+        assertEquals("2u2j@addres.com", text)
+    }
+
+    @Test fun `picking differently cased suggestion with leading digit replaces the whole word`() {
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CAP, false) }
+        chainInput("2u2j")
+        pickSuggestion("2U2J@ADDRES.COM")
+        assertEquals("2U2J@ADDRES.COM", text)
+    }
+
+    @Test fun `typing alphanumeric words with spaces keeps the leading digit and space`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        chainInput("some 3d ")
+        assertEquals("some 3d ", text)
+        setText("")
+        chainInput("the 2nd ")
+        assertEquals("the 2nd ", text)
+
+        setText("")
+        chainInput("some 3d")
+        getAutocorrectedWithSpaceAfter("3D", "3d")
+        assertEquals("some 3D ", text)
+
+        setText("")
+        chainInput("the 2n")
+        assertEquals("2n", composingText)
+        getAutocorrectedWithSpaceAfter("2nd", "2n")
+        assertEquals("the 2nd ", text)
+    }
+
     // https://github.com/HeliBorg/HeliBoard/issues/2917
     @Test fun multiCharacterTextKeysKeepComposingOutsideTheKeyboardScript() {
         for (word in listOf("\u3057\u3083", "\u0436\u0443", "\u0628\u0627", "\u09ac\u09be")) {
@@ -783,9 +823,8 @@ class InputLogicTest {
         functionalKeyPress(KeyCode.DELETE)
         functionalKeyPress(KeyCode.DELETE)
         functionalKeyPress(KeyCode.DELETE) // delete com
-        // todo: do we really want no composing text?
-        //  probably not... try not to break composing
-        assertEquals("", composingText)
+        // Touching the domain before the slash keeps the domain as the current word (#2916).
+        assertEquals("example.", composingText)
         chainInput("net")
         assertEquals("example.net", composingText)
     }
@@ -796,12 +835,10 @@ class InputLogicTest {
         setCursorPosition(18) // after .com
         functionalKeyPress(KeyCode.DELETE)
         functionalKeyPress(KeyCode.DELETE) // delete om
-        // todo: this is a weird difference to deleting the full TLD (see urlProperlySelected)
-        //  what do we want here? (probably consistency)
-        assertEquals("example.c/here", composingText)
+        // The slash bounds the word even with URL detection enabled (#2916).
+        assertEquals("example.c", composingText)
         chainInput("z")
-        assertEquals("", composingText) // todo: this is a weird difference to deleting the full TLD
-//        assertEquals("example.cz", composingText) // fails, but probably would be better than above
+        assertEquals("example.cz", composingText)
     }
 
     @Test fun dontCommitPartialUrlBeforeFirstPeriod() {
@@ -835,38 +872,48 @@ class InputLogicTest {
         assertEquals("bla.com/img.jpg", composingText)
     }
 
-    @Test fun `no intermediate commit in URL field with protocol`() {
+    // https://github.com/HeliBorg/HeliBoard/issues/2916
+    @Test fun `slashes bound words in URL field with protocol`() {
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         chainInput("http://bla.com/img.jpg")
-        assertEquals("http", lastAddedWord) // todo: somehow avoid?
+        assertEquals("bla.com", lastAddedWord)
         assertEquals("http://bla.com/img.jpg", text)
-        assertEquals("bla.com/img.jpg", composingText)
+        assertEquals("img.jpg", composingText)
     }
 
-    @Test fun `no intermediate commit in URL field with protocol and URL detection`() {
+    @Test fun `slashes bound words in URL field with protocol and URL detection`() {
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         chainInput("http://bla.com/img.jpg")
-        assertEquals("http", lastAddedWord) // todo: somehow avoid?
+        assertEquals("bla.com", lastAddedWord)
         assertEquals("http://bla.com/img.jpg", text)
-        assertEquals("bla.com/img.jpg", composingText)
+        assertEquals("img.jpg", composingText)
     }
 
-    @Test fun `no intermediate commit in URL field without protocol`() {
+    @Test fun `slashes bound words in URL field without protocol`() {
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         chainInput("bla.com/img.jpg")
-        assertEquals("", lastAddedWord)
+        assertEquals("bla.com", lastAddedWord)
         assertEquals("bla.com/img.jpg", text)
-        assertEquals("bla.com/img.jpg", composingText)
+        assertEquals("img.jpg", composingText)
     }
 
-    @Test fun `no intermediate commit in URL field without protocol and with URL detection`() {
+    @Test fun `slashes bound words in URL field without protocol and with URL detection`() {
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         chainInput("bla.com/img.jpg")
-        assertEquals("", lastAddedWord)
+        assertEquals("bla.com", lastAddedWord)
         assertEquals("bla.com/img.jpg", text)
-        assertEquals("bla.com/img.jpg", composingText)
+        assertEquals("img.jpg", composingText)
+    }
+
+    // https://github.com/HeliBorg/HeliBoard/issues/2916
+    @Test fun `typing path segments in URL field treats slash as word boundary`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        chainInput("reddit.com/r/something")
+        assertEquals("reddit.com/r/something", text)
+        assertEquals("something", composingText)
+        assertEquals("r", lastAddedWord)
     }
 
     @Test fun `don't accidentally detect some other text fields as URI`() {

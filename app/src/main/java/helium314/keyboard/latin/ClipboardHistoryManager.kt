@@ -384,6 +384,7 @@ class ClipboardHistoryManager(
         val hasImage = clipData.description?.hasMimeType("image/*") == true && clipItem.uri != null
         if (!hasText && !hasImage) return null
         val content = if (hasText) recentClipboard?.text ?: clipItem.coerceToText(latinIME) else null
+        val contentSensitive = hasText && content != null && isContentSensitive(content)
 
         // create the view
         val binding = ClipboardSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
@@ -395,7 +396,8 @@ class ClipboardHistoryManager(
             if (TextUtils.isEmpty(content)) return null
             if (InputTypeUtils.isNumberInputType(inputType) && !content!!.isValidNumber()) return null
             KeyboardTypeface.applyToTextView(textView)
-            textView.text = (if (isClipSensitive(clipData.description, inputType)) "*".repeat(content!!.length.coerceAtMost(200)) else content!!)
+            val isSensitive = isClipSensitive(clipData.description, inputType) || contentSensitive
+            textView.text = (if (isSensitive) "*".repeat(content!!.length.coerceAtMost(200)) else content!!)
                 .take(200) // truncate displayed text for performance reasons
         }
         val onClickListener = View.OnClickListener {
@@ -438,6 +440,7 @@ class ClipboardHistoryManager(
             latinIME.mSettings.current.mClipboardHistoryEnabled
             && screenshot == null
             && !isClipSensitive(clipData.description, inputType)
+            && !contentSensitive
             && !InputTypeUtils.isAnyPasswordInputType(inputType)
         ) {
             if (hasText) clipboardDao?.findByText(content!!.toString())
@@ -635,6 +638,62 @@ class ClipboardHistoryManager(
                 val normalized = it.lowercase().replace(" ", "").replace("_", "").replace("-", "")
                 "screenshot" in normalized || "screencapture" in normalized || "스크린샷" in it
             }
+
+        private val OTP_REGEX = Regex("^\\s*\\d{4,8}\\s*$")
+        private val JWT_REGEX = Regex("\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b")
+        private val HEX_SECRET_REGEX = Regex("\\b[a-fA-F0-9]{32,}\\b")
+        private val PEM_PRIVATE_KEY_REGEX = Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----")
+        private val SSH_KEY_REGEX = Regex("\\bssh-(?:rsa|ed25519)\\b")
+        private val SECRET_KEYWORD_REGEX = Regex("(?i)\\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|bearer|private[_-]?key)\\b")
+        private val WHITESPACE_REGEX = Regex("\\s+")
+
+        internal fun isContentSensitive(content: CharSequence): Boolean {
+            if (content.isEmpty() || content.length > 5000) return false
+            val text = content.toString()
+            if (OTP_REGEX.matches(text)) return true
+            if (isCreditCardNumber(text)) return true
+            if (JWT_REGEX.containsMatchIn(text)) return true
+            if (HEX_SECRET_REGEX.containsMatchIn(text)) return true
+            if (PEM_PRIVATE_KEY_REGEX.containsMatchIn(text) || SSH_KEY_REGEX.containsMatchIn(text)) return true
+            if (isSeedPhrase(text)) return true
+            return SECRET_KEYWORD_REGEX.containsMatchIn(text)
+        }
+
+        private fun isCreditCardNumber(text: String): Boolean {
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) return false
+            val digits = StringBuilder()
+            for (c in trimmed) {
+                when {
+                    c in '0'..'9' -> digits.append(c)
+                    c == ' ' || c == '-' || c == '\t' -> {}
+                    else -> return false
+                }
+            }
+            if (digits.length !in 13..19) return false
+            var sum = 0
+            var alternate = false
+            for (i in digits.length - 1 downTo 0) {
+                var n = digits[i] - '0'
+                if (alternate) {
+                    n *= 2
+                    if (n > 9) n -= 9
+                }
+                sum += n
+                alternate = !alternate
+            }
+            return sum % 10 == 0
+        }
+
+        private fun isSeedPhrase(text: String): Boolean {
+            val words = text.trim().split(WHITESPACE_REGEX)
+            if (words.size !in SEED_PHRASE_WORD_COUNTS) return false
+            return words.all { word ->
+                word.length in 3..8 && word.all { it in 'a'..'z' }
+            }
+        }
+
+        private val SEED_PHRASE_WORD_COUNTS = setOf(12, 15, 18, 21, 24)
 
         private fun maySaveFromUri(uri: Uri?, context: Context): Boolean {
             val maxSize = context.prefs().getInt(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, Defaults.PREF_CLIPBOARD_FILES_SIZE_LIMIT)

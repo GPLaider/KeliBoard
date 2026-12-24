@@ -90,22 +90,61 @@ fun endsWithWordCodepoint(text: String, spacingAndPunctuations: SpacingAndPunctu
 // todo: simplify... maybe compare with original code?
 // todo: this breaks at e.g. э́, but should not
 fun getTouchedWordRange(before: CharSequence, after: CharSequence, script: String,
-                        spacingAndPunctuations: SpacingAndPunctuations, includeDigits: Boolean = false): TextRange {
+                        spacingAndPunctuations: SpacingAndPunctuations, includeDigits: Boolean = false,
+                        slashIsWordBoundary: Boolean = false): TextRange {
+    // A single slash is a word boundary, while the "//" in a protocol is kept together for URL
+    // detection. In URL fields every slash is a boundary.
+    fun isSlashBoundary(text: CharSequence, index: Int, isBefore: Boolean): Boolean {
+        if (slashIsWordBoundary) return true
+        val prev = when {
+            index > 0 -> text[index - 1]
+            !isBefore && before.isNotEmpty() -> before[before.length - 1]
+            else -> '\u0000'
+        }
+        val next = when {
+            index + 1 < text.length -> text[index + 1]
+            isBefore && after.isNotEmpty() -> after[0]
+            else -> '\u0000'
+        }
+        return prev != '/' && next != '/'
+    }
+
+    fun isBoundaryChar(text: CharSequence, index: Int, isBefore: Boolean): Boolean =
+        Character.isWhitespace(text[index]) || (text[index] == '/' && isSlashBoundary(text, index, isBefore))
+
+    fun indexOfLastBoundary(): Int {
+        for (i in before.length - 1 downTo 0) {
+            if (isBoundaryChar(before, i, true)) return i + 1
+        }
+        return 0
+    }
+
+    fun indexOfFirstBoundaryAfter(): Int {
+        for (i in 0 until after.length) {
+            if (isBoundaryChar(after, i, false)) return i + 1
+        }
+        return -1
+    }
+
     // Going backward, find the first breaking point (separator)
     var startIndexInBefore = before.length
     var endIndexInAfter = -1 // todo: clarify why might we want to set it when checking before
     loopOverCodePointsBackwards(before) { codePoint, cpLength ->
         if (!isPartOfCompositionForScript(codePoint, spacingAndPunctuations, script)
             && !(includeDigits && Character.isDigit(codePoint))) {
-            if (Character.isWhitespace(codePoint) || !spacingAndPunctuations.mCurrentLanguageHasSpaces)
+            if (Character.isWhitespace(codePoint)
+                || !spacingAndPunctuations.mCurrentLanguageHasSpaces
+                || (codePoint == '/'.code && isSlashBoundary(before, startIndexInBefore - cpLength, true)))
                 return@loopOverCodePointsBackwards true
             // continue to the next whitespace and see whether this contains a sometimesWordConnector
             for (i in startIndexInBefore - 1 downTo 0) {
                 val c = before[i]
-                if (spacingAndPunctuations.isSometimesWordConnector(c.code)) {
+                if (c == '/' && isSlashBoundary(before, i, true)) {
+                    return@loopOverCodePointsBackwards true
+                } else if (spacingAndPunctuations.isSometimesWordConnector(c.code)) {
                     // if yes -> whitespace is the index
-                    startIndexInBefore = max(StringUtils.charIndexOfLastWhitespace(before).toDouble(), 0.0).toInt()
-                    val firstSpaceAfter = StringUtils.charIndexOfFirstWhitespace(after)
+                    startIndexInBefore = indexOfLastBoundary()
+                    val firstSpaceAfter = indexOfFirstBoundaryAfter()
                     endIndexInAfter = if (firstSpaceAfter == -1) after.length else firstSpaceAfter - 1
                     return@loopOverCodePointsBackwards true
                 } else if (Character.isWhitespace(c)) {
@@ -125,15 +164,19 @@ fun getTouchedWordRange(before: CharSequence, after: CharSequence, script: Strin
         loopOverCodePoints(after) { codePoint, cpLength ->
             if (!isPartOfCompositionForScript(codePoint, spacingAndPunctuations, script)
                 && !(includeDigits && Character.isDigit(codePoint))) {
-                if (Character.isWhitespace(codePoint) || !spacingAndPunctuations.mCurrentLanguageHasSpaces)
+                if (Character.isWhitespace(codePoint)
+                    || !spacingAndPunctuations.mCurrentLanguageHasSpaces
+                    || (codePoint == '/'.code && isSlashBoundary(after, endIndexInAfter, false)))
                     return@loopOverCodePoints true
                 // continue to the next whitespace and see whether this contains a sometimesWordConnector
                 for (i in endIndexInAfter..<after.length) {
                     val c = after[i]
-                    if (spacingAndPunctuations.isSometimesWordConnector(c.code)) {
+                    if (c == '/' && isSlashBoundary(after, i, false)) {
+                        return@loopOverCodePoints true
+                    } else if (spacingAndPunctuations.isSometimesWordConnector(c.code)) {
                         // if yes -> whitespace is next to the index
-                        startIndexInBefore = max(StringUtils.charIndexOfLastWhitespace(before), 0)
-                        val firstSpaceAfter = StringUtils.charIndexOfFirstWhitespace(after)
+                        startIndexInBefore = indexOfLastBoundary()
+                        val firstSpaceAfter = indexOfFirstBoundaryAfter()
                         endIndexInAfter = if (firstSpaceAfter == -1) after.length else firstSpaceAfter - 1
                         return@loopOverCodePoints true
                     } else if (Character.isWhitespace(c)) {

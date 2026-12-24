@@ -68,6 +68,29 @@ class KeyboardStateTest {
         assertEquals(ShiftMode.AUTOMATIC, actions.currentShiftMode)
     }
 
+    @Test fun switchingBetweenNumpadAndDpadReturnsToBaseLayout() {
+        state.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.NUMPAD, 0, 0, 0, false),
+            Constants.TextUtils.CAP_MODE_OFF, null)
+        assertEquals("NUMPAD", actions.currentLayout)
+        state.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.DPAD, 0, 0, 0, false),
+            Constants.TextUtils.CAP_MODE_OFF, null)
+        assertEquals("DPAD", actions.currentLayout)
+        // Toggling the overlay again must close to the base layout, not bounce to Numpad.
+        state.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.DPAD, 0, 0, 0, false),
+            Constants.TextUtils.CAP_MODE_OFF, null)
+        assertEquals("ALPHABET", actions.currentLayout)
+
+        state.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.DPAD, 0, 0, 0, false),
+            Constants.TextUtils.CAP_MODE_OFF, null)
+        assertEquals("DPAD", actions.currentLayout)
+        state.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.NUMPAD, 0, 0, 0, false),
+            Constants.TextUtils.CAP_MODE_OFF, null)
+        assertEquals("NUMPAD", actions.currentLayout)
+        state.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, KeyCode.NUMPAD, 0, 0, 0, false),
+            Constants.TextUtils.CAP_MODE_OFF, null)
+        assertEquals("ALPHABET", actions.currentLayout)
+    }
+
     @Test fun spaceFromSymbolsControlAndManualShiftPreserved() {
         // Control: Space after '!' on symbols already triggers updateAlphabetShiftState because isLetterCode(' ') is true.
         state.onPressKey(KeyCode.SYMBOL_ALPHA, 1, Constants.TextUtils.CAP_MODE_OFF, null)

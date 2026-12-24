@@ -443,4 +443,68 @@ class ClipboardPinningTest {
         assertEquals("*".repeat("regular-note".length), pwSuggestion.findViewById<TextView>(R.id.clipboard_suggestion_text).text.toString())
         assertTrue(pwSuggestion.findViewById<View>(R.id.clipboard_suggestion_pin).isGone)
     }
+
+    @Test fun sensitiveClipboardContentPatternsAreDetected() {
+        val sensitive = listOf(
+            "123456",
+            " 1234 ",
+            "4111 1111 1111 1111",
+            "4111-1111-1111-1111",
+            "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+            "0123456789abcdef0123456789abcdef",
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA",
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA",
+            "abandon ability able about above absent absorb abstract absurd abuse access accident",
+            "password=hunter2",
+            "api_key: abc123",
+            "Bearer abcdef123456",
+            "secret-token",
+        )
+        val nonSensitive = listOf(
+            "",
+            "a".repeat(5001),
+            "hello world",
+            "regular-note",
+            "1234567890",
+            "4111111111111112",
+            "the quick brown fox",
+            "abandon ability able about above absent absorb abstract absurd abuse access",
+        )
+        sensitive.forEach { assertTrue(helium314.keyboard.latin.ClipboardHistoryManager.isContentSensitive(it), it) }
+        nonSensitive.forEach { assertFalse(helium314.keyboard.latin.ClipboardHistoryManager.isContentSensitive(it), it) }
+    }
+
+    @Test fun contentSensitiveClipboardSuggestionIsMaskedAndNotPinnable() {
+        val prefs = ime.prefs()
+        prefs.edit()
+            .putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true)
+            .putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, true)
+            .commit()
+        Settings.getInstance().onSharedPreferenceChanged(prefs, Settings.PREF_ENABLE_CLIPBOARD_HISTORY)
+        Settings.getInstance().onSharedPreferenceChanged(prefs, Settings.PREF_SUGGEST_CLIPBOARD_CONTENT)
+
+        val clipboard = ime.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val content = "4111 1111 1111 1111"
+        val clip = ClipData.newPlainText("numbers", content)
+        clipboard.setPrimaryClip(clip)
+        ReflectionHelpers.callInstanceMethod<Any?>(
+            clip.description,
+            "setTimestamp",
+            ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!, System.currentTimeMillis())
+        )
+        ime.clipboardHistoryManager.onPrimaryClipChanged()
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+
+        // Persistence is intentionally unchanged; only the displayed suggestion and pin action are masked.
+        assertNotNull(dao.findByText(content))
+        val parent = FrameLayout(ime)
+        val normalEditor = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        val suggestion = ime.clipboardHistoryManager.getClipboardSuggestionView(normalEditor, parent)
+        assertNotNull(suggestion)
+        assertEquals(
+            "*".repeat(content.length),
+            suggestion.findViewById<TextView>(R.id.clipboard_suggestion_text).text.toString()
+        )
+        assertTrue(suggestion.findViewById<View>(R.id.clipboard_suggestion_pin).isGone)
+    }
 }

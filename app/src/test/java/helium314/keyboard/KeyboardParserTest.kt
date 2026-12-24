@@ -165,6 +165,44 @@ class ParserTest {
         }
     }
 
+    @Test fun enterNavigationPopupsKeepOrderAndParseWhenReducedToOneKey() {
+        val preferences = latinIME.prefs()
+        val key = "long_press_enter_for_clipboard"
+        val original = preferences.all[key] as Boolean?
+        fun enterPopupCodes(editor: EditorInfo, clipboard: Boolean): List<Int> {
+            preferences.edit().putBoolean(key, clipboard).commit()
+            Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+            val (keyboard, _) = buildKeyboard(editor, SettingsSubtype.fallbackSubtype.toAdditionalSubtype(), KeyboardElement.ALPHABET)
+            return keyboard.sortedKeys.first { it.code == Constants.CODE_ENTER }.popupKeys.orEmpty().map { it.mCode }
+        }
+        val passwordEditor = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        try {
+            assertEquals(
+                listOf(KeyCode.ACTION_PREVIOUS, KeyCode.CLIPBOARD),
+                enterPopupCodes(passwordEditor.apply { imeOptions = EditorInfo.IME_FLAG_NAVIGATE_PREVIOUS }, true)
+            )
+            assertEquals(
+                listOf(KeyCode.CLIPBOARD, KeyCode.ACTION_NEXT),
+                enterPopupCodes(passwordEditor.apply { imeOptions = EditorInfo.IME_FLAG_NAVIGATE_NEXT }, true)
+            )
+            val nextEditor = EditorInfo().apply {
+                inputType = InputType.TYPE_CLASS_TEXT
+                imeOptions = EditorInfo.IME_ACTION_NEXT
+            }
+            assertEquals(
+                listOf(KeyCode.CLIPBOARD, KeyCode.EMOJI),
+                enterPopupCodes(nextEditor, true)
+            )
+            // Reducing a two-key popup to one key keeps valid flags and does not crash.
+            assertEquals(listOf(KeyCode.EMOJI), enterPopupCodes(nextEditor, false))
+        } finally {
+            preferences.edit().apply { if (original == null) remove(key) else putBoolean(key, original) }.commit()
+            Settings.getInstance().onSharedPreferenceChanged(preferences, null)
+        }
+    }
+
     @Test fun simpleParser() {
         val layoutStrings = listOf(
 """
@@ -699,11 +737,24 @@ f""", // no newline at the end
     }
 
     @Test fun currencyKey() {
-        assertIsExpected("""[[{ "label": "$$$" }]]""", Expected('$'.code, "$", popups = listOf("£", "¢", "€", "¥", "₱").map { it to it.first().code }))
+        assertIsExpected("""[[{ "label": "$$$" }]]""", Expected('$'.code, "$", popups = listOf("£", "¢", "€", "¥", "₱", "₹").map { it to it.first().code }))
     }
 
     @Test fun currencyKeyWithOtherCurrencyCode() {
-        assertIsExpected("""[[{ "label": "$$$", code: -805 }]]""", Expected('¥'.code, "$", popups = listOf("£", "¢", "€", "¥", "₱").map { it to it.first().code }))
+        assertIsExpected("""[[{ "label": "$$$", code: -805 }]]""", Expected('¥'.code, "$", popups = listOf("£", "¢", "€", "¥", "₱", "₹").map { it to it.first().code }))
+    }
+
+    @Test fun rupeeIsAvailableInAllCurrencyPopups() {
+        for ((locale, expectedMain) in listOf(
+            Locale.US to "$",
+            Locale.GERMANY to "€",
+            Locale.UK to "£",
+            Locale.forLanguageTag("ak") to "¢",
+        )) {
+            val info = LocaleKeyboardInfos(null, locale)
+            assertEquals(expectedMain, info.currencyKey.first, "currency key for $locale")
+            assertTrue("\u20B9" in info.currencyKey.second, "rupee popup for $locale: ${info.currencyKey.second}")
+        }
     }
 
     @Test fun currencyPopup() {
