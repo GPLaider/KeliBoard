@@ -148,6 +148,76 @@ object SubtypeSettings {
 
     fun getAvailableSubtypeLocales(): List<Locale> = resourceSubtypesByLocale.keys.toList()
 
+    /** Subtypes currently active only through the system-language fallback, without an explicit enabled list. */
+    fun getImplicitEnabledSubtypes(): List<InputMethodSubtype> =
+        if (enabledSubtypes.isEmpty()) getDefaultEnabledSubtypes().toList() else emptyList()
+
+    private fun getEffectiveEnabledSubtypes(): List<InputMethodSubtype> =
+        if (enabledSubtypes.isEmpty()) getDefaultEnabledSubtypes() else enabledSubtypes
+
+    /** Whether the compact English setup action should be offered for this Korean system layout. */
+    fun shouldOfferEnglishSetup(subtype: InputMethodSubtype): Boolean {
+        if (systemLocales.firstOrNull()?.language != Locale.KOREAN.language) return false
+        val effective = getEffectiveEnabledSubtypes()
+        if (effective.none { it.locale().language == Locale.KOREAN.language }) return false
+        if (effective.any { it.locale().language == Locale.ENGLISH.language }) return false
+        return effective.firstOrNull { it.locale().language == Locale.KOREAN.language }
+            ?.toSettingsSubtype() == subtype.toSettingsSubtype()
+    }
+
+    /** Adds English and shows the language switch key while keeping all effective subtypes and selection. */
+    fun addEnglishWithLanguageSwitch(context: Context): Boolean {
+        if (systemLocales.firstOrNull()?.language != Locale.KOREAN.language) return false
+        val prefs = context.prefs()
+        val explicit = createSettingsSubtypes(prefs.getString(Settings.PREF_ENABLED_SUBTYPES, Defaults.PREF_ENABLED_SUBTYPES)!!)
+        val effective = if (explicit.isNotEmpty()) explicit else getDefaultEnabledSubtypes().map { it.toSettingsSubtype() }
+        if (effective.none { it.locale.language == Locale.KOREAN.language }) return false
+        if (effective.any { it.locale.language == Locale.ENGLISH.language }) return false
+
+        val english = systemLocales.firstOrNull { it.language == Locale.ENGLISH.language }
+            ?.let { findResourceSubtypeForLocale(it) }
+            ?: findResourceSubtypeForLocale(Locale.US)
+            ?: return false
+        persistEffectiveSubtypes(context, effective + english.toSettingsSubtype(), getSelectedSubtype(prefs).toSettingsSubtype()) {
+            putBoolean(Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY, true)
+        }
+        return true
+    }
+
+    /** Toggles a language row from the UI, materializing implicit system layouts on the first user change. */
+    fun setSubtypeEnabledFromUi(context: Context, subtype: InputMethodSubtype, enabled: Boolean) {
+        val prefs = context.prefs()
+        val explicit = createSettingsSubtypes(prefs.getString(Settings.PREF_ENABLED_SUBTYPES, Defaults.PREF_ENABLED_SUBTYPES)!!)
+        if (explicit.isNotEmpty()) {
+            if (enabled) addEnabledSubtype(prefs, subtype)
+            else removeEnabledSubtype(context, subtype)
+            return
+        }
+        val target = subtype.toSettingsSubtype()
+        val implicit = getDefaultEnabledSubtypes().map { it.toSettingsSubtype() }.distinct()
+        if (enabled == (target in implicit)) return
+        val next = if (enabled) (implicit + target).distinct() else implicit.filterNot { it == target }
+        if (next.isEmpty()) return
+        persistEffectiveSubtypes(context, next, getSelectedSubtype(prefs).toSettingsSubtype())
+    }
+
+    private fun persistEffectiveSubtypes(
+        context: Context,
+        subtypes: Collection<SettingsSubtype>,
+        selected: SettingsSubtype,
+        extra: SharedPreferences.Editor.() -> Unit = {},
+    ) {
+        val effective = subtypes.distinct()
+        if (effective.isEmpty()) return
+        val selection = selected.takeIf { it in effective && it != SettingsSubtype.fallbackSubtype } ?: effective.first()
+        context.prefs().edit {
+            putString(Settings.PREF_ENABLED_SUBTYPES, createPrefSubtypes(effective))
+            putString(Settings.PREF_SELECTED_SUBTYPE, selection.toPref())
+            extra()
+        }
+        reloadEnabledSubtypes(context)
+    }
+
     /**
      * Update subtypes that contain the layout. If new name is null (layout deleted) and the
      * subtype is now identical to a resource subtype, remove the subtype from additional subtypes.
@@ -188,7 +258,6 @@ object SubtypeSettings {
     }
 
     fun reloadEnabledSubtypes(context: Context) {
-        enabledSubtypes.clear()
         loadAdditionalSubtypes(context.prefs())
         loadEnabledSubtypes(context)
         if (RichInputMethodManager.isInitialized())
@@ -213,28 +282,54 @@ object SubtypeSettings {
 
         loadResourceSubtypes(context.resources)
         loadAdditionalSubtypes(context.prefs())
+        initFreshKoreanSetup(context)
         loadEnabledSubtypes(context)
+    }
+
+    // A fresh install whose first system locale is Korean starts with standard Korean + English
+    // instead of falling back to a single implicitly enabled Korean subtype.
+    internal fun initFreshKoreanSetup(context: Context) {
+        if (systemLocales.firstOrNull()?.language != Locale.KOREAN.language) return
+        val prefs = context.prefs()
+        if (prefs.contains(Settings.PREF_VERSION_CODE)) return
+        if (prefs.all.isNotEmpty()) return
+        val koreanSubtype = resourceSubtypesByLocale[Locale.KOREAN]?.firstOrNull {
+            it.mainLayoutNameOrQwerty() == "korean"
+        } ?: return
+
+        val initialSubtypes = getDefaultEnabledSubtypes().mapTo(mutableListOf()) { it.toSettingsSubtype() }
+        val korean = koreanSubtype.toSettingsSubtype()
+        if (korean !in initialSubtypes) initialSubtypes.add(korean)
+        if (initialSubtypes.none { it.locale.language == Locale.ENGLISH.language })
+            findResourceSubtypeForLocale(Locale.US)?.let { initialSubtypes.add(it.toSettingsSubtype()) }
+
+        prefs.edit {
+            putString(Settings.PREF_ENABLED_SUBTYPES, createPrefSubtypes(initialSubtypes))
+            putString(Settings.PREF_SELECTED_SUBTYPE, korean.toPref())
+            putBoolean(Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY, true)
+            putString(Settings.PREF_LANGUAGE_SWITCH_KEY, Defaults.PREF_LANGUAGE_SWITCH_KEY)
+        }
+    }
+
+    private fun findResourceSubtypeForLocale(locale: Locale): InputMethodSubtype? {
+        val subtypes = resourceSubtypesByLocale[locale]
+            ?: LocaleUtils.getBestMatch(locale, resourceSubtypesByLocale.keys) { it }?.let { resourceSubtypesByLocale[it] }
+        return subtypes?.firstOrNull()
     }
 
     @Suppress("SameReturnValue")
     private fun getDefaultEnabledSubtypes(): List<InputMethodSubtype> {
         if (systemSubtypes.isNotEmpty()) return systemSubtypes
-        val subtypes = systemLocales.mapNotNull { locale ->
-            val subtypesOfLocale = resourceSubtypesByLocale[locale]
-            // get best match
-                ?: LocaleUtils.getBestMatch(locale, resourceSubtypesByLocale.keys) {it}?.let { resourceSubtypesByLocale[it] }
-            subtypesOfLocale?.firstOrNull()
-        }
-        if (subtypes.isEmpty()) {
+        systemSubtypes.addAll(systemLocales.mapNotNull { findResourceSubtypeForLocale(it) })
+        if (systemSubtypes.isEmpty()) {
             // hardcoded fallback to en-US for weird cases
             systemSubtypes.add(resourceSubtypesByLocale[Locale.US]!!.first())
-        } else {
-            systemSubtypes.addAll(subtypes)
         }
         return systemSubtypes
     }
 
     private fun loadResourceSubtypes(resources: Resources) {
+        resourceSubtypesByLocale.clear()
         getResourceSubtypes(resources).forEach {
             resourceSubtypesByLocale.getOrPut(it.locale()) { ArrayList(2) }.add(it)
         }
@@ -249,6 +344,7 @@ object SubtypeSettings {
 
     // requires loadResourceSubtypes to be called before
     private fun loadEnabledSubtypes(context: Context) {
+        enabledSubtypes.clear()
         val prefs = context.prefs()
         val settingsSubtypes = createSettingsSubtypes(prefs.getString(Settings.PREF_ENABLED_SUBTYPES, Defaults.PREF_ENABLED_SUBTYPES)!!)
         for (settingsSubtype in settingsSubtypes) {

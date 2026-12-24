@@ -32,6 +32,7 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.io.FileWriter;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 @RunWith(AndroidJUnit4.class)
@@ -143,23 +144,42 @@ public final class ImeRegressionTest {
         } finally { event.recycle(); }
     }
 
+    private void holdInPlace(String label) {
+        Rect bounds = key(label).getVisibleBounds();
+        long down = SystemClock.uptimeMillis();
+        touch(MotionEvent.ACTION_DOWN, down, bounds.centerX(), bounds.centerY());
+        try {
+            SystemClock.sleep(900);
+        } finally {
+            touch(MotionEvent.ACTION_UP, down, bounds.centerX(), bounds.centerY());
+        }
+    }
+
+    private void holdAndVerify(String label, String expected) {
+        holdInPlace(label);
+        text(expected);
+        step("PASS hold " + label + " -> " + expected);
+    }
+
+    private void holdAllAndVerify(String[][] cases) {
+        StringBuilder expected = new StringBuilder();
+        for (String[] item : cases) {
+            expected.append(item[1]);
+            holdAndVerify(item[0], expected.toString());
+        }
+    }
+
     // KeliBoard #20. Lift in place so no slide can override the default popup.
     @Test public void longPressUsesLanguageOrder() throws Exception {
         String[][] cases = {{"pl", "s", "ś"}, {"cs", "s", "š"}, {"de", "s", "ß"},
-                {"de-DE", "u", "7"}, {"en", "s", "#"}, {"ko", "ㅂ", "ㅃ"}};
+                {"de-DE", "u", "7"}, {"en", "s", "#"}, {"ko", "ㅂ", "ㅃ"},
+                {"it", "e", "è"}, {"vi", "d", "đ"}, {"vi", "e", "è"}, {"ar", "ق", "ڨ"}};
         for (String[] item : cases) {
             scenario("hold-" + item[0]);
             device.waitForIdle();
-            Rect bounds = key(item[1]).getVisibleBounds();
-            long down = SystemClock.uptimeMillis();
-            touch(MotionEvent.ACTION_DOWN, down, bounds.centerX(), bounds.centerY());
-            try {
-                SystemClock.sleep(900);
-            } finally {
-                touch(MotionEvent.ACTION_UP, down, bounds.centerX(), bounds.centerY());
-            }
+            holdInPlace(item[1]);
             text(item[2]);
-            evidence("hold-" + item[0]);
+            evidence("hold-" + item[0] + ("vi".equals(item[0]) ? "-" + item[1] : ""));
             step("PASS " + item[0] + " " + item[1] + " -> " + item[2]);
         }
     }
@@ -390,6 +410,18 @@ public final class ImeRegressionTest {
         UiObject2 editor = device.wait(Until.findObject(By.res(FIXTURE, "smoke_editor").focused(true)), TIMEOUT);
         assertNotNull(editor); editor.click();
         key("q");
+    }
+
+    private void openFreshSmokeEditor() {
+        // Open a new blank smoke fixture editor without changing settings or replaying the scenario.
+        context.startActivity(new Intent(context, EditorActivity.class)
+                .putExtra("plainText", true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        UiObject2 editor = device.wait(Until.findObject(By.res(FIXTURE, "smoke_editor").focused(true)), TIMEOUT);
+        assertNotNull("Fresh smoke fixture editor missing", editor);
+        editor.click();
+        key("q");
+        text("");
     }
 
     private void physicalKey(int action, int code, int meta, int repeat) {
@@ -863,6 +895,79 @@ public final class ImeRegressionTest {
         return item;
     }
 
+    private void refreshCache() {
+        device.waitForIdle();
+        if (android.os.Build.VERSION.SDK_INT >= 34)
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().clearCache();
+    }
+
+    private UiObject2 scrolled(BySelector selector, String description) {
+        for (int attempt = 0; attempt < 12; attempt++) {
+            refreshCache();
+            List<UiObject2> objects = device.findObjects(selector);
+            if (objects != null) for (UiObject2 item : objects) {
+                Rect bounds = item.getVisibleBounds();
+                if (bounds.width() > 0 && bounds.height() > 0 && bounds.left >= 0 && bounds.top >= 0
+                        && bounds.right <= device.getDisplayWidth() && bounds.bottom <= device.getDisplayHeight())
+                    return item;
+            }
+            Rect area = new Rect(0, 0, device.getDisplayWidth(), device.getDisplayHeight());
+            List<UiObject2> scrollables = device.findObjects(By.pkg(target).scrollable(true));
+            if (scrollables != null) for (UiObject2 scrollable : scrollables) {
+                Rect bounds = scrollable.getVisibleBounds();
+                if (bounds.width() > 0 && bounds.height() > 0
+                        && (long) bounds.width() * bounds.height() < (long) area.width() * area.height())
+                    area = bounds;
+            }
+            int x = area.centerX();
+            assertTrue("Could not scroll settings view",
+                    device.swipe(x, area.top + area.height() * 3 / 4, x, area.top + area.height() / 4, 20));
+            device.waitForIdle();
+        }
+        fail("Missing settings item after scrolling: " + description);
+        return null;
+    }
+
+    private UiObject2 scrolledText(String text) {
+        return scrolled(By.pkg(target).text(text), text);
+    }
+
+    private void openLongPressSettings() throws Exception {
+        launchSettings();
+        scrolledText(keyboardString("settings_screen_preferences")).click();
+        scrolledText(keyboardString("long_press_title")).click();
+    }
+
+    private void selectLongPressPreset(String choice) throws Exception {
+        scrolledText(choice).click();
+        scrolledText(context.getString(android.R.string.ok)).click();
+        assertTrue("Long-press dialog must close after OK",
+                device.wait(Until.gone(By.pkg(target).text(context.getString(android.R.string.ok))), TIMEOUT));
+    }
+
+    private void verifyCustomLongPressDetails(String evidenceName) throws Exception {
+        scrolledText(keyboardString("long_press_custom")).click();
+        scrolledText(keyboardString("popup_order"));
+        scrolled(By.pkg(target).textContains(keyboardString("popup_order_summary")), "popup order summary");
+        scrolledText(keyboardString("hint_source"));
+        scrolled(By.pkg(target).textContains(keyboardString("hint_source_summary")), "hint source summary");
+        evidence(evidenceName);
+        scrolledText(context.getString(android.R.string.cancel)).click();
+        assertTrue("Long-press dialog must close on Cancel",
+                device.wait(Until.gone(By.pkg(target).text(context.getString(android.R.string.ok))), TIMEOUT));
+    }
+
+    private void openPolishQwertyLayoutSettings() throws Exception {
+        launchSettings();
+        scrolledText(keyboardString("language_and_layouts_title")).click();
+        device.waitForIdle();
+        scrolledText(keyboardString("text_tap_languages"));
+        scrolled(By.pkg(target).textContains("QWERTY"), "Polish QWERTY layout").click();
+        device.waitForIdle();
+        // Wait for the subtype settings screen to be visible before any scroll can run.
+        settingsText(keyboardString("secondary_locale"));
+    }
+
     @Test public void allColorsAreVisibleAndSearchable() throws Exception {
         scenario("appearance-default");
         openSetting("theme_colors");
@@ -893,24 +998,83 @@ public final class ImeRegressionTest {
 
     @Test public void popupOrderAndHintsExplainDifferentActions() throws Exception {
         scenario("hold-pl");
-        launchSettings();
-        settingsText(keyboardString("settings_screen_preferences")).click();
-        settingsText(keyboardString("popup_order"));
-        settingsText(keyboardString("popup_order_summary"));
-        settingsText(keyboardString("hint_source"));
-        settingsText(keyboardString("hint_source_summary"));
-        evidence("65-popup-order-and-hint-help");
-        device.pressBack();
-        settingsText(keyboardString("language_and_layouts_title")).click();
-        settingsText(keyboardString("text_tap_languages"));
-        UiObject2 polish = device.wait(Until.findObject(By.pkg(target).textContains("QWERTY")), TIMEOUT);
-        assertNotNull("Expected enabled Polish QWERTY layout", polish);
-        polish.click();
-        settingsText(keyboardString("popup_order_and_hint_source"));
-        settingsText(keyboardString("popup_order_summary"));
-        settingsText(keyboardString("hint_source_summary"));
-        evidence("65-polish-layout-help");
+        openLongPressSettings();
+        scrolledText(keyboardString("long_press_preset_numbers_first")).click();
+        scrolledText(context.getString(android.R.string.cancel)).click();
+        assertTrue("Long-press dialog must close on Cancel",
+                device.wait(Until.gone(By.pkg(target).text(context.getString(android.R.string.ok))), TIMEOUT));
+        refreshCache();
+        assertFalse("Cancel must not reveal custom popup settings",
+                device.hasObject(By.pkg(target).text(keyboardString("popup_order_summary"))));
+        openFreshSmokeEditor();
+        holdAndVerify("s", "ś");
+        evidence("65-popup-order-cancel-keeps-default");
+        step("PASS cancel keeps the default Polish long-press result");
+
+        openLongPressSettings();
+        verifyCustomLongPressDetails("65-popup-order-and-hint-help");
+        openPolishQwertyLayoutSettings();
+        scrolledText(keyboardString("long_press_title")).click();
+        verifyCustomLongPressDetails("65-polish-layout-help");
         step("PASS KeliBoard #20: both explanations appear in Preferences and Polish layout settings");
+    }
+
+    @Test public void globalLongPressPresetsChangeActualTyping() throws Exception {
+        scenario("hold-it");
+        holdAndVerify("e", "è");
+        evidence("72-italian-default-before");
+        step("BEFORE hold-it default e -> è");
+
+        openLongPressSettings();
+        selectLongPressPreset(keyboardString("long_press_preset_numbers_first"));
+        openFreshSmokeEditor();
+        holdAllAndVerify(new String[][]{{"e", "3"}, {"u", "7"}, {"i", "8"}, {"o", "9"}, {"a", "@"}});
+        evidence("73-italian-global-numbers-first-after");
+        step("AFTER global numbers-first e,u,i,o,a -> 3789@");
+
+        openLongPressSettings();
+        selectLongPressPreset(keyboardString("long_press_preset_language_first"));
+        openFreshSmokeEditor();
+        holdAllAndVerify(new String[][]{{"e", "è"}, {"u", "ù"}, {"i", "ì"}, {"o", "ò"}, {"a", "à"}});
+        evidence("74-italian-global-language-first-after");
+        step("PASS global presets: numbers-first -> 3789@ and language-first -> èùìòà");
+
+        scenario("hold-de-DE");
+        holdAndVerify("u", "7");
+        evidence("78-german-extended-default-u7");
+        step("BEFORE hold-de-DE default u -> 7");
+
+        openLongPressSettings();
+        selectLongPressPreset(keyboardString("long_press_preset_language_first"));
+        openFreshSmokeEditor();
+        holdAndVerify("u", "ü");
+        evidence("79-german-extended-language-first-u-umlaut");
+        step("PASS German qwertz+ default u -> 7; global language-first u -> ü");
+    }
+
+    @Test public void polishLayoutLongPressOverrideAndGlobalResetChangeActualTyping() throws Exception {
+        scenario("hold-pl");
+        holdAndVerify("s", "ś");
+        evidence("75-polish-default-before");
+        step("BEFORE hold-pl default s -> ś");
+
+        openPolishQwertyLayoutSettings();
+        scrolledText(keyboardString("long_press_title")).click();
+        selectLongPressPreset(keyboardString("long_press_preset_numbers_first"));
+        openFreshSmokeEditor();
+        holdAndVerify("s", "#");
+        evidence("76-polish-layout-numbers-first-after");
+        step("AFTER Polish layout numbers-first s -> #");
+
+        openPolishQwertyLayoutSettings();
+        scrolled(By.pkg(target).textContains(keyboardString("long_press_custom_layout")), "Custom for this layout");
+        scrolledText(keyboardString("long_press_use_global")).click();
+        assertTrue("Use-global reset must clear the layout override",
+                device.wait(Until.gone(By.pkg(target).text(keyboardString("long_press_use_global"))), TIMEOUT));
+        openFreshSmokeEditor();
+        holdAndVerify("s", "ś");
+        evidence("77-polish-global-reset-after");
+        step("PASS Polish layout override -> #; use-global reset -> ś");
     }
 
     private int matchingPixels(Bitmap shot, Rect area, int expected) {

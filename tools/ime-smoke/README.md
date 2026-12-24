@@ -226,3 +226,16 @@ python tools/ime-smoke/run.py --serial "$ANDROID_SERIAL" --output build/ime-inpu
   --instrumentation-timeout 320 --expected-tests 6 \
   --test-class "${suite}#spaceEndsInlineOnlyEmojiSearch,${suite}#inlineEmojiSearchIgnoresSmileysButOpensForKeywords,${suite}#keyCornerRadiusAndOutlinedShiftIconsRenderCleanly,${suite}#allColorsAreVisibleAndSearchable,${suite}#holdingDeleteOnlyShortensComposeSearch,${suite}#longPressUsesLanguageOrder"
 ```
+
+### Long-press regression checks
+
+Run these long-press checks after the standard smoke test and the checks above. The command runs four long-press regression tests on a connected device or emulator.
+
+```sh
+suite=io.github.gplaider.keliboard.imesmoke.ImeRegressionTest
+python tools/ime-smoke/run.py --serial "$ANDROID_SERIAL" --output build/ime-long-press \
+  --instrumentation-timeout 320 --expected-tests 4 \
+  --test-class "${suite}#longPressUsesLanguageOrder,${suite}#popupOrderAndHintsExplainDifferentActions,${suite}#globalLongPressPresetsChangeActualTyping,${suite}#polishLayoutLongPressOverrideAndGlobalResetChangeActualTyping"
+```
+
+These device tests confirm touch long-press typing for several languages, including Italian, Polish, German, Czech, English, Korean, Arabic and Vietnamese. They check the Polish `s` hint and hold example and the German extended (`qwertz+`) choice between default `7` and language-first `ü`. They also check canceling the long-press dialog without changing defaults and the explanation rows in Preferences and Polish layout settings. The tests confirm global preset changes to Italian typing and a Polish layout override followed by resetting to the global choice.

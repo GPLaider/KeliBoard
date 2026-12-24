@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants.Separators
@@ -73,6 +71,8 @@ import helium314.keyboard.settings.ActionRow
 import helium314.keyboard.latin.utils.DefaultButton
 import helium314.keyboard.latin.utils.DeleteButton
 import helium314.keyboard.settings.DropDownField
+import helium314.keyboard.settings.LongPressPopupPreference
+import helium314.keyboard.settings.LongPressPopupScope
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.latin.utils.Theme
@@ -82,7 +82,6 @@ import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.LayoutEditDialog
 import helium314.keyboard.settings.dialogs.ListPickerDialog
 import helium314.keyboard.settings.dialogs.MultiListPickerDialog
-import helium314.keyboard.settings.dialogs.ReorderDialog
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.layoutFilePicker
 import helium314.keyboard.settings.layoutIntent
@@ -102,7 +101,8 @@ fun SubtypeScreen(
     var currentSubtypeString by rememberSaveable { mutableStateOf(initialSubtype.toPref()) }
     val currentSubtype = currentSubtypeString.toSettingsSubtype()
     fun setCurrentSubtype(subtype: SettingsSubtype) {
-        SubtypeUtilsAdditional.changeAdditionalSubtype(currentSubtype, subtype, ctx)
+        if (subtype == currentSubtype) return
+        SubtypeUtilsAdditional.changeAdditionalSubtype(currentSubtype, subtype, ctx, promoteImplicit = true)
         currentSubtypeString = subtype.toPref()
     }
     LaunchedEffect(currentSubtypeString) {
@@ -127,8 +127,6 @@ fun SubtypeScreen(
 
     val availableLocalesForScript = getAvailableSecondaryLocales(ctx, currentSubtype.locale).sortedBy { it.toLanguageTag() }
     var showSecondaryLocaleDialog by remember { mutableStateOf(false) }
-    var showKeyOrderDialog by remember { mutableStateOf(false) }
-    var showHintOrderDialog by remember { mutableStateOf(false) }
     var showMorePopupsDialog by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val customMainLayouts = LayoutUtilsCustom.getLayoutFiles(LayoutType.MAIN, ctx, currentSubtype.locale).map { it.name }
@@ -165,20 +163,11 @@ fun SubtypeScreen(
                         }
                     }
                 }
-                WithSmallTitle(stringResource(R.string.popup_order_and_hint_source)) {
-                    ActionRow(onClick = { showKeyOrderDialog = true }) {
-                        OrderLabel(stringResource(R.string.popup_order), stringResource(R.string.popup_order_summary))
-                        DefaultButton(currentSubtype.getExtraValueOf(ExtraValue.POPUP_ORDER) == null) {
-                            setCurrentSubtype(currentSubtype.without(ExtraValue.POPUP_ORDER))
-                        }
-                    }
-                    ActionRow(onClick = { showHintOrderDialog = true }) {
-                        OrderLabel(stringResource(R.string.hint_source), stringResource(R.string.hint_source_summary))
-                        DefaultButton(currentSubtype.getExtraValueOf(ExtraValue.HINT_ORDER) == null) {
-                            setCurrentSubtype(currentSubtype.without(ExtraValue.HINT_ORDER))
-                        }
-                    }
-                }
+                LongPressPopupPreference(
+                    scope = LongPressPopupScope.LAYOUT,
+                    subtype = currentSubtype,
+                    onSubtypeChange = { setCurrentSubtype(it) },
+                )
                 if (currentSubtype.locale.script() == ScriptUtils.SCRIPT_LATIN) {
                     WithSmallTitle(stringResource(R.string.show_popup_keys_title)) {
                         val explicitValue = currentSubtype.getExtraValueOf(ExtraValue.MORE_POPUPS)
@@ -294,42 +283,6 @@ fun SubtypeScreen(
                     ?.split(Separators.KV)?.map { it.constructLocale() }.orEmpty(),
                 getItemName = { it.localizedDisplayName(ctx.resources) }
             )
-        if (showKeyOrderDialog) {
-            val setting = currentSubtype.getExtraValueOf(ExtraValue.POPUP_ORDER)
-            PopupOrderDialog(
-                onDismissRequest = { showKeyOrderDialog = false },
-                initialValue = setting ?: prefs.getString(
-                    Settings.PREF_POPUP_KEYS_ORDER,
-                    Defaults.PREF_POPUP_KEYS_ORDER
-                )!!,
-                title = stringResource(R.string.popup_order),
-                showDefault = setting != null,
-                onConfirmed = {
-                    setCurrentSubtype(
-                        if (it == null) currentSubtype.without(ExtraValue.POPUP_ORDER)
-                        else currentSubtype.with(ExtraValue.POPUP_ORDER, it)
-                    )
-                }
-            )
-        }
-        if (showHintOrderDialog) {
-            val setting = currentSubtype.getExtraValueOf(ExtraValue.HINT_ORDER)
-            PopupOrderDialog(
-                onDismissRequest = { showHintOrderDialog = false },
-                initialValue = setting ?: prefs.getString(
-                    Settings.PREF_POPUP_KEYS_HINT_ORDER,
-                    Defaults.PREF_POPUP_KEYS_HINT_ORDER
-                )!!,
-                title = stringResource(R.string.hint_source),
-                showDefault = setting != null,
-                onConfirmed = {
-                    setCurrentSubtype(
-                        if (it == null) currentSubtype.without(ExtraValue.HINT_ORDER)
-                        else currentSubtype.with(ExtraValue.HINT_ORDER, it)
-                    )
-                }
-            )
-        }
         if (showMorePopupsDialog) {
             val items = listOf(LocaleKeyboardInfos.POPUP_KEYS_NORMAL, LocaleKeyboardInfos.POPUP_KEYS_MAIN,
                 LocaleKeyboardInfos.POPUP_KEYS_MORE, LocaleKeyboardInfos.POPUP_KEYS_ALL)
@@ -346,54 +299,6 @@ fun SubtypeScreen(
     }
 }
 
-
-@Composable
-private fun RowScope.OrderLabel(title: String, description: String) {
-    Column(Modifier.weight(1f).padding(start = 10.dp, top = 8.dp, bottom = 8.dp)) {
-        Text(title)
-        Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-// from ReorderSwitchPreference
-@Composable
-private fun PopupOrderDialog(
-    onDismissRequest: () -> Unit,
-    initialValue: String,
-    onConfirmed: (String?) -> Unit,
-    title: String,
-    showDefault: Boolean
-) {
-    class KeyAndState(var name: String, var state: Boolean)
-    val items = initialValue.split(Separators.ENTRY).map {
-        KeyAndState(it.substringBefore(Separators.KV), it.substringAfter(Separators.KV).toBoolean())
-    }
-    val ctx = LocalContext.current
-    ReorderDialog(
-        onConfirmed = { reorderedItems ->
-            val value = reorderedItems.joinToString(Separators.ENTRY) { it.name + Separators.KV + it.state }
-            onConfirmed(value)
-        },
-        onDismissRequest = onDismissRequest,
-        onNeutral = { onDismissRequest(); onConfirmed(null) },
-        neutralButtonText = if (showDefault) stringResource(R.string.button_default) else null,
-        items = items,
-        title = { Text(title) },
-        displayItem = { item ->
-            var checked by rememberSaveable { mutableStateOf(item.state) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KeyboardIconsSet.instance.GetIconOrEmpty(item.name)
-                val text = item.name.lowercase().getStringResourceOrName("popup_keys_", ctx)
-                Text(text, Modifier.weight(1f))
-                Switch(
-                    checked = checked,
-                    onCheckedChange = { item.state = it; checked = it }
-                )
-            }
-        },
-        getKey = { it.name }
-    )
-}
 
 @Composable
 private fun MainLayoutRow(

@@ -46,7 +46,9 @@ KeliBoard keeps HeliBoard's layout and theme customization and adds bug fixes, s
 
 - In **Settings > Appearance**, the active theme is marked when **Auto day/night mode** is on. Open **Colors** or **Colors (night)** to select **Pure black (AMOLED)** or edit a custom theme. Choose **Use in light and dark modes** in the editor to share that theme. You can still select a different theme for either mode later.
 - **Main colors** includes the toolbar background, its expand button, and the Enter icon. The expand button follows a custom toolbar color until you set it separately. **All colors** offers more overrides. Search by label or by a theme file ID such as `STRIP_BACKGROUND`.
-- Under **Settings > Preferences**, **Select hint source** controls the small corner labels. **Select popup key order** controls what you type when you hold a key and lift your finger. For example, a Polish keyboard can show `#` on the `s` key and type `ś` on a long press. You can also change these options for individual layouts under **Languages & Layouts**.
+- Under **Settings > Preferences**, open **Long press** to choose how keys behave when you hold them. Pick **Numbers and symbols first** or **Language characters first**. The preview shows a sample of keys with their corner hints and long-press results. Choose **Custom** to edit popup order and hint order separately. Choose **Default** to reset the global settings.
+- On a Polish keyboard, `s` can show `#` as its hint and type `ś` on a long press. On German extended (`qwertz+`) layouts, **Default** types `7` when you hold `u`, while **Language characters first** types `ü`. To override one layout, open **Settings > Languages & Layouts > [layout] > Long press**. **Use global settings** resets only that layout and appears only when it has an override.
+- On first setup, users whose system language is Korean get Korean and English layouts and the **Language switch key** globe. Existing users who have Korean without English can opt in under **Settings > Languages & Layouts** with **Add English and a language switch key**. Existing choices are never reset.
 
 ## Installation
 

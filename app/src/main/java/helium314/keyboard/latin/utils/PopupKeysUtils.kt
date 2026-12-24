@@ -11,10 +11,10 @@ import helium314.keyboard.latin.common.Constants.Separators
 import java.util.Locale
 
 const val POPUP_KEYS_NUMBER = "number"
-private const val POPUP_KEYS_LANGUAGE_PRIORITY = "language_priority"
+const val POPUP_KEYS_LANGUAGE_PRIORITY = "language_priority"
 const val POPUP_KEYS_LAYOUT = "layout"
-private const val POPUP_KEYS_SYMBOLS = "symbols"
-private const val POPUP_KEYS_LANGUAGE = "language"
+const val POPUP_KEYS_SYMBOLS = "symbols"
+const val POPUP_KEYS_LANGUAGE = "language"
 const val POPUP_KEYS_LABEL_DEFAULT = POPUP_KEYS_NUMBER + Separators.KV + true + Separators.ENTRY + POPUP_KEYS_LANGUAGE_PRIORITY +
         Separators.KV + false + Separators.ENTRY + POPUP_KEYS_LAYOUT + Separators.KV + true + Separators.ENTRY +
         POPUP_KEYS_SYMBOLS + Separators.KV + true + Separators.ENTRY + POPUP_KEYS_LANGUAGE + Separators.KV + false
@@ -118,6 +118,31 @@ private fun getHintText(popupSet: PopupSet<*>?, params: KeyboardParams, label: S
         if (hintLabel != null) return hintLabel
     }
     return null
+}
+
+/** True when popup and hint orders are the same full set of enabled popup key types. */
+fun isAlignedPopupOrder(params: KeyboardParams): Boolean =
+    params.mPopupKeyOrder == params.mPopupKeyHintOrder &&
+        params.mPopupKeyOrder.size == allPopupKeyTypes.size &&
+        params.mPopupKeyOrder.containsAll(allPopupKeyTypes)
+
+fun isLetterKeyLabel(text: String?): Boolean {
+    if (text.isNullOrBlank()) return false
+    var hasLetter = false
+    var i = 0
+    while (i < text.length) {
+        val cp = text.codePointAt(i)
+        i += Character.charCount(cp)
+        when {
+            Character.isLetter(cp) -> hasLetter = true
+            Character.getType(cp) == Character.NON_SPACING_MARK.toInt() ||
+                Character.getType(cp) == Character.COMBINING_SPACING_MARK.toInt() ||
+                Character.getType(cp) == Character.ENCLOSING_MARK.toInt() -> Unit
+            cp == 0x200C || cp == 0x200D || cp == 0x200E || cp == 0x200F -> Unit
+            else -> return false
+        }
+    }
+    return hasLetter
 }
 
 private fun getSecondaryLocaleUppercaseLabels(params: KeyboardParams, label: String): List<String> {

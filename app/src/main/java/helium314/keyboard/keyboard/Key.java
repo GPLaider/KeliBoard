@@ -379,6 +379,16 @@ public class Key implements Comparable<Key> {
         };
     }
 
+    @Nullable
+    private static String getFirstPopupHintLabel(@Nullable final PopupKeySpec popup) {
+        if (popup == null || popup.mIconName != null || popup.mLabel == null) return null;
+        if (popup.mCode <= 0 && popup.mCode != KeyCode.MULTIPLE_CODE_POINTS) return null;
+        final String label = popup.mLabel;
+        if (label.isEmpty() || ToolbarUtilsKt.getToolbarKeyStrings().containsValue(label)) return null;
+        if (label.startsWith("!") && label.length() > 1) return null;
+        return label;
+    }
+
     private static int computeHashCode(final Key key) {
         return Arrays.hashCode(new Object[] {
                 key.mX,
@@ -657,6 +667,10 @@ public class Key implements Comparable<Key> {
 
     public final boolean hasHintLabel() {
         return (mLabelFlags & LABEL_FLAGS_HAS_HINT_LABEL) != 0;
+    }
+
+    public final boolean isHintLabelDisabled() {
+        return (mLabelFlags & LABEL_FLAGS_DISABLE_HINT_LABEL) != 0;
     }
 
     public final boolean needsAutoXScale() {
@@ -1148,8 +1162,25 @@ public class Key implements Comparable<Key> {
             }
 
             // hint label
+            final String alignedHintLabel;
+            if ((mLabelFlags & LABEL_FLAGS_DISABLE_HINT_LABEL) == 0
+                    && mBackgroundType == BACKGROUND_TYPE_NORMAL
+                    && mIconName == null
+                    && mPopupKeys != null && mPopupKeys.length > 0
+                    && params.mId.getElement().isAlphabet()
+                    && PopupKeysUtilsKt.isAlignedPopupOrder(params)
+                    && PopupKeysUtilsKt.isLetterKeyLabel(mLabel)) {
+                alignedHintLabel = getFirstPopupHintLabel(mPopupKeys[0]);
+            } else {
+                alignedHintLabel = null;
+            }
             if ((mLabelFlags & LABEL_FLAGS_DISABLE_HINT_LABEL) != 0) {
                 mHintLabel = null;
+                mHintIconName = null;
+            } else if (alignedHintLabel != null) {
+                // Ordered popup and hint settings: the displayed popup is already case/RTL-transformed,
+                // metadata was removed when mPopupKeys was built.
+                mHintLabel = alignedHintLabel;
                 mHintIconName = null;
             } else {
                 // maybe also always null for comma and period keys

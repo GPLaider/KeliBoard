@@ -115,7 +115,7 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
         lateinit var subtype: RichInputMethodSubtype
         var voiceInputKeyEnabled = false
         // When the device is still locked, features like showing the IME setting app need to be locked down.
-        var deviceLocked = Settings.getValues().mIsLocked
+        var deviceLocked = Settings.getValues()?.mIsLocked ?: true
         var numberRowEnabled = false
         var numberRowInSymbols = false
         var languageSwitchKeyEnabled = false
@@ -303,6 +303,10 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
             LayoutParser.clearCache()
             needsReload = true
         }
+
+        /** Runs a throwaway keyboard build (e.g. settings preview) with the same lock as the
+         *  shared keyboard/layout caches to avoid racing live keyboard builds. */
+        internal fun <T> withKeyboardBuildLock(block: () -> T): T = synchronized(cacheLock) { block() }
 
         // used for testing keyboard layout files without actually creating a keyboard
         fun getFakeKeyboardId(element: KeyboardElement): KeyboardId {

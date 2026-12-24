@@ -34,9 +34,11 @@ import java.util.*
 
 @Implements(LocaleManagerCompat::class)
 object ShadowLocaleManagerCompat {
+    var systemLocales: LocaleListCompat = LocaleListCompat.create(Locale.ENGLISH)
+
     @Implementation
     @JvmStatic
-    fun getSystemLocales(context: Context) = LocaleListCompat.create(Locale.ENGLISH)
+    fun getSystemLocales(context: Context) = systemLocales
 }
 
 // why doesn't the original ShadowInputMethodManager simply work?

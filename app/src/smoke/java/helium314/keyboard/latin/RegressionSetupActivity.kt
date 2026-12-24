@@ -34,10 +34,13 @@ class RegressionSetupActivity : Activity() {
         check(packageName.endsWith(".smoke"))
         val scenario = intent.getStringExtra("scenario")
         val settingsSubtype = when (scenario) {
-            "hold-pl", "hold-cs", "hold-de", "hold-en" ->
+            "hold-pl", "hold-cs", "hold-de", "hold-en", "hold-it", "hold-vi" ->
                 SettingsSubtype(Locale.forLanguageTag(scenario.substringAfter("-")), "")
                     .withLayout(LayoutType.MAIN, "qwerty")
             "hold-de-DE" -> SettingsSubtype(Locale.GERMANY, "").withLayout(LayoutType.MAIN, "qwertz+")
+            "hold-ar" -> SettingsSubtype(Locale.forLanguageTag("ar"), "")
+                .withLayout(LayoutType.MAIN, "arabic")
+                .withLayout(LayoutType.SYMBOLS, "symbols_arabic")
             "hold-ko" -> SettingsSubtype(Locale.KOREAN, "").withLayout(LayoutType.MAIN, "korean")
             "pinyin-popups" -> SettingsSubtype(Locale.US, "").withLayout(LayoutType.MAIN, "qwerty")
                 .with(ExtraValue.MORE_POPUPS, LocaleKeyboardInfos.POPUP_KEYS_ALL)
@@ -87,6 +90,12 @@ class RegressionSetupActivity : Activity() {
             putString(Settings.PREF_SELECTED_SUBTYPE, settingsSubtype.toPref())
             putBoolean(Settings.PREF_AUTO_CAP, scenario == "autocap-multiline")
             putBoolean(Settings.PREF_AUTO_CORRECTION, false)
+            if (scenario.startsWith("hold-")) {
+                remove(Settings.PREF_POPUP_KEYS_ORDER)
+                remove(Settings.PREF_POPUP_KEYS_HINT_ORDER)
+                putBoolean(Settings.PREF_SHOW_HINTS, true)
+                putBoolean(Settings.PREF_SHOW_NUMBER_ROW, false)
+            }
             putBoolean(Settings.PREF_SHOW_NUMPAD_KEY, scenario != "utility-keys-hidden")
             putBoolean(Settings.PREF_SHOW_DPAD_KEY, scenario != "utility-keys-hidden")
             putBoolean(Settings.PREF_SHOW_EMOJI_KEY, scenario in listOf("emoji-search-bg", "emoji-search-incognito", "waves-panels"))
@@ -271,7 +280,7 @@ class RegressionSetupActivity : Activity() {
                     helium314.keyboard.keyboard.emoji.EmojiCategory.Category.RECENTS.ordinal)
             }
         }
-        SubtypeSettings.init(this)
+        SubtypeSettings.reloadEnabledSubtypes(this)
         RichInputMethodManager.getInstance().refreshSubtypeCaches()
         KeyboardIconsSet.needsReload = true
         KeyboardSwitcher.getInstance().setThemeNeedsReload()

@@ -76,12 +76,25 @@ object SubtypeUtilsAdditional {
 
     // updates additional subtypes, enabled subtypes, and selected subtype
     @SuppressLint("UseKtx") // easier to understand
-    fun changeAdditionalSubtype(from: SettingsSubtype, to: SettingsSubtype, context: Context) {
+    fun changeAdditionalSubtype(
+        from: SettingsSubtype,
+        to: SettingsSubtype,
+        context: Context,
+        promoteImplicit: Boolean = false,
+    ) {
+        if (promoteImplicit && from == to) return
         val prefs = context.prefs()
         // read now because there may be an intermediate state where the subtype is invalid and thus removed
-        val isSelected = prefs.getString(Settings.PREF_SELECTED_SUBTYPE, Defaults.PREF_SELECTED_SUBTYPE)!!.toSettingsSubtype() == from
-        val isEnabled = prefs.getString(Settings.PREF_ENABLED_SUBTYPES, Defaults.PREF_ENABLED_SUBTYPES)!!.split(Separators.SETS)
-            .any { it.toSettingsSubtype() == from }
+        val storedSelected = prefs.getString(Settings.PREF_SELECTED_SUBTYPE, Defaults.PREF_SELECTED_SUBTYPE)!!.toSettingsSubtype()
+        val explicitEnabled = SubtypeSettings.createSettingsSubtypes(
+            prefs.getString(Settings.PREF_ENABLED_SUBTYPES, Defaults.PREF_ENABLED_SUBTYPES)!!
+        )
+        val implicitEnabled = if (promoteImplicit && explicitEnabled.isEmpty())
+            SubtypeSettings.getImplicitEnabledSubtypes().map { it.toSettingsSubtype() } else emptyList()
+        val isEnabled = explicitEnabled.any { it == from } || implicitEnabled.any { it == from }
+        val effectiveSelected = if (promoteImplicit && isEnabled)
+            SubtypeSettings.getSelectedSubtype(prefs).toSettingsSubtype() else storedSelected
+        val isSelected = effectiveSelected == from
         val additionalSubtypes = SubtypeSettings.createSettingsSubtypes(prefs.getString(Settings.PREF_ADDITIONAL_SUBTYPES, Defaults.PREF_ADDITIONAL_SUBTYPES)!!)
             .toMutableList()
         additionalSubtypes.remove(from)
@@ -94,15 +107,19 @@ object SubtypeUtilsAdditional {
         }
         val editor = prefs.edit()
         editor.putString(Settings.PREF_ADDITIONAL_SUBTYPES, SubtypeSettings.createPrefSubtypes(additionalSubtypes))
-        if (isSelected) {
-            editor.putString(Settings.PREF_SELECTED_SUBTYPE, to.toPref())
-        }
         if (isEnabled) {
-            val enabled = SubtypeSettings.createSettingsSubtypes(prefs.getString(Settings.PREF_ENABLED_SUBTYPES, Defaults.PREF_ENABLED_SUBTYPES)!!)
-                .toMutableList()
+            val enabled = (if (explicitEnabled.isNotEmpty()) explicitEnabled else implicitEnabled).toMutableList()
             enabled.remove(from)
             enabled.add(to)
             editor.putString(Settings.PREF_ENABLED_SUBTYPES, SubtypeSettings.createPrefSubtypes(enabled))
+            if (promoteImplicit) {
+                // pin the effective selection so alphabetical sorting cannot switch keyboards
+                editor.putString(Settings.PREF_SELECTED_SUBTYPE, (if (isSelected) to else effectiveSelected).toPref())
+            } else if (isSelected) {
+                editor.putString(Settings.PREF_SELECTED_SUBTYPE, to.toPref())
+            }
+        } else if (isSelected) {
+            editor.putString(Settings.PREF_SELECTED_SUBTYPE, to.toPref())
         }
         prefs.all.filterKeys { it.startsWith(Settings.PREF_SAVED_APP_SUBTYPE_PREFIX) }
             .filterValues { it.toString().toSettingsSubtype() == from }.forEach { editor.putString(it.key, to.toPref()) }

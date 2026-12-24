@@ -6,13 +6,16 @@ import android.os.Build
 import android.view.inputmethod.InputMethodSubtype
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,11 +59,12 @@ fun LanguageScreen(
     onClickBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val sortedSubtypes by remember { mutableStateOf(getSortedSubtypes(ctx)) }
+    var sortedSubtypes by remember { mutableStateOf(getSortedSubtypes(ctx)) }
     val b = (LocalContext.current.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
     if ((b?.value ?: 0) < 0)
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
     val enabledSubtypes = SubtypeSettings.getEnabledSubtypes()
+    val implicitSubtypes = SubtypeSettings.getImplicitEnabledSubtypes().mapTo(HashSet()) { it.toSettingsSubtype() }
     SearchScreen(
         onClickBack = onClickBack,
         title = {
@@ -79,12 +83,35 @@ fun LanguageScreen(
                     .splitOnWhitespace().any { it.startsWith(term, true) }
             }
         },
-        itemContent = { SubtypeRow(it, it in enabledSubtypes) }
+        itemContent = { subtype ->
+            val isExplicitEnabled = subtype in enabledSubtypes
+            val isImplicitEnabled = !isExplicitEnabled && subtype.toSettingsSubtype() in implicitSubtypes
+            SubtypeRow(
+                subtype = subtype,
+                isEnabled = isExplicitEnabled || isImplicitEnabled,
+                isImplicitEnabled = isImplicitEnabled,
+                switchEnabled = !isImplicitEnabled || implicitSubtypes.size > 1,
+                showAddEnglish = SubtypeSettings.shouldOfferEnglishSetup(subtype),
+                onAddEnglish = {
+                    if (SubtypeSettings.addEnglishWithLanguageSwitch(ctx)) {
+                        sortedSubtypes = getSortedSubtypes(ctx)
+                        (ctx.getActivity() as? SettingsActivity)?.prefChanged()
+                    }
+                },
+            )
+        }
     )
 }
 
 @Composable
-private fun SubtypeRow(subtype: InputMethodSubtype, isEnabled: Boolean) {
+private fun SubtypeRow(
+    subtype: InputMethodSubtype,
+    isEnabled: Boolean,
+    isImplicitEnabled: Boolean,
+    switchEnabled: Boolean,
+    showAddEnglish: Boolean,
+    onAddEnglish: () -> Unit,
+) {
     val ctx = LocalContext.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -109,15 +136,32 @@ private fun SubtypeRow(subtype: InputMethodSubtype, isEnabled: Boolean) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            if (isImplicitEnabled)
+                Text(
+                    text = stringResource(R.string.language_system_layout_in_use),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            if (showAddEnglish)
+                TextButton(
+                    onClick = onAddEnglish,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_add_english_and_language_switch_key),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
         }
         Switch(
             checked = isEnabled,
             onCheckedChange = {
                 if (it && !dictsAvailable(subtype.locale(), ctx))
                     showNoDictDialog = true
-                if (it) SubtypeSettings.addEnabledSubtype(ctx.prefs(), subtype)
-                else SubtypeSettings.removeEnabledSubtype(ctx, subtype)
-            }
+                SubtypeSettings.setSubtypeEnabledFromUi(ctx, subtype, it)
+            },
+            enabled = switchEnabled,
         )
         if (showNoDictDialog)
             MissingDictionaryDialog({ showNoDictDialog = false }, subtype.locale())
