@@ -102,8 +102,7 @@ public final class InputAttributes {
         final boolean noMicrophone = mIsPasswordField
                 || InputTypeUtils.isEmailVariation(variation)
                 || hasNoMicrophoneKeyOption()
-                || !RichInputMethodManager.isInitialized() // avoid crash when only using spell checker
-                || !RichInputMethodManager.getInstance().isShortcutImeReady();
+                || !RichInputMethodManager.isInitialized();
         mShouldShowVoiceInputKey = !noMicrophone;
 
         mDisableGestureFloatingPreviewText = InputAttributes.inPrivateImeOptions(
@@ -160,7 +159,9 @@ public final class InputAttributes {
     }
 
     private boolean hasNoMicrophoneKeyOption() {
-        return InputAttributes.inPrivateImeOptions(mPackageNameForPrivateImeOptions, NO_MICROPHONE, mEditorInfo);
+        return inPrivateImeOptions(mPackageNameForPrivateImeOptions, NO_MICROPHONE, mEditorInfo)
+                || inPrivateImeOptions(null, NO_MICROPHONE, mEditorInfo)
+                || inPrivateImeOptions("com.google.android.inputmethod.latin", NO_MICROPHONE, mEditorInfo);
     }
 
     @SuppressWarnings("unused")

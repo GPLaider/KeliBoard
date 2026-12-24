@@ -21,6 +21,9 @@ import android.view.inputmethod.InputMethodInfo
 import android.widget.LinearLayout
 import androidx.core.content.edit
 import helium314.keyboard.event.Event
+import helium314.keyboard.latin.VoiceMode
+import helium314.keyboard.settings.SettingsActivity2
+import org.robolectric.Shadows.shadowOf
 import helium314.keyboard.keyboard.ColorSetting
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.KeyDetector
@@ -396,6 +399,56 @@ class P2UiAndUsabilityTest {
         return assertNotNull(v1Style.getBundle("chip_style"))
     }
 
+    @Test fun restrictedEditorsNeverOpenVoiceSetup() {
+        val app = shadowOf(latinIME.application)
+        for (type in listOf(InputType.TYPE_NULL, InputType.TYPE_CLASS_NUMBER,
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)) {
+            ShadowInputMethodService.currentInputType = type
+            latinIME.onCodeInput(KeyCode.VOICE_INPUT, 0, 0, false)
+            assertNull(app.nextStartedActivity)
+        }
+        ShadowInputMethodService.currentInputType = InputType.TYPE_CLASS_TEXT
+        for (option in listOf("noMicrophoneKey", "com.google.android.inputmethod.latin.noMicrophoneKey",
+            latinIME.packageName + ".noMicrophoneKey")) {
+            ShadowInputMethodService.currentPrivateImeOptions = option
+            latinIME.onCodeInput(KeyCode.VOICE_INPUT, 0, 0, false)
+            assertNull(app.nextStartedActivity)
+        }
+        ShadowInputMethodService.currentPrivateImeOptions = null
+    }
+
+    @Test fun firstVoicePressRequiresExplicitChoiceEvenWithAnExternalIme() {
+        val prefs = latinIME.prefs()
+        val original = prefs.getString(VoiceMode.KEY, null)
+        try {
+            val voice = InputMethodInfo("org.example.voice", "VoiceImeService", "Voice IME", null)
+            ShadowInputMethodManager2.shortcutInputMethods = mapOf(voice to emptyList())
+            RichInputMethodManager.getInstance().updateShortcutIme()
+            prefs.edit(commit = true) { remove(VoiceMode.KEY) }
+            val app = shadowOf(latinIME.application)
+            repeat(2) {
+                latinIME.onCodeInput(KeyCode.VOICE_INPUT, 0, 0, false)
+                val intent = assertNotNull(app.nextStartedActivity)
+                assertEquals(SettingsActivity2::class.java.name, intent.component?.className)
+                assertTrue(intent.getBooleanExtra("open_voice", false))
+                assertNull(VoiceMode.read(prefs))
+            }
+            for (mode in VoiceMode.entries) {
+                prefs.edit(commit = true) { putString(VoiceMode.KEY, mode.name) }
+                assertEquals(mode, VoiceMode.read(prefs))
+            }
+            prefs.edit(commit = true) { putString(VoiceMode.KEY, "obsolete") }
+            assertNull(VoiceMode.read(prefs))
+        } finally {
+            prefs.edit(commit = true) { putString(VoiceMode.KEY, original) }
+        }
+    }
+
     // https://github.com/HeliBorg/HeliBoard/issues/2206
     @Test fun emptySubtypeVoiceImeIsRecognizedAndRefreshesToolbarVoiceKey() {
         val voiceImi = InputMethodInfo("org.example.voice", "VoiceImeService", "Voice IME", null)
@@ -419,7 +472,7 @@ class P2UiAndUsabilityTest {
             latinIME.mHandler.onStartInputView(editorInfo, false)
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
 
-            assertFalse(Settings.getValues().mShowsVoiceInputKey)
+            assertTrue(Settings.getValues().mShowsVoiceInputKey, "First-use setup must work without an external IME")
 
             // Now shortcut IME reports an entry with an empty subtype list (the #2206 regression).
             ShadowInputMethodManager2.shortcutInputMethods = mapOf(voiceImi to emptyList())
@@ -427,7 +480,7 @@ class P2UiAndUsabilityTest {
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
 
             assertTrue(richImm.isShortcutImeReady, "Voice IME with empty subtype list must still be recognized as ready")
-            assertTrue(Settings.getValues().mShowsVoiceInputKey, "LatinIME callback must refresh SettingsValues.mShowsVoiceInputKey")
+            assertTrue(Settings.getValues().mShowsVoiceInputKey, "External availability must not hide setup")
 
             // Password fields must still suppress the voice key even when shortcut IME is ready.
             ShadowInputMethodService.currentInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
