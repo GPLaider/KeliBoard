@@ -1,0 +1,6 @@
+- Einstellungen für langes Drücken mit Live-Vorschau (91 Sprachen, 131 Layouts).
+- Koreanische Neuinstallationen: Koreanisch, Englisch und Sprachwechseltaste; bestehende Nutzer können aktivieren.
+- Indische Rupie (₹) in Währungs-Popups.
+- Zwischenablageleiste maskiert OTPs, Kartennummern, Token und Geheimnisse.
+- Klarere Enter-Langdruck-Reihenfolge, Leertaste, Numpad/D-Pad und Symbolleiste.
+- Korrekturen: Vorschläge mit führenden Ziffern, niederländische Apostrophe und Schrägstriche in URLs.

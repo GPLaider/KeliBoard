@@ -8,6 +8,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+## [4.0.8] - 2026-12-24 (4080)
+
+### Added
+
+- Unified **Long press** preferences under **Settings > Preferences** and per-language screens with **Numbers and symbols first**, **Language characters first**, **Custom**, and **Default** presets plus a live key preview across 91 languages and 131 layouts, localized in 14 languages. [#22](https://github.com/GPLaider/KeliBoard/issues/22)
+- Fresh installs on Korean system locales start with Korean, English, and the language switch key; existing Korean users can opt in with one tap under **Settings > Languages & Layouts** without resetting existing choices.
+- Indian Rupee (`₹`) added to generic and major currency popup lists. [HeliBorg/HeliBoard#2994](https://github.com/HeliBorg/HeliBoard/issues/2994)
+- Clipboard suggestion strip now masks sensitive patterns (OTPs, Luhn-validated card numbers, JWTs, hex/PEM/SSH secrets, seed phrases, and secret keywords) and hides quick-pin for them while keeping history storage rules unchanged. [HeliBorg/HeliBoard#2491](https://github.com/HeliBorg/HeliBoard/pull/2491)
+
+### Changed
+
+- Enter long-press navigation shortcuts keep a consistent left-to-right order across 2-, 3-, and 4-key popups, and the spacebar clears its language label again when returning to a single language matching the system language. [HeliBorg/HeliBoard#2946](https://github.com/HeliBorg/HeliBoard/discussions/2946)
+- Closing Numpad or D-pad after switching directly between the two returns to the base layout instead of bouncing between overlays. [HeliBorg/HeliBoard#2693](https://github.com/HeliBorg/HeliBoard/pull/2693)
+- Expandable toolbar state is preserved when closing and reopening the keyboard. [HeliBorg/HeliBoard#2694](https://github.com/HeliBorg/HeliBoard/pull/2694)
+
+### Fixed
+
+- Picking a suggestion for a word starting with digits replaces the full word instead of duplicating the leading digits. [HeliBorg/HeliBoard#2636](https://github.com/HeliBorg/HeliBoard/pull/2636)
+- Dutch (`nl`) auto-capitalization keeps sentence-start elided apostrophes (`'t`, `'s`, `'n`, `'k`, `'m`) lowercase and capitalizes the following word. [HeliBorg/HeliBoard#2988](https://github.com/HeliBorg/HeliBoard/issues/2988)
+- Slashes (`/`) act as word boundaries in URL fields so path segments are not underlined as a single word. [HeliBorg/HeliBoard#2916](https://github.com/HeliBorg/HeliBoard/issues/2916)
+
 ## [4.0.7] - 2026-12-17 (4070)
 
 ### Added
@@ -214,7 +235,8 @@ Partly addressed
 
 Earlier Korean preview builds are listed on the [releases page](https://github.com/GPLaider/KeliBoard/releases).
 
-[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v4.0.7...main
+[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v4.0.8...main
+[4.0.8]: https://github.com/GPLaider/KeliBoard/compare/v4.0.7...v4.0.8
 [4.0.7]: https://github.com/GPLaider/KeliBoard/compare/v4.0.6...v4.0.7
 [4.0.6]: https://github.com/GPLaider/KeliBoard/compare/v4.0.5...v4.0.6
 [4.0.5]: https://github.com/GPLaider/KeliBoard/compare/v4.0.4...v4.0.5

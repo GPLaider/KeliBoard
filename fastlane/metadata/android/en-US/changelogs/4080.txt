@@ -1,0 +1,6 @@
+- Unified Long press presets with live key preview for 91 languages and 131 layouts.
+- Korean-locale fresh installs start with Korean, English and the language switch key; existing users can opt in with one tap.
+- Indian Rupee (₹) in currency popups.
+- Clipboard strip masks OTPs, card numbers, tokens and secrets.
+- Clearer Enter long-press order, spacebar language label, Numpad/D-pad and toolbar state.
+- Fixed digit-leading suggestions, Dutch apostrophes and URL slashes.
