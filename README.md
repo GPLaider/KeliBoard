@@ -40,6 +40,7 @@ KeliBoard keeps HeliBoard's layout and theme customization and adds bug fixes, s
 - Provides word suggestions, spell checking, emoji search, inline `:emoji` lookup, and multilingual typing.
 - Includes one-handed, split, floating, numpad, and D-pad modes, plus a customizable toolbar and pinned strip keys.
 - Supports optional glide typing when you import a separately supplied compatible swipe library.
+- Offers opt-in offline voice typing built with source-built `whisper.cpp` / `ggml` (MIT): four curated SHA-256-verified MIT Whisper models plus free import of compatible local GGML `.bin` files, system on-device speech, and external voice IME modes. Requests `RECORD_AUDIO` only when voice input is enabled and keeps zero `INTERNET` permission. See [docs/voice-input.md](docs/voice-input.md).
 - Exports and restores settings, themes, custom layouts, dictionaries, and optional history through local ZIP backups.
 
 ### Customize colors and long presses

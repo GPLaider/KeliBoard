@@ -88,14 +88,10 @@ internal class VoicePanel(
         halo.animate().scaleX(scale).scaleY(scale).setDuration(105).start()
     }
     private fun ready(pack: VoicePack?) {
-        limit = if (pack == null || pack.engine == Engine.STREAM) 60 else 28
+        limit = if (pack == null) 60 else 30
         title.text = pack?.title ?: context.getString(R.string.voice_system)
         status.setText(R.string.dictate_ready)
-        subtitle.setText(when (pack?.engine) {
-            null -> R.string.voice_system
-            Engine.STREAM -> R.string.dictate_live
-            else -> R.string.dictate_offline
-        })
+        subtitle.setText(if (pack == null) R.string.voice_system else R.string.dictate_offline)
         rows.forEach { (model, row) ->
             row.setTextColor(if (model == pack) accent else ink)
             row.isSelected = model == pack

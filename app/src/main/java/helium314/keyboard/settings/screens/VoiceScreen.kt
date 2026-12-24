@@ -11,6 +11,7 @@ import androidx.annotation.RequiresApi
 import helium314.keyboard.latin.speechTag
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,6 +53,9 @@ fun VoiceScreen(back: () -> Unit) {
     var progress by remember { mutableIntStateOf(0) }
     var removal by remember { mutableStateOf<VoicePack?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var importingCustom by remember { mutableStateOf(false) }
+    var customList by remember { mutableStateOf(VoiceModels.customPacks(context)) }
+    var autoLang by remember { mutableStateOf(prefs.getBoolean(VoiceModels.KEY_AUTO_LANG, false)) }
     var allowed by remember { mutableStateOf(VoiceSession.permitted(context)) }
     DisposableEffect(context) {
         val lifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
@@ -84,6 +88,43 @@ fun VoiceScreen(back: () -> Unit) {
             }
         }
     }
+    val customPicker = filePicker { uri ->
+        scope.launch {
+            busy = true
+            importingCustom = true
+            try {
+                var displayName: String? = null
+                var expectedBytes: Long? = null
+                runCatching {
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                        null, null, null
+                    )?.use { cursor ->
+                        if (!cursor.moveToFirst()) return@use
+                        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (nameIndex >= 0 && !cursor.isNull(nameIndex))
+                            displayName = cursor.getString(nameIndex)
+                        val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (sizeIndex >= 0 && !cursor.isNull(sizeIndex))
+                            expectedBytes = cursor.getLong(sizeIndex)
+                    }
+                }
+                progress = 0
+                val pack = VoiceModels.installCustom(context, uri, displayName, expectedBytes) { progress = it }
+                prefs.edit().putString(VoiceModels.KEY, pack.id).apply()
+                active = pack
+                customList = VoiceModels.customPacks(context)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.voice_custom_bad_file, Toast.LENGTH_LONG).show()
+            } finally {
+                importingCustom = false
+                busy = false
+            }
+        }
+    }
     SearchSettingsScreen(back, stringResource(R.string.voice), emptyList()) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.voice_choose), style = MaterialTheme.typography.titleMedium)
@@ -109,8 +150,22 @@ fun VoiceScreen(back: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.voice_model), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.voice_help), style = MaterialTheme.typography.bodySmall)
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.voice_auto_lang))
+                        Text(stringResource(R.string.voice_auto_lang_detail),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = autoLang, enabled = !busy, onCheckedChange = {
+                        autoLang = it
+                        prefs.edit().putBoolean(VoiceModels.KEY_AUTO_LANG, it).apply()
+                    })
+                }
                 if (active != null) Text(stringResource(R.string.voice_selected, active!!.title),
-                    color = MaterialTheme.colorScheme.primary)
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
                 for (pack in packs) {
                     val expanded = selected == pack.id
                     val installed = pack.installed(context)
@@ -126,11 +181,11 @@ fun VoiceScreen(back: () -> Unit) {
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         if (expanded) Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
-                            Text("k2-fsa  ·  " + pack.license, style = MaterialTheme.typography.labelSmall)
+                            Text("whisper.cpp (ggml)  ·  " + pack.license, style = MaterialTheme.typography.labelSmall)
                             if (pack.bytes > 500000000L)
                                 Text(stringResource(R.string.voice_large), style = MaterialTheme.typography.bodySmall)
                             when {
-                                busy -> {
+                                busy && !importingCustom -> {
                                     LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
                                     Text(stringResource(R.string.voice_installing, progress))
                                 }
@@ -158,6 +213,45 @@ fun VoiceScreen(back: () -> Unit) {
                         }
                     }
                 }
+                Spacer(Modifier.height(20.dp))
+                Text(stringResource(R.string.voice_custom_section), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.voice_custom_hint), style = MaterialTheme.typography.bodySmall)
+                for (pack in customList) {
+                    val installed = pack.installed(context)
+                    OutlinedCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                            Text(pack.title, style = MaterialTheme.typography.titleMedium,
+                                color = if (active == pack) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface)
+                            val size = String.format(Locale.ROOT, "%.1f MB", pack.bytes / 1000000.0)
+                            Text(stringResource(pack.language) + " · " + size +
+                                if (installed) " · " + stringResource(R.string.voice_installed) else "",
+                                style = MaterialTheme.typography.bodySmall)
+                            Row {
+                                if (installed && active != pack) Button(onClick = {
+                                    prefs.edit().putString(VoiceModels.KEY, pack.id).apply()
+                                    active = pack
+                                }) { Text(stringResource(R.string.voice_activate)) }
+                                TextButton(onClick = { removal = pack }) { Text(stringResource(R.string.remove)) }
+                            }
+                        }
+                    }
+                }
+                Button(
+                    onClick = {
+                        customPicker.launch(
+                            Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType("*/*")
+                        )
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.padding(top = 8.dp)
+                ) { Text(stringResource(R.string.voice_custom_import)) }
+                if (busy && importingCustom) {
+                    LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    Text(stringResource(R.string.voice_installing, progress))
+                }
                 removal?.let { pack ->
                     AlertDialog(onDismissRequest = { removal = null },
                         title = { Text(stringResource(R.string.remove)) },
@@ -169,6 +263,7 @@ fun VoiceScreen(back: () -> Unit) {
                                 try {
                                     VoiceModels.remove(context, pack)
                                     active = VoiceModels.current(context)
+                                    customList = VoiceModels.customPacks(context)
                                 } finally { busy = false }
                             }
                         }) { Text(stringResource(R.string.remove)) } },

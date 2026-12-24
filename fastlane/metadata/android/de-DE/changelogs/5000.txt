@@ -1,0 +1,5 @@
+- Eingebaute Offline-Spracheingabe mit whisper.cpp (ggml); weiterhin keine INTERNET-Berechtigung.
+- 4 kuratierte, SHA-256-geprüfte MIT-Whisper-Modelle plus freier Import eigener GGML-.bin-Modelle.
+- Neuer Schalter „Gesprochene Sprache automatisch erkennen“.
+- Lokale Modelle, System-Spracherkennung auf dem Gerät oder externe Sprach-IME wählen.
+- RECORD_AUDIO ist optional; Spracheingabe in Passwort-, OTP- und Direct-Boot-Feldern gesperrt.

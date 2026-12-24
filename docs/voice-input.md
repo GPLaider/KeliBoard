@@ -4,7 +4,7 @@ Open Settings → Voice input, or tap the microphone in a normal text field. The
 
 | Mode | Requirements | Processing |
 | --- | --- | --- |
-| Local | Android 8 or later, microphone access and an imported model | KeliBoard runs sherpa-onnx inside the keyboard process. The tar reader uses FileTime. |
+| Local | Microphone access and an imported Whisper model | KeliBoard runs a vendored `whisper.cpp` engine inside the keyboard process. |
 | System on-device | Android 12 or later, microphone access and a compatible recognition service | Android selects the on-device service. Pack inspection and download requests require Android 13. Download callbacks require Android 14. |
 | External | An available voice IME | Switches keyboards. The other IME controls recording and may use a server. |
 
@@ -12,18 +12,18 @@ Local and system modes check microphone access before use. Press the microphone 
 
 ## Local model installation
 
-1. Choose a model and open the download in a browser. The browser handles the transfer from [k2-fsa releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models).
-2. Use the Android document picker to select the original tar.bz2 archive. Allow space for the downloaded file, a temporary copy and the extracted model.
-3. The importer checks the byte count and SHA-256 before decompression. It writes only the expected components to a staging directory in private no-backup storage. The app installs that directory after every component is present. Removing the model leaves the browser download alone.
+1. Choose a curated Whisper model or import a custom one.
+2. Curated models are the official MIT-licensed single-file GGML weights from [ggml-org/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp). Open the download link in a browser and import the resulting `.bin` file.
+3. The importer checks the byte count and SHA-256 digest, confirms the GGML header, and atomically renames a staging file into private no-backup storage. Removing a model deletes only the imported copy; browser downloads are left alone.
 
-The APK contains the recognition runtime. Model weights are separate downloads. Zipformer Streaming supports interim text in compatible editors. Other local models transcribe after recording. Local sessions have a 60-second limit for streaming and 28 seconds otherwise. Large models can exhaust memory. The catalog contains model-specific terms, including a non-commercial Korean Moonshine model. Review each upstream license before redistribution.
+Custom models can be imported freely from any compatible `whisper.cpp` GGML `.bin` file on the device. No checksum is required for custom files, but the importer validates the GGML header and file size before activation. Custom models are stored separately and appear in the keyboard voice panel switcher alongside curated models.
+
+The vendored `whisper.cpp` v1.9.6 (`ggml`) runtime is built from source with NDK 28 from `app/src/main/jni/whisper/Android.mk`; its MIT license is shipped in `app/src/main/assets/voice-licenses/whisper.cpp-MIT.txt`. Warm model contexts are cached for up to 90 seconds and released when the keyboard reports low memory or a model is removed. Recordings are limited to 30 seconds, Whisper's optimal window. By default the active keyboard language is passed to Whisper; auto-detection can be enabled in Settings. Large models can exhaust memory.
 
 ## Build and distribution review
 
-Use the repository's usual Gradle commands. The first build needs Maven Central and the [sherpa-onnx 2.0.3 release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3). Gradle resolves four Apache Commons JARs and the sherpa-onnx Android AAR as five non-transitive inputs. The GitHub repository is restricted to one module. The coordinate is a local Ivy mapping to a release asset. The filenames and SHA-256 values live in app/voice-deps.sha256. No bootstrap script or prefilled voice-libs directory is required. An offline build requires a populated Gradle cache.
+Use the repository's usual Gradle commands. No external voice dependency, prebuilt AAR or Ivy repository is used: the runtime is compiled from the vendored `whisper.cpp` / `ggml` sources, and the native module uses deterministic flags (fixed source path remapping, `--build-id=none`, fixed page size) to support reproducible and F-Droid builds. There is no bootstrap script or prefilled voice-libs directory.
 
-Review artifact provenance, licenses, ABI support and hashes before changing the pins. The hashes detect byte changes. They cannot establish how the published binaries were built. The three newer model archives had publisher-provided digests. The five older Zipformer and Whisper pins were calculated from the initial downloads.
+Curated model files are independent downloads pinned by SHA-256 in `app/src/main/java/helium314/keyboard/latin/VoiceCatalog.kt`. Review license and provenance before changing the pins.
 
-The native AAR substantially increases APK size. Its prebuilt JNI and ONNX Runtime components need a source-build plan and license review for F-Droid. Review the optional model catalog, particularly restricted models, separately. No F-Droid build or reproducibility claim is made here. Consider a distribution variant without the bundled runtime if required by maintainers.
-
-The keyboard requests RECORD_AUDIO and declares the microphone optional. It has no INTERNET permission. The browser, system speech service and external IME have their own permissions. Do not infer their network behavior from the keyboard manifest.
+The keyboard requests RECORD_AUDIO only when the user activates a voice mode and declares the microphone optional. It declares no INTERNET permission. The browser, system speech service and external IME have their own permissions. Do not infer their network behavior from the keyboard manifest.

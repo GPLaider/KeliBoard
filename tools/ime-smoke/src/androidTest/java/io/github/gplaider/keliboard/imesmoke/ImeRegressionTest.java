@@ -1779,4 +1779,21 @@ public final class ImeRegressionTest {
         evidence("46-p2-split-emoji-grid");
         step("PASS #2417/#2869/#2678: Custom actionLabel Search action, non-focusable language picker, and 600% split emoji grid all work");
     }
+
+    @Test public void voiceSettingsShowsWhisperCatalogAndCustomImport() throws Exception {
+        launchSettings();
+        scrolledText(keyboardString("voice")).click();
+        device.waitForIdle();
+        scrolledText(keyboardString("voice_choose"));
+        scrolledText(keyboardString("voice_local")).click();
+        device.waitForIdle();
+        scrolledText(keyboardString("voice_auto_lang"));
+        scrolledText("Whisper Tiny (Q5_1)");
+        scrolledText("Whisper Base (Q5_1)");
+        evidence("47-voice-whisper-catalog");
+        scrolledText(keyboardString("voice_custom_section"));
+        scrolledText(keyboardString("voice_custom_import"));
+        evidence("48-voice-custom-import");
+        step("PASS v5.0.0: Voice settings show local Whisper MIT catalog, auto-detect language switch, and custom GGML model import");
+    }
 }

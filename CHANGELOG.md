@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-25 (5000)
+
+### Added
+
+- Built-in offline local voice typing powered by source-built `whisper.cpp` (`v1.9.6` / `ggml`, MIT) across all four Android ABIs, with runtime ARM64 FP16/DOTPROD acceleration, zero new external binary dependencies, and no `INTERNET` permission.
+- Voice input settings (**Settings > Voice**) supporting three explicit modes: **Local voice recognition**, **System on-device speech** (with regional `ko-KR` language pack handling on Android 12+), and **External voice IME**.
+- Four curated SHA-256-verified MIT Whisper quantized models (`Tiny Q5_1`, `Base Q5_1`, `Small Q5_1`, `Large v3 Turbo Q5_0`) plus free import of any compatible local `whisper.cpp` GGML (`.bin`) model from device storage.
+- Opt-in microphone permission (`RECORD_AUDIO`, optional hardware feature), automatic language hint from the active keyboard subtype with an **Auto-detect spoken language** toggle, immediate cancellation during decoding, and privacy guards blocking voice input in password, OTP, no-personalized-learning, and Direct Boot locked fields.
+- In-keyboard voice panel with live microphone level indicator, quick switcher across installed curated and custom models, and one-tap return to the keyboard.
+
 ## [4.0.8] - 2026-12-24 (4080)
 
 ### Added
@@ -235,7 +245,8 @@ Partly addressed
 
 Earlier Korean preview builds are listed on the [releases page](https://github.com/GPLaider/KeliBoard/releases).
 
-[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v4.0.8...main
+[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v5.0.0...main
+[5.0.0]: https://github.com/GPLaider/KeliBoard/compare/v4.0.8...v5.0.0
 [4.0.8]: https://github.com/GPLaider/KeliBoard/compare/v4.0.7...v4.0.8
 [4.0.7]: https://github.com/GPLaider/KeliBoard/compare/v4.0.6...v4.0.7
 [4.0.6]: https://github.com/GPLaider/KeliBoard/compare/v4.0.5...v4.0.6

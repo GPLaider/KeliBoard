@@ -1,0 +1,5 @@
+upstream: https://github.com/ggml-org/whisper.cpp
+tag: v1.9.6
+commit: 96ec4d9823e9d0211944172da35f9f29134af990
+tarball_sha256: 7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
+license: MIT

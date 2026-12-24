@@ -42,9 +42,12 @@ class VoiceSession(private val ime: LatinIME) {
     private var job: Job? = null
     private var generation = 0
     @Volatile private var finishing = false
+    @Volatile private var activeEngine: SpeechEngine? = null
 
     fun cancel() {
         generation++
+        activeEngine?.abort()
+        activeEngine = null
         job?.cancel()
         job = null
         system?.destroy()
@@ -92,7 +95,7 @@ class VoiceSession(private val ime: LatinIME) {
         val frame = root.findViewById<View>(R.id.main_keyboard_frame) ?: return
         if (frame.height <= 0) return
         val local = mode == VoiceMode.LOCAL
-        val models = if (local) packs.filter { it.installed(ime) } else emptyList()
+        val models = if (local) VoiceModels.allInstalled(ime) else emptyList()
         val selected = if (local) VoiceModels.current(ime) else null
         val view = VoicePanel(anchor.context, models, selected, { pack ->
             ime.prefs().edit().putString(VoiceModels.KEY, pack.id).apply()
@@ -125,8 +128,7 @@ class VoiceSession(private val ime: LatinIME) {
             return cancel()
         view.busy(false)
         val rich = ime.mInputLogic.mConnection
-        val live = mode == VoiceMode.LOCAL && VoiceModels.current(ime)?.engine == Engine.STREAM &&
-            connection.getSelectedText(0).isNullOrEmpty()
+        val live = false
         var pending = ""
         fun preview(text: String) {
             if (id != generation || connection !== ime.currentInputConnection || isDeviceLocked(ime)) return
@@ -159,9 +161,15 @@ class VoiceSession(private val ime: LatinIME) {
                 job = scope.launch {
                     try {
                         val result = withContext(Dispatchers.IO) {
-                            VoiceModels.listen(ime, { finishing }, { value ->
-                                view.post { if (generation == id) view.level(value) }
-                            }) { partial ->
+                            VoiceModels.listen(
+                                ime,
+                                imm.currentSubtypeLocale.toLanguageTag(),
+                                { finishing },
+                                onEngineReady = { activeEngine = it },
+                                level = { value ->
+                                    view.post { if (generation == id) view.level(value) }
+                                }
+                            ) { partial ->
                                 withContext(Dispatchers.Main) {
                                     when {
                                         partial == null -> view.busy(true)
@@ -213,8 +221,7 @@ class VoiceSession(private val ime: LatinIME) {
 
     companion object {
         internal fun available(ctx: Context, mode: VoiceMode) = when (mode) {
-            // Commons Compress reads tar timestamps using java.nio.file.attribute.FileTime.
-            VoiceMode.LOCAL -> Build.VERSION.SDK_INT >= 26
+            VoiceMode.LOCAL -> true
             VoiceMode.SYSTEM -> systemAvailable(ctx)
             VoiceMode.EXTERNAL -> true
         }

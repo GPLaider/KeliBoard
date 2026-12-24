@@ -1,104 +1,145 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
-import com.k2fsa.sherpa.onnx.*
 import java.io.File
+import java.io.IOException
+import java.util.Locale
 
-internal enum class Engine { STREAM, ZIPFORMER, WHISPER, SENSE, MOONSHINE, QWEN }
+internal enum class Engine { WHISPER }
 
-internal class SpeechDecoder(private val model: VoicePack, private val root: File) : AutoCloseable {
-    private fun path(name: String) = File(root, name).absolutePath
-    private val tokens = path("tokens.txt")
-    private val encoder = path("encoder-epoch-99-avg-1.int8.onnx")
-    private val decoder = path("decoder-epoch-99-avg-1.onnx")
-    private val joiner = path("joiner-epoch-99-avg-1.int8.onnx")
+internal interface SpeechEngine : AutoCloseable {
+    val limit: Int
+    val ended: Boolean
+    fun accept(samples: FloatArray): String
+    fun abort()
+    fun finish(languageHint: String): String
+}
 
-    private val online = if (model.engine == Engine.STREAM) OnlineRecognizer(
-        config = OnlineRecognizerConfig(modelConfig = OnlineModelConfig(
-            transducer = OnlineTransducerModelConfig(encoder, decoder, joiner),
-            tokens = tokens, modelType = "zipformer", numThreads = 2
-        ))
-    ) else null
-    private val live = try { online?.createStream() } catch (e: Throwable) {
-        online?.release()
-        throw e
-    }
-    private val offline = if (online == null)
-        OfflineRecognizer(config = OfflineRecognizerConfig(modelConfig = offlineConfig())) else null
+internal object WhisperEngineCache {
+    private const val EXPIRY_MS = 90_000L
 
-    private fun offlineConfig(): OfflineModelConfig {
-        val config = OfflineModelConfig(tokens = tokens, numThreads = 2)
-        when (model.engine) {
-            Engine.ZIPFORMER -> {
-                config.transducer = OfflineTransducerModelConfig(encoder, decoder, joiner)
-                config.modelType = "transducer"
-            }
-            Engine.WHISPER -> {
-                val size = model.id.substringAfter("whisper-")
-                config.whisper = OfflineWhisperModelConfig(
-                    encoder = path("$size-encoder.int8.onnx"),
-                    decoder = path("$size-decoder.int8.onnx"), language = "", task = "transcribe")
-                config.tokens = path("$size-tokens.txt")
-                config.modelType = "whisper"
-            }
-            Engine.SENSE -> config.senseVoice = OfflineSenseVoiceModelConfig(
-                model = path("model.int8.onnx"), language = "auto")
-            Engine.MOONSHINE -> config.moonshine = OfflineMoonshineModelConfig(
-                encoder = path("encoder_model.ort"), mergedDecoder = path("decoder_model_merged.ort"))
-            Engine.QWEN -> {
-                config.tokens = ""
-                config.qwen3Asr = OfflineQwen3AsrModelConfig(
-                    convFrontend = path("conv_frontend.onnx"), encoder = path("encoder.int8.onnx"),
-                    decoder = path("decoder.int8.onnx"), tokenizer = path("tokenizer"))
-            }
-            Engine.STREAM -> error("Use the streaming recognizer")
+    private data class Entry(
+        val handlePtr: Long,
+        val modelPath: String,
+        val lastModified: Long,
+        val length: Long,
+        val lastUsedAtMs: Long
+    )
+
+    private var entry: Entry? = null
+
+    @Synchronized
+    fun acquire(modelFile: File): Long {
+        WhisperNative.ensureLoaded()
+        val now = System.currentTimeMillis()
+        val path = modelFile.absolutePath
+        val modified = modelFile.lastModified()
+        val length = modelFile.length()
+        val cached = entry
+        if (cached != null && now - cached.lastUsedAtMs <= EXPIRY_MS &&
+            cached.modelPath == path && cached.lastModified == modified && cached.length == length) {
+            entry = cached.copy(lastUsedAtMs = now)
+            return cached.handlePtr
         }
-        return config
+        if (cached != null) {
+            entry = null
+            free(cached.handlePtr)
+        }
+        val handle = WhisperNative.nativeInitContext(path)
+        if (handle == 0L) throw IOException("Failed to load Whisper model")
+        entry = Entry(handle, path, modified, length, now)
+        return handle
     }
 
-    val limit = if (online == null) 28 else 60
-    private val audio = FloatArray(if (offline != null) limit * 16000 else 0)
+    @Synchronized
+    fun requestAbort(handlePtr: Long) {
+        if (handlePtr == 0L) return
+        try {
+            WhisperNative.nativeRequestAbort(handlePtr)
+        } catch (_: Throwable) {
+            // handle may already be gone
+        }
+    }
+
+    @Synchronized
+    fun clear() {
+        val cached = entry ?: return
+        entry = null
+        free(cached.handlePtr)
+    }
+
+    @Synchronized
+    fun evictIfMatches(modelFile: File) {
+        val cached = entry ?: return
+        if (cached.modelPath == modelFile.absolutePath) {
+            entry = null
+            free(cached.handlePtr)
+        }
+    }
+
+    private fun free(handlePtr: Long) {
+        if (handlePtr == 0L) return
+        try {
+            WhisperNative.nativeFreeContext(handlePtr)
+        } catch (_: Throwable) {
+            // nothing else to release
+        }
+    }
+}
+
+internal class SpeechDecoder(private val modelFile: File) : SpeechEngine {
+    override val limit = 30
+    private val audio = FloatArray(limit * 16000)
     private var used = 0
-    var ended = false
+    override var ended = false
         private set
 
-    fun accept(samples: FloatArray): String {
-        if (online != null && live != null) {
-            live.acceptWaveform(samples, 16000)
-            while (online.isReady(live)) online.decode(live)
-            val text = online.getResult(live).text
-            ended = text.isNotBlank() && online.isEndpoint(live)
-            return text
-        }
+    @Volatile
+    private var activeHandle: Long = 0L
+
+    @Volatile
+    private var aborted = false
+
+    init {
+        activeHandle = WhisperEngineCache.acquire(modelFile)
+    }
+
+    override fun accept(samples: FloatArray): String {
         val count = minOf(audio.size - used, samples.size)
-        samples.copyInto(audio, used, 0, count)
-        used += count
+        if (count > 0) {
+            samples.copyInto(audio, used, 0, count)
+            used += count
+        }
         return ""
     }
 
-    fun finish(): String {
-        if (online != null && live != null) {
-            live.acceptWaveform(FloatArray(8000), 16000)
-            live.inputFinished()
-            while (online.isReady(live)) online.decode(live)
-            return online.getResult(live).text.trim()
-        }
-        if (used < 1600) return ""
-        val engine = requireNotNull(offline)
-        val stream = engine.createStream()
-        try {
-            stream.acceptWaveform(audio.copyOf(used), 16000)
-            engine.decode(stream)
-            return engine.getResult(stream).text.trim()
-        } finally {
-            stream.release()
-        }
+    override fun abort() {
+        aborted = true
+        val handle = activeHandle
+        if (handle != 0L) WhisperEngineCache.requestAbort(handle)
+    }
+
+    override fun finish(languageHint: String): String {
+        if (aborted || used < 1600) return ""
+        val handle = activeHandle
+        if (handle == 0L) return ""
+        return WhisperNative.nativeTranscribe(
+            handle,
+            audio,
+            used,
+            languageHint,
+            WhisperNative.optimalThreadCount()
+        ).trim()
     }
 
     override fun close() {
+        // The native handle is owned by WhisperEngineCache, not by this recording session.
         audio.fill(0f)
-        live?.release()
-        online?.release()
-        offline?.release()
     }
+}
+
+internal fun whisperLanguage(rawTag: String, autoDetect: Boolean = false): String {
+    if (autoDetect || rawTag.isBlank()) return "auto"
+    val language = Locale.forLanguageTag(rawTag.replace('_', '-')).language.lowercase(Locale.ROOT)
+    return if (language.isBlank() || language.length < 2) "auto" else language
 }

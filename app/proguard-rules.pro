@@ -13,5 +13,5 @@
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
 
-# JNI names and fields are read by sherpa-onnx.
--keep class com.k2fsa.sherpa.onnx.** { *; }
+# Whisper JNI entry points.
+-keep class helium314.keyboard.latin.WhisperNative { *; }

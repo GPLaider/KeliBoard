@@ -1,0 +1,5 @@
+- Built-in offline voice typing with whisper.cpp (ggml); still no INTERNET permission.
+- 4 curated SHA-256-verified MIT Whisper models plus free custom GGML .bin model import.
+- New Auto-detect spoken language toggle.
+- Choose local models, system on-device speech, or an external voice IME.
+- RECORD_AUDIO is opt-in; voice input is blocked in password, OTP, and Direct Boot fields.
