@@ -1,0 +1,79 @@
+[
+  [
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "`" },
+      "default": { "label": "1", "popup": { "relevant": [
+        { "label": "!" },
+        { "label": "¹" },
+        { "label": "½" }
+      ] } }
+    },
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "~" },
+      "default": { "label": "2", "popup": { "relevant": [
+        { "label": "@" },
+        { "label": "²" }
+      ] } }
+    },
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "#" },
+      "default": { "label": "3", "popup": { "relevant": [
+        { "label": "³" },
+        { "label": "§" }
+      ] } }
+    },
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "$" },
+      "default": { "label": "4", "popup": { "relevant": [
+        { "label": "€" },
+        { "label": "£" },
+        { "label": "¥" }
+      ] } }
+    },
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "|" },
+      "default": { "label": "5", "popup": { "relevant": [
+        { "label": "%" },
+        { "label": "‰" }
+      ] } }
+    },
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "/" },
+      "default": { "label": "6", "popup": { "relevant": [
+        { "label": "\\" },
+        { "label": "^" }
+      ] } }
+    },
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "-" },
+      "default": { "label": "7", "popup": { "relevant": [
+        { "label": "&" },
+        { "label": "—" },
+        { "label": "–" }
+      ] } }
+    },
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "_" },
+      "default": { "label": "8", "popup": { "relevant": [
+        { "label": "*" },
+        { "label": "•" }
+      ] } }
+    },
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "[" },
+      "default": { "label": "9", "popup": { "relevant": [
+        { "label": "(" },
+        { "label": "{" },
+        { "label": "<" }
+      ] } }
+    },
+    { "$": "shift_state_selector",
+      "manualOrLocked": { "label": "]" },
+      "default": { "label": "0", "popup": { "relevant": [
+        { "label": ")" },
+        { "label": "}" },
+        { "label": ">" }
+      ] } }
+    }
+  ]
+]

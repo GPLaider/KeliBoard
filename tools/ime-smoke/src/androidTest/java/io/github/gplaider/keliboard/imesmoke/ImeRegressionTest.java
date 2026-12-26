@@ -1796,4 +1796,113 @@ public final class ImeRegressionTest {
         evidence("48-voice-custom-import");
         step("PASS v5.0.0: Voice settings show local Whisper MIT catalog, auto-detect language switch, and custom GGML model import");
     }
+
+    @Test public void visualLayoutBuilderShowsTerminalPresetsAndVisualEditor() throws Exception {
+        // 1) Open the terminal preset of the functional keys layout in Visual Layout Builder.
+        launchSettings();
+        scrolledText(keyboardString("settings_screen_secondary_layouts")).click();
+        device.waitForIdle();
+        SystemClock.sleep(400);
+        refreshCache();
+        scrolledText(keyboardString("layout_functional_keys")).click();
+        assertNotNull("Functional layout picker did not open", device.wait(Until.findObject(
+                By.pkg(target).text(keyboardString("button_load_custom"))), TIMEOUT));
+        device.waitForIdle();
+        UiObject2 terminalItem = scrolledText(keyboardString("layout_functional_keys_terminal"));
+        evidence("49-functional-terminal-picker");
+        int targetY = terminalItem.getVisibleBounds().centerY();
+        UiObject2 closestEdit = null;
+        int bestDistance = Integer.MAX_VALUE;
+        for (UiObject2 candidate : device.findObjects(By.pkg(target).desc("edit"))) {
+            Rect bounds = candidate.getVisibleBounds();
+            if (bounds.width() <= 0 || bounds.height() <= 0) continue;
+            int distance = Math.abs(bounds.centerY() - targetY);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                closestEdit = candidate;
+            }
+        }
+        assertNotNull("No edit button found for terminal functional layout", closestEdit);
+        closestEdit.click();
+        device.waitForIdle();
+        SystemClock.sleep(250);
+
+        // 2) Verify Visual Layout Builder opened with functional terminal keys rendered.
+        assertNotNull(device.wait(Until.findObject(By.pkg(target).text(keyboardString("layout_builder_visual"))), TIMEOUT));
+        assertNotNull(device.wait(Until.findObject(By.pkg(target).text(keyboardString("layout_builder_json"))), TIMEOUT));
+        assertNotNull(device.wait(Until.findObject(By.pkg(target).text("CTRL")), TIMEOUT));
+        evidence("50-visual-builder-functional");
+
+        // 3) Add an Esc key in Visual mode and confirm it appears on the canvas.
+        scrolledText(keyboardString("layout_builder_add_key")).click();
+        scrolledText("Esc").click();
+        assertNotNull(device.wait(Until.findObject(By.pkg(target).text("ESC")), TIMEOUT));
+
+        // 4) Switch to JSON and verify untouched selectors (esc hint, variation_selector) survive losslessly.
+        device.wait(Until.findObject(By.pkg(target).text(keyboardString("layout_builder_json"))), TIMEOUT).click();
+        device.waitForIdle();
+        boolean jsonHasEsc = false;
+        boolean jsonHasVariation = false;
+        for (int attempt = 0; attempt < 6 && !(jsonHasEsc && jsonHasVariation); attempt++) {
+            for (UiObject2 edit : device.findObjects(By.pkg(target).clazz("android.widget.EditText"))) {
+                CharSequence content = edit.getText();
+                if (content == null) continue;
+                String json = content.toString();
+                if (json.contains("\"esc\"") || json.contains("esc")) jsonHasEsc = true;
+                if (json.contains("variation_selector")) jsonHasVariation = true;
+            }
+            if (!(jsonHasEsc && jsonHasVariation)) {
+                device.waitForIdle();
+                SystemClock.sleep(300);
+            }
+        }
+        assertTrue("JSON tab must preserve esc key", jsonHasEsc);
+        assertTrue("JSON tab must preserve variation_selector", jsonHasVariation);
+        evidence("51-visual-builder-json");
+
+        // 5) Return to Visual, close editor and picker, then edit the terminal number row.
+        device.wait(Until.findObject(By.pkg(target).text(keyboardString("layout_builder_visual"))), TIMEOUT).click();
+        device.waitForIdle();
+        device.wait(Until.findObject(By.pkg(target).desc(keyboardString("spoken_description_action_previous"))), TIMEOUT).click();
+        device.waitForIdle();
+        UiObject2 closePicker = device.wait(Until.findObject(By.pkg(target).text(keyboardString("dialog_close"))), TIMEOUT);
+        assertNotNull("Layout picker close button missing", closePicker);
+        closePicker.click();
+        assertTrue(device.wait(Until.gone(By.pkg(target).text(keyboardString("button_load_custom"))), TIMEOUT));
+        device.waitForIdle();
+
+        scrolledText(keyboardString("layout_number_row")).click();
+        assertNotNull("Number row picker did not open", device.wait(Until.findObject(
+                By.pkg(target).text(keyboardString("button_load_custom"))), TIMEOUT));
+        device.waitForIdle();
+        UiObject2 numTerminal = scrolledText(keyboardString("layout_number_row_terminal"));
+        int numTargetY = numTerminal.getVisibleBounds().centerY();
+        UiObject2 numClosestEdit = null;
+        int numBestDistance = Integer.MAX_VALUE;
+        for (UiObject2 candidate : device.findObjects(By.pkg(target).desc("edit"))) {
+            Rect bounds = candidate.getVisibleBounds();
+            if (bounds.width() <= 0 || bounds.height() <= 0) continue;
+            int distance = Math.abs(bounds.centerY() - numTargetY);
+            if (distance < numBestDistance) {
+                numBestDistance = distance;
+                numClosestEdit = candidate;
+            }
+        }
+        assertNotNull("No edit button found for terminal number row", numClosestEdit);
+        numClosestEdit.click();
+        device.waitForIdle();
+        SystemClock.sleep(250);
+
+        // 6) Verify unshifted 1, then Shift preview reveals terminal shifted symbols ` and ~.
+        assertNotNull(device.wait(Until.findObject(By.pkg(target).text("1")), TIMEOUT));
+        device.wait(Until.findObject(By.pkg(target).text(keyboardString("layout_builder_preview_shift"))), TIMEOUT).click();
+        device.waitForIdle();
+        assertNotNull("Shifted backtick missing on number row canvas",
+                device.wait(Until.findObject(By.pkg(target).text("`")), TIMEOUT));
+        assertNotNull("Shifted tilde missing on number row canvas",
+                device.wait(Until.findObject(By.pkg(target).text("~")), TIMEOUT));
+        evidence("52-visual-builder-number-shift");
+
+        step("PASS v5.1.0: Visual Layout Builder, terminal presets, Shift preview, and lossless JSON round-trip verified on device");
+    }
 }

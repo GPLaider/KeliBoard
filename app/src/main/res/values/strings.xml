@@ -585,7 +585,57 @@ language, hence "No language". -->
     <!-- Message on layout error -->
     <string name="layout_error">Layout error: %s</string>
     <!-- Text hint for editing layout -->
-    <string name="edit_layout">Tap to edit raw layout</string>
+    <string name="edit_layout">Edit layout</string>
+    <!-- Visual layout builder -->
+    <string name="layout_builder_name">Layout name</string>
+    <string name="layout_builder_visual">Visual</string>
+    <string name="layout_builder_json">JSON</string>
+    <string name="layout_builder_copy_json">Copy JSON</string>
+    <string name="layout_builder_copied">Layout copied to clipboard</string>
+    <string name="layout_builder_format_json">Format</string>
+    <string name="layout_builder_preview_shift">Shift</string>
+    <string name="layout_builder_board_alphabet">ABC</string>
+    <string name="layout_builder_board_symbols">\?123</string>
+    <string name="layout_builder_board_dpad">D-pad</string>
+    <string name="layout_builder_add_key">+ Key</string>
+    <string name="layout_builder_add_row">+ Row</string>
+    <string name="layout_builder_duplicate_key">Duplicate</string>
+    <string name="layout_builder_delete_row">Delete row</string>
+    <string name="layout_builder_move_left">Move left</string>
+    <string name="layout_builder_move_right">Move right</string>
+    <string name="layout_builder_undo">Undo</string>
+    <string name="layout_builder_redo">Redo</string>
+    <string name="layout_builder_special_keys">Quick special keys</string>
+    <string name="layout_builder_cat_modifiers">Modifiers</string>
+    <string name="layout_builder_cat_navigation">Navigation</string>
+    <string name="layout_builder_cat_actions">Actions</string>
+    <string name="layout_builder_cat_tools">Tools</string>
+    <string name="layout_builder_label">Key label</string>
+    <string name="layout_builder_shifted_label">Shift label</string>
+    <string name="layout_builder_popups">Long-press popups</string>
+    <string name="layout_builder_popup_hint">Add popup (space-separated)</string>
+    <string name="layout_builder_style">Key style</string>
+    <string name="layout_builder_style_auto">Auto</string>
+    <string name="layout_builder_style_normal">Normal</string>
+    <string name="layout_builder_style_function">Function</string>
+    <string name="layout_builder_style_space">Space</string>
+    <string name="layout_builder_style_action">Action</string>
+    <string name="layout_builder_style_placeholder">Spacer</string>
+    <string name="layout_builder_width">Width</string>
+    <string name="layout_builder_width_auto">Auto</string>
+    <string name="layout_builder_width_fill">Fill</string>
+    <string name="layout_builder_visibility">Show on</string>
+    <string name="layout_builder_vis_always">Always</string>
+    <string name="layout_builder_vis_alphabet">Alphabet</string>
+    <string name="layout_builder_vis_symbols">Symbols</string>
+    <string name="layout_builder_vis_alpha_sym">Alphabet &amp; Symbols</string>
+    <string name="layout_builder_vis_dpad">D-pad</string>
+    <string name="layout_builder_vis_lang">Language key on</string>
+    <string name="layout_builder_vis_emoji">Emoji key on</string>
+    <string name="layout_builder_vis_numpad">Numpad key on</string>
+    <string name="layout_builder_vis_dpad_key">D-pad key on</string>
+    <string name="layout_builder_complex_key_hint">This key uses an advanced selector. Untouched it is preserved verbatim; editing replaces it.</string>
+    <string name="layout_builder_fix_json_first">Fix the JSON error before switching back to Visual mode.</string>
     <!-- Settings screen title for secondary layouts (functional keys, symbols, numpad, ...) -->
     <string name="settings_screen_secondary_layouts">Secondary layouts</string>
     <!-- Name for functional keys layout -->
@@ -598,6 +648,8 @@ language, hence "No language". -->
     <string name="layout_functional_keys_symbols" tools:keep="@string/layout_functional_keys_symbols">Functional keys (Symbols)</string>
     <!-- Name for functional keys layout when showing more symbols layout -->
     <string name="layout_functional_keys_symbols_shifted" tools:keep="@string/layout_functional_keys_symbols_shifted">Functional keys (More symbols)</string>
+    <!-- Name for terminal functional keys layout -->
+    <string name="layout_functional_keys_terminal" tools:keep="@string/layout_functional_keys_terminal">Functional keys (Terminal)</string>
     <!-- Name for symbols layout -->
     <string name="layout_symbols" tools:keep="@string/layout_symbols">Symbols</string>
     <!-- Name for symbols layout for arabic language -->
@@ -620,6 +672,8 @@ language, hence "No language". -->
     <string name="layout_number_row" tools:keep="@string/layout_number_row">Number row</string>
     <!-- Name for number row basic layout -->
     <string name="layout_number_row_basic" tools:keep="@string/layout_number_row_basic">Number row (basic)</string>
+    <!-- Name for terminal number row layout -->
+    <string name="layout_number_row_terminal" tools:keep="@string/layout_number_row_terminal">Number row (Terminal)</string>
     <!-- Name for bottom row layout in emoji view -->
     <string name="layout_emoji_bottom_row" tools:keep="@string/layout_emoji_bottom_row">Emoji bottom row</string>
     <!-- Name for bottom row layout with action key in emoji view -->

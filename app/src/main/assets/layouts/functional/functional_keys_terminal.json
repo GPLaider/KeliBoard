@@ -1,0 +1,30 @@
+[
+  [
+    { "label": "shift", "width": 0.15 },
+    { "type": "placeholder" },
+    { "label": "delete", "width": 0.15 }
+  ],
+  [
+    { "label": "symbol_alpha", "width": 0.12 },
+    { "$": "keyboard_state_selector",
+      "alphabet": { "label": "ctrl", "width": 0.1 },
+      "symbols": { "label": "ctrl", "width": 0.1 }
+    },
+    { "$": "variation_selector",
+      "default":  { "label": "comma", "labelFlags": 1073741824 },
+      "email":    { "label": "@", "labelFlags": 1073741824, "groupId": 1, "type": "function" },
+      "uri":      { "label": "/", "labelFlags": 1073741824, "groupId": 1, "type": "function" }
+    },
+    { "$": "keyboard_state_selector", "languageKeyEnabled": { "$": "keyboard_state_selector", "alphabet": { "label": "language_switch" } } },
+    { "$": "keyboard_state_selector", "emojiKeyEnabled": { "$": "keyboard_state_selector", "alphabet": { "label": "emoji" } } },
+    { "$": "keyboard_state_selector", "symbols": { "$": "keyboard_state_selector", "numpadKeyEnabled": { "label": "numpad" } } },
+    { "label": "space" },
+    { "$": "keyboard_state_selector",
+      "alphabet": { "label": "dpad" },
+      "symbols": { "label": "dpad" },
+      "dpad": { "label": "symbol" }
+    },
+    { "label": "period", "labelFlags": 1073741824 },
+    { "label": "action", "width": 0.14, "labelFlags": 1073741824 }
+  ]
+]
