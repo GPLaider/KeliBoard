@@ -877,11 +877,18 @@ public final class ImeRegressionTest {
     }
 
     private void openSetting(String title) throws Exception {
-        openSettingsSearch().setText(keyboardString(title));
+        String label = keyboardString(title);
+        openSettingsSearch().setText(label);
         device.waitForIdle();
+        SystemClock.sleep(250);
+        refreshCache();
         UiObject2 preference = device.wait(Until.findObject(By.pkg(target).clazz("android.widget.TextView")
-                .text(keyboardString(title))), TIMEOUT);
-        assertNotNull(preference); preference.click();
+                .text(label)), TIMEOUT);
+        assertNotNull("Search result missing for " + label, preference);
+        UiObject2 clickTarget = preference.getParent() != null && preference.getParent().isClickable()
+                ? preference.getParent() : preference;
+        step("openSetting " + title + " clicking " + clickTarget.getClassName() + " " + clickTarget.getVisibleBounds());
+        clickTarget.click();
         device.waitForIdle();
     }
 
