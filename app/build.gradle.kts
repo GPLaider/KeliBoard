@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.gplaider.keliboard"
         minSdk = 21
         targetSdk = 36
-        versionCode = 5000
-        versionName = "5.0.0"
+        versionCode = 5100
+        versionName = "5.1.0"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))

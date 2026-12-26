@@ -1,0 +1,3 @@
+- Neuer visueller Tastaturlayout-Editor in der App (Visuell/JSON-Modus) mit Live-Vorschau, Shift-/Ebenen-Vorschau, Spezialtasten-Palette (Strg, Esc, Tab, D-Pad usw.), Popup-Chip-Editor, Rückgängig/Wiederholen und verlustfreier Übernahme komplexer JSON-Selektoren.
+- Neue integrierte Terminal-Vorlagen unter Sekundäre Layouts: Funktionstasten (Terminal) und Zahlenreihe (Terminal).
+- Stabilere UTF-8-zu-UTF-16-Konvertierung in der whisper.cpp-JNI-Brücke für Offline-Spracheingabe.

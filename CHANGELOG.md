@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-26 (5100)
+
+### Added
+
+- Full-screen in-app **Visual Keyboard Layout Builder** (**Visual** ↔ **JSON** dual mode) for main and all secondary layouts: live interactive keyboard preview canvas with proportional key widths and Shift / ABC / ?123 / D-pad preview toggles, categorized quick special-key palette (`Ctrl`, `Ctrl Lock`, `Alt`, `Alt Lock`, `Esc`, `Tab`, `D-pad`, arrows, `Numpad`, `Voice`, `Clipboard`, etc.), long-press popup chip editor, key style/width/visibility-rule controls, Undo/Redo stack, instant inline validation error banner, and lossless round-trip preservation of untouched advanced JSON selectors (`variation_selector`, `keyboard_state_selector`, `shift_state_selector`).
+- Two built-in terminal layout presets ready to select under **Settings > Secondary layouts**: **Functional keys (Terminal)** (adds `Ctrl` and quick `D-pad` access on the bottom row while preserving email/URL and language/emoji selectors) and **Number row (Terminal)** (maps Shift + `1`..`0` to `` ` ~ # $ | / - _ [ ] `` with terminal symbol popups).
+
+### Fixed
+
+- Hardened the `whisper.cpp` JNI bridge to convert UTF-8 transcription output to UTF-16 (`NewString`) instead of Modified UTF-8 (`NewStringUTF`), avoiding ART CheckJNI crashes on 4-byte UTF-8 sequences or malformed bytes while safely clearing JNI exceptions and suppressing non-error native logs.
+
 ## [5.0.0] - 2026-12-25 (5000)
 
 ### Added
@@ -245,7 +256,8 @@ Partly addressed
 
 Earlier Korean preview builds are listed on the [releases page](https://github.com/GPLaider/KeliBoard/releases).
 
-[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v5.0.0...main
+[Unreleased]: https://github.com/GPLaider/KeliBoard/compare/v5.1.0...main
+[5.1.0]: https://github.com/GPLaider/KeliBoard/compare/v5.0.0...v5.1.0
 [5.0.0]: https://github.com/GPLaider/KeliBoard/compare/v4.0.8...v5.0.0
 [4.0.8]: https://github.com/GPLaider/KeliBoard/compare/v4.0.7...v4.0.8
 [4.0.7]: https://github.com/GPLaider/KeliBoard/compare/v4.0.6...v4.0.7

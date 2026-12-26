@@ -1,0 +1,3 @@
+- New in-app Visual Keyboard Layout Builder (Visual and JSON dual mode) with live preview, Shift/board toggles, special-key palette (Ctrl, Esc, Tab, D-pad, arrows, etc.), popup chip editor, Undo/Redo, and lossless JSON selector preservation.
+- Added built-in Terminal presets under Secondary layouts: Functional keys (Terminal) and Number row (Terminal).
+- Hardened whisper.cpp JNI UTF-8 to UTF-16 conversion for safer offline voice transcription.

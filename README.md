@@ -36,7 +36,7 @@ KeliBoard keeps HeliBoard's layout and theme customization and adds bug fixes, s
 ## Features
 
 - Runs completely offline with no internet permission and no telemetry.
-- Supports QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, Workman, Bépo, Korean (Dubeolsik, Cheonjiin, Sebeolsik), and custom JSON layouts for main, symbol, number, and functional rows. See [layouts.md](layouts.md) for layout editing.
+- Supports QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, Workman, Bépo, Korean (Dubeolsik, Cheonjiin, Sebeolsik), and custom JSON layouts for main, symbol, number, and functional rows, plus a built-in **Visual Keyboard Layout Builder** (Visual and JSON dual mode) and built-in **Terminal** functional and number-row presets under Secondary layouts. See [layouts.md](layouts.md) for layout editing.
 - Provides word suggestions, spell checking, emoji search, inline `:emoji` lookup, and multilingual typing.
 - Includes one-handed, split, floating, numpad, and D-pad modes, plus a customizable toolbar and pinned strip keys.
 - Supports optional glide typing when you import a separately supplied compatible swipe library.
